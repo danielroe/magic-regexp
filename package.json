@@ -73,7 +73,7 @@
   "devDependencies": {
     "@antfu/eslint-config": "10.0.0",
     "@arethetypeswrong/core": "0.18.5",
-    "@babel/parser": "7.29.13",
+    "@babel/parser": "7.29.15",
     "@codspeed/vitest-plugin": "6.1.1",
     "@nuxt/kit": "4.7.0",
     "@nuxt/schema": "4.7.0",
