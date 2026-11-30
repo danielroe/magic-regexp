@@ -62,7 +62,7 @@
     "test:types": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@babel/parser": "^7.0.0"
+    "@babel/parser": "^7.28.0"
   },
   "peerDependenciesMeta": {
     "@babel/parser": {
