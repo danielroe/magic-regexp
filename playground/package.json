@@ -4,6 +4,6 @@
     "dev": "node index.mjs"
   },
   "dependencies": {
-    "magic-regexp": "latest"
+    "magic-regexp": "workspace:*"
   }
 }
