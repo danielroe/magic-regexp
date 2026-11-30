@@ -52,7 +52,7 @@
   "scripts": {
     "build": "tsdown",
     "dev": "vitest dev",
-    "docs:generate": "nuxt generate docs",
+    "docs:generate": "pnpm --dir docs generate",
     "lint": "eslint .",
     "prepare": "pnpm exec simple-git-hooks && pnpm build",
     "prepublishOnly": "pnpm lint && pnpm test",
