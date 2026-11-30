@@ -1,0 +1,12 @@
+{
+  "name": "@magic-regexp/engine",
+  "type": "module",
+  "private": true,
+  "description": "Tracing regular expression interpreter behind the regexp.dev visualiser and regex coverage",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4"
+  }
+}
