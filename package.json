@@ -48,7 +48,8 @@
   "peerDependencies": {
     "@babel/parser": "^7.28.0",
     "@nuxt/kit": "^3.0.0 || ^4.0.0",
-    "@nuxt/schema": "^3.0.0 || ^4.0.0"
+    "@nuxt/schema": "^3.0.0 || ^4.0.0",
+    "typescript": ">=5.0"
   },
   "peerDependenciesMeta": {
     "@babel/parser": {
@@ -58,6 +59,9 @@
       "optional": true
     },
     "@nuxt/schema": {
+      "optional": true
+    },
+    "typescript": {
       "optional": true
     }
   },

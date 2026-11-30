@@ -49,3 +49,29 @@ jobs:
 
       - name: 🟩 Coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
+
+  ts-floor:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3
+        with:
+          cache: true
+          install: false
+
+      - name: 📦 Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: 🛠 Build project
+        run: pnpm build
+
+      - name: 🔗 Resolve the fixture against the built package
+        run: |
+          mkdir -p test/fixtures/ts-floor/node_modules
+          ln -s ../../../.. test/fixtures/ts-floor/node_modules/magic-regexp
+
+      - name: 🔻 Type-check against the TypeScript floor
+        run: |
+          pnpm dlx --package typescript@5.0 tsc -p test/fixtures/ts-floor/tsconfig.bundler.json
+          pnpm dlx --package typescript@5.0 tsc -p test/fixtures/ts-floor/tsconfig.node16.json
