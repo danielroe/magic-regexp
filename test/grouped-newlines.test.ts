@@ -17,4 +17,10 @@ describe('grouped line terminators', () => {
       expect('other'.match(expression)?.[1]).toBe('other')
     })
   }
+
+  it('names a multi-line source without a wrapper group', () => {
+    const expression = createRegExp(anyOf('alpha\nbeta', 'other').groupedAs('text'))
+    expect(expression.toString()).toBe('/(?<text>alpha\\nbeta|other)/')
+    expect('alpha\nbeta'.match(expression)?.groups?.text).toBe('alpha\nbeta')
+  })
 })
