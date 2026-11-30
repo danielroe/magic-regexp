@@ -16,6 +16,11 @@ export default defineNuxtConfig({
     ],
   },
   compatibilityDate: '2024-07-06',
+  scripts: {
+    assets: {
+      fallbackOnSrcOnBundleFail: true,
+    },
+  },
   plausible: {
     domain: 'regexp.dev',
     apiHost: 'https://v.roe.dev',
