@@ -87,7 +87,7 @@ describe('basic', () => {
   it('char', () => {
     expect(convert(/\x3B/)).toMatchInlineSnapshot(`"';'"`)
     // @ts-expect-error testing invalid input
-    expect(convert(/\42/)).toMatchInlineSnapshot(`"'*'"`)
+    expect(convert(/\42/)).toMatchInlineSnapshot(`"'"'"`)
     // @ts-expect-error testing invalid input
     expect(convert(/\073/)).toMatchInlineSnapshot(`"';'"`)
     expect(convert(/\u003B/)).toMatchInlineSnapshot(`"';'"`)
