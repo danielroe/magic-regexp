@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest'
 import { anyOf, createRegExp } from '../src'
 
 describe('grouped line terminators', () => {
-  for (const separator of [' ', '\n', '\r', '\u2028', '\u2029']) {
+  for (const separator of [
+    ' ',
+    '\n',
+    '\r',
+    '\r\n',
+    '\u2028',
+    '\u2029',
+  ]) {
     it(`captures literals containing ${JSON.stringify(separator)}`, () => {
       const text = `alpha${separator}beta`
       const expression = createRegExp(anyOf(text, 'other').grouped())
