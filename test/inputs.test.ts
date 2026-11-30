@@ -48,7 +48,12 @@ describe('inputs', () => {
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[^a-b]'>()
   })
   it('anyOf', () => {
-    const values = ['fo/o', 'bar', 'baz', oneOrMore('this')] as const
+    const values = [
+      'fo/o',
+      'bar',
+      'baz',
+      oneOrMore('this'),
+    ] as const
     const input = anyOf(...values)
     const regexp = new RegExp(input as any)
     expect(regexp).toMatchInlineSnapshot('/\\(\\?:fo\\\\/o\\|bar\\|baz\\|\\(\\?:this\\)\\+\\)/')

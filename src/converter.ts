@@ -13,7 +13,9 @@ function build(node: Expression | null): string {
       if (exprs.length === 1) {
         const first = exprs[0]
         if (typeof first === 'string') {
-          return node.negative ? `charNotIn(${first})` : `charIn(${first})`
+          return node.negative
+            ? `charNotIn(${first})`
+            : `charIn(${first})`
         }
         else if (first.type === 'Char' && first.kind === 'meta' && node.negative) {
           if (first.value === '\\t')
@@ -25,18 +27,27 @@ function build(node: Expression | null): string {
         }
         else {
           const range = normalizeClassRange(first)
-          if (range === 'A-Z')
-            return node.negative ? `not.letter.uppercase` : `letter.uppercase`
-          else if (range === 'a-z')
-            return node.negative ? `not.letter.lowercase` : `letter.lowercase`
+          if (range === 'A-Z') {
+            return node.negative
+              ? `not.letter.uppercase`
+              : `letter.uppercase`
+          }
+          else if (range === 'a-z') {
+            return node.negative
+              ? `not.letter.lowercase`
+              : `letter.lowercase`
+          }
         }
       }
       else if (exprs.length === 2) {
         if (typeof exprs[0] !== 'string' && typeof exprs[1] !== 'string') {
           const range1 = normalizeClassRange(exprs[0])
           const range2 = normalizeClassRange(exprs[1])
-          if ((range1 === 'A-Z' && range2 === 'a-z') || (range1 === 'a-z' && range2 === 'A-Z'))
-            return node.negative ? `not.letter` : `letter`
+          if ((range1 === 'A-Z' && range2 === 'a-z') || (range1 === 'a-z' && range2 === 'A-Z')) {
+            return node.negative
+              ? `not.letter`
+              : `letter`
+          }
         }
       }
 
@@ -46,7 +57,9 @@ function build(node: Expression | null): string {
     case 'Disjunction': {
       // each argument of `or` is its own alternative, so a sequence has to be joined first
       const right = build(node.right)
-      const alternative = isArgumentList(right) ? `exactly(${right})` : right || '\'\''
+      const alternative = isArgumentList(right)
+        ? `exactly(${right})`
+        : right || '\'\''
       return chain(build(node.left), `or(${alternative})`)
     }
 
@@ -218,9 +231,14 @@ function build(node: Expression | null): string {
       return exprs.join(', ')
     }
     case 'Group':
-      if (node.capturing)
-        return chain(build(node.expression), node.name ? `as('${node.name}')` : 'grouped()')
-      else return chain(build(node.expression))
+      if (node.capturing) {
+        return chain(build(node.expression), node.name
+          ? `as('${node.name}')`
+          : 'grouped()')
+      }
+      else {
+        return chain(build(node.expression))
+      }
 
     /* v8 ignore next 2 */
     case 'Backreference':
@@ -239,7 +257,9 @@ function combineContinuousSimpleChars<T extends (Char | ClassRange) | Expression
   let simpleChars = ''
   const exprs = expressions.reduce(
     (acc, expr) => {
-      const char = expr.type === 'Char' ? getChar(expr) : null
+      const char = expr.type === 'Char'
+        ? getChar(expr)
+        : null
       if (char !== null) {
         simpleChars += char
       }
@@ -265,7 +285,9 @@ function combineContinuousSimpleChars<T extends (Char | ClassRange) | Expression
 function getChar(char: Char): string | null {
   function escapeSimpleChar(char: string): string {
     // for generator only because we will output createRegExp('...')
-    return char === '\'' ? '\\\'' : char
+    return char === '\''
+      ? '\\\''
+      : char
   }
 
   switch (char.kind) {
@@ -312,7 +334,9 @@ function isArgumentList(expr: string) {
 }
 
 function chain(expr: Expression | string, helper?: string): string {
-  const value = typeof expr === 'string' ? expr : build(expr)
+  const value = typeof expr === 'string'
+    ? expr
+    : build(expr)
 
   let _expr = value
   if (value === '')
@@ -322,7 +346,9 @@ function chain(expr: Expression | string, helper?: string): string {
   else if (value.startsWith('\'') && value.endsWith('\''))
     _expr = `exactly(${value})`
 
-  return helper ? `${_expr}.${helper}` : _expr
+  return helper
+    ? `${_expr}.${helper}`
+    : _expr
 }
 
 function buildFlags(flags: string) {
@@ -353,6 +379,10 @@ export function convert(regex: RegExp, { argsOnly = false } = {}) {
     throw new TypeError(`Unexpected RegExp AST: ${ast.type}`)
 
   const flags = buildFlags(ast.flags)
-  const args = build(ast.body) + (flags ? `, ${flags}` : '')
-  return argsOnly ? args : `createRegExp(${args})`
+  const args = build(ast.body) + (flags
+    ? `, ${flags}`
+    : '')
+  return argsOnly
+    ? args
+    : `createRegExp(${args})`
 }

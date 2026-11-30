@@ -52,7 +52,9 @@ export const createRegExp: {
       && (Array.isArray(inputs[inputs.length - 1]) || inputs[inputs.length - 1] instanceof Set)
       ? inputs.pop()
       : undefined
-  return new RegExp(exactly(...inputs).toString(), [...(flags || '')].join('')) as any
+  return new RegExp(exactly(...inputs).toString(), [
+    ...(flags || ''),
+  ].join('')) as any
 }
 
 export * from './core/flags'

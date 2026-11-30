@@ -75,7 +75,28 @@ const source: fc.Arbitrary<Source> = fc.letrec<{ source: Source, unquantified: S
 
 const pattern = source.map(({ pattern }) => pattern)
 
-const ALPHABET = ['', 'a', 'b', 'c', '1', '.', ' ', 'ab', 'ba', 'abc', 'aab', 'a.b', 'a1', '11', 'foo', 'foo bar', 'A', 'Z', 'aA1', 'abab']
+const ALPHABET = [
+  '',
+  'a',
+  'b',
+  'c',
+  '1',
+  '.',
+  ' ',
+  'ab',
+  'ba',
+  'abc',
+  'aab',
+  'a.b',
+  'a1',
+  '11',
+  'foo',
+  'foo bar',
+  'A',
+  'Z',
+  'aA1',
+  'abab',
+]
 
 describe('converter', () => {
   it('produces source that rebuilds an equivalent regular expression', () => {

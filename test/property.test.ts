@@ -34,9 +34,45 @@ interface Sample {
   quantified: boolean
 }
 
-const LITERAL_CHARS = ['a', 'Z', '0', '9', '.', '*', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '/', '\\', '-', '_', ' ', ':', '#', '=', '!', '<', '>', '&', '"', '\'']
+const LITERAL_CHARS = [
+  'a',
+  'Z',
+  '0',
+  '9',
+  '.',
+  '*',
+  '+',
+  '?',
+  '^',
+  '$',
+  '{',
+  '}',
+  '(',
+  ')',
+  '|',
+  '[',
+  ']',
+  '/',
+  '\\',
+  '-',
+  '_',
+  ' ',
+  ':',
+  '#',
+  '=',
+  '!',
+  '<',
+  '>',
+  '&',
+  '"',
+  '\'',
+]
 
-const literal = fc.string({ unit: fc.constantFrom(...LITERAL_CHARS), minLength: 1, maxLength: 4 })
+const literal = fc.string({
+  unit: fc.constantFrom(...LITERAL_CHARS),
+  minLength: 1,
+  maxLength: 4,
+})
 
 function leaf(input: Input<string>, matches: string[]): Sample {
   return { input, matches, quantified: false }
@@ -63,7 +99,9 @@ function uniqueGroupName() {
 
 /** Keeps the expected-match lists from growing combinatorially as trees nest. */
 function cap(matches: string[]) {
-  return [...new Set(matches)].slice(0, 4)
+  return [
+    ...new Set(matches),
+  ].slice(0, 4)
 }
 
 function repeat(matches: string[], times: number) {
@@ -91,18 +129,47 @@ const sample: fc.Arbitrary<Sample> = fc.letrec<{ sample: Sample, unquantified: S
     })),
     fc.tuple(tie('sample'), tie('sample')).map(([a, b]) => ({
       input: anyOf(a.input, b.input),
-      matches: cap([...a.matches, ...b.matches]),
+      matches: cap([
+        ...a.matches,
+        ...b.matches,
+      ]),
       quantified: a.quantified || b.quantified,
     })),
     fc.tuple(tie('sample'), tie('sample')).map(([a, b]) => ({
       input: a.input.or(b.input),
-      matches: cap([...a.matches, ...b.matches]),
+      matches: cap([
+        ...a.matches,
+        ...b.matches,
+      ]),
       quantified: a.quantified || b.quantified,
     })),
-    tie('unquantified').map(a => ({ input: maybe(a.input), matches: cap(['', ...a.matches]), quantified: true })),
-    tie('unquantified').map(a => ({ input: a.input.optionally(), matches: cap(['', ...a.matches]), quantified: true })),
-    tie('unquantified').map(a => ({ input: oneOrMore(a.input), matches: cap([...a.matches, ...repeat(a.matches, 2)]), quantified: true })),
-    tie('unquantified').map(a => ({ input: a.input.times.any(), matches: cap(['', ...a.matches, ...repeat(a.matches, 3)]), quantified: true })),
+    tie('unquantified').map(a => ({
+      input: maybe(a.input),
+      matches: cap(['', ...a.matches]),
+      quantified: true,
+    })),
+    tie('unquantified').map(a => ({
+      input: a.input.optionally(),
+      matches: cap(['', ...a.matches]),
+      quantified: true,
+    })),
+    tie('unquantified').map(a => ({
+      input: oneOrMore(a.input),
+      matches: cap([
+        ...a.matches,
+        ...repeat(a.matches, 2),
+      ]),
+      quantified: true,
+    })),
+    tie('unquantified').map(a => ({
+      input: a.input.times.any(),
+      matches: cap([
+        '',
+        ...a.matches,
+        ...repeat(a.matches, 3),
+      ]),
+      quantified: true,
+    })),
     fc.tuple(tie('unquantified'), fc.integer({ min: 1, max: 3 })).map(([a, n]) => ({
       input: a.input.times(n),
       matches: repeat(a.matches, n),
@@ -110,21 +177,36 @@ const sample: fc.Arbitrary<Sample> = fc.letrec<{ sample: Sample, unquantified: S
     })),
     fc.tuple(tie('unquantified'), fc.integer({ min: 1, max: 3 })).map(([a, n]) => ({
       input: a.input.times.atLeast(n),
-      matches: cap([...repeat(a.matches, n), ...repeat(a.matches, n + 1)]),
+      matches: cap([
+        ...repeat(a.matches, n),
+        ...repeat(a.matches, n + 1),
+      ]),
       quantified: true,
     })),
     fc.tuple(tie('unquantified'), fc.integer({ min: 1, max: 3 })).map(([a, n]) => ({
       input: a.input.times.atMost(n),
-      matches: cap(['', ...repeat(a.matches, n)]),
+      matches: cap([
+        '',
+        ...repeat(a.matches, n),
+      ]),
       quantified: true,
     })),
     fc.tuple(tie('unquantified'), fc.integer({ min: 0, max: 2 }), fc.integer({ min: 2, max: 4 })).map(([a, min, max]) => ({
       input: a.input.times.between(min, max),
-      matches: cap([...repeat(a.matches, min), ...repeat(a.matches, max)]),
+      matches: cap([
+        ...repeat(a.matches, min),
+        ...repeat(a.matches, max),
+      ]),
       quantified: true,
     })),
-    tie('sample').map(a => ({ ...a, input: a.input.grouped() })),
-    tie('sample').map(a => ({ ...a, input: a.input.as(uniqueGroupName()) })),
+    tie('sample').map(a => ({
+      ...a,
+      input: a.input.grouped(),
+    })),
+    tie('sample').map(a => ({
+      ...a,
+      input: a.input.as(uniqueGroupName()),
+    })),
   ),
 })).sample
 
@@ -242,7 +324,11 @@ describe('string escaping', () => {
 
 describe('character classes', () => {
   const singleChar = fc.string({ minLength: 1, maxLength: 1 })
-  const chars = fc.string({ unit: fc.constantFrom(...LITERAL_CHARS, '\t', '\n'), minLength: 1, maxLength: 6 })
+  const chars = fc.string({
+    unit: fc.constantFrom(...LITERAL_CHARS, '\t', '\n'),
+    minLength: 1,
+    maxLength: 6,
+  })
 
   it('charIn matches every character it was given, and nothing else', () => {
     fc.assert(fc.property(chars, singleChar, (value, other) => {

@@ -55,7 +55,9 @@ describe('transformer: coverage', () => {
 function transform(code: string, id = 'file.js') {
   const plugin = MagicRegExpTransformPlugin.vite() as any
   return plugin.transform.handler.call(
-    { parse: (code: string) => parse(code, { ecmaVersion: 2022, sourceType: 'module' }) },
+    {
+      parse: (code: string) => parse(code, { ecmaVersion: 2022, sourceType: 'module' }),
+    },
     code,
     id,
   )?.code

@@ -48,9 +48,15 @@ export const MagicRegExpTransformPlugin = createUnplugin(() => {
     transformInclude(id) {
       const queryIndex = id.indexOf('?')
       const isFound = queryIndex >= 0
-      const pathname = isFound ? id.slice(0, queryIndex) : id
-      const search = isFound ? id.slice(queryIndex) : ''
-      const type = isFound ? new URLSearchParams(search).get('type') : null
+      const pathname = isFound
+        ? id.slice(0, queryIndex)
+        : id
+      const search = isFound
+        ? id.slice(queryIndex)
+        : ''
+      const type = isFound
+        ? new URLSearchParams(search).get('type')
+        : null
 
       // vue files
       if (pathname.endsWith('.vue') && (!search || type === 'script'))
@@ -72,7 +78,9 @@ export const MagicRegExpTransformPlugin = createUnplugin(() => {
 
         let ast: Program
         try {
-          ast = this.parse(code, { lang: getParserLang(id) } as any) as unknown as Program
+          ast = this.parse(code, {
+            lang: getParserLang(id),
+          } as any) as unknown as Program
         }
         catch {
           ast = this.parse(code) as unknown as Program
@@ -98,7 +106,9 @@ export const MagicRegExpTransformPlugin = createUnplugin(() => {
               contextMap[spec.local.name] = magicRegExp
             }
             else if (spec.type === 'ImportSpecifier') {
-              const importedName = spec.imported.type === 'Identifier' ? spec.imported.name : String(spec.imported.value)
+              const importedName = spec.imported.type === 'Identifier'
+                ? spec.imported.name
+                : String(spec.imported.value)
               if (importedName in magicRegExp)
                 contextMap[spec.local.name] = magicRegExp[importedName as keyof typeof magicRegExp]
               if (importedName === 'createRegExp')

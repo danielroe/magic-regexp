@@ -209,7 +209,9 @@ export function createInput<
   const rewritable = kind !== 'other'
 
   const groupedAsFn = (key: string) =>
-    createInput(`(?<${key}>${rewritable ? `${s}`.replace(GROUPED_AS_REPLACE_RE, '$1$2') : s})`, 'atom')
+    createInput(`(?<${key}>${rewritable
+      ? `${s}`.replace(GROUPED_AS_REPLACE_RE, '$1$2')
+      : s})`, 'atom')
 
   const quantified = (quantifier: string) =>
     createInput(`${wrap(`${s}`, kind)}${quantifier}`, 'quantified')
@@ -235,8 +237,12 @@ export function createInput<
     as: groupedAsFn,
     groupedAs: groupedAsFn,
     grouped: () => {
-      const value = rewritable ? `${s}`.replace(GROUPED_REPLACE_RE, '($1$3)$2') : `(${s})`
-      return createInput(value, kind === 'quantified' ? 'quantified' : 'atom') as any
+      const value = rewritable
+        ? `${s}`.replace(GROUPED_REPLACE_RE, '($1$3)$2')
+        : `(${s})`
+      return createInput(value, kind === 'quantified'
+        ? 'quantified'
+        : 'atom') as any
     },
     at: {
       lineStart: () => createInput(`^${s}`),

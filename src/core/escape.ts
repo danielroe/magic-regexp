@@ -9,5 +9,7 @@ export function escapeString(value: string) {
 
 /** Concatenates input sources into a pattern, escaping any plain strings. */
 export function joinSources(inputs: InputSource[]) {
-  return inputs.map(input => (typeof input === 'string' ? escapeString(input) : `${input}`)).join('')
+  return inputs.map(input => (typeof input === 'string'
+    ? escapeString(input)
+    : `${input}`)).join('')
 }

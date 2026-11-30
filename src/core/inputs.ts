@@ -117,7 +117,9 @@ export function exactly<
   const [only] = inputs
   const kind = inputs.length === 1 && typeof only !== 'string'
     ? kindOf(only)
-    : isSingleChar(value) ? 'atom' : 'other'
+    : isSingleChar(value)
+      ? 'atom'
+      : 'other'
   return createInput(value as Value, kind as JoinedKind<Inputs, Value>)
 }
 

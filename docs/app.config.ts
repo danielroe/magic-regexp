@@ -20,11 +20,13 @@ export default defineAppConfig({
         dark: '/logo.svg',
       },
       nav: [],
-      links: [{
-        icon: 'lucide:github',
-        to: 'https://github.com/unjs/magic-regexp',
-        target: '_blank',
-      }],
+      links: [
+        {
+          icon: 'lucide:github',
+          to: 'https://github.com/unjs/magic-regexp',
+          target: '_blank',
+        },
+      ],
     },
     aside: {
       useLevel: true,
@@ -36,26 +38,31 @@ export default defineAppConfig({
     },
     footer: {
       credits: 'Made with ❤️. Copyright © 2025 Daniel Roe',
-      links: [{
-        icon: 'lucide:github',
-        to: 'https://github.com/unjs/magic-regexp',
-        target: '_blank',
-      }],
+      links: [
+        {
+          icon: 'lucide:github',
+          to: 'https://github.com/unjs/magic-regexp',
+          target: '_blank',
+        },
+      ],
     },
     toc: {
       enable: true,
       title: 'On This Page',
-      links: [{
-        title: 'Star on GitHub',
-        icon: 'lucide:star',
-        to: 'https://github.com/unjs/magic-regexp',
-        target: '_blank',
-      }, {
-        title: 'Create Issues',
-        icon: 'lucide:circle-dot',
-        to: 'https://github.com/unjs/magic-regexp/issues',
-        target: '_blank',
-      }],
+      links: [
+        {
+          title: 'Star on GitHub',
+          icon: 'lucide:star',
+          to: 'https://github.com/unjs/magic-regexp',
+          target: '_blank',
+        },
+        {
+          title: 'Create Issues',
+          icon: 'lucide:circle-dot',
+          to: 'https://github.com/unjs/magic-regexp/issues',
+          target: '_blank',
+        },
+      ],
     },
     search: {
       enable: true,

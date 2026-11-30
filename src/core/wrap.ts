@@ -28,5 +28,7 @@ export function isSingleChar(value: string) {
 }
 
 export function wrap(value: string, kind: InputKind) {
-  return kind === 'atom' ? value : `(?:${value})`
+  return kind === 'atom'
+    ? value
+    : `(?:${value})`
 }
