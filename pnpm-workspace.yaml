@@ -3,6 +3,8 @@ minimumReleaseAgeExcludePrune: true
 trustPolicy: no-downgrade
 trustPolicyExclude:
   - chokidar@4.0.3
+  - es-module-lexer@2.3.1
+  - es-module-lexer@2.3.2
   - semver@6.3.1
 
 publicHoistPattern:
