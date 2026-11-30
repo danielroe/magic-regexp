@@ -11,5 +11,5 @@
     "esModuleInterop": true,
     "skipLibCheck": true
   },
-  "exclude": ["docs", "dist", "test/types"]
+  "exclude": ["docs", "site", "dist", "test/types"]
 }
