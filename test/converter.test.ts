@@ -275,11 +275,16 @@ describe('generated code', () => {
   ]
   /* eslint-enable no-control-regex, regexp/control-character-escape */
 
+  const nonMatchingInputs = ['', 'a', 'b', 'ab']
+
   it.each(cases)('%s evaluates to an equivalent regexp', (regex, inputs) => {
     const result = evaluate(_convert(regex))
     for (const input of inputs) {
       expect(regex.test(input)).toBe(true)
       expect(result.test(input)).toBe(true)
+    }
+    for (const input of nonMatchingInputs) {
+      expect(result.test(input)).toBe(regex.test(input))
     }
   })
 
