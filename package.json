@@ -34,10 +34,6 @@
       "import": "./dist/transform.mjs",
       "require": "./dist/transform.cjs"
     },
-    "./further-magic": {
-      "import": "./dist/further-magic.mjs",
-      "require": "./dist/further-magic.cjs"
-    },
     "./nuxt": "./nuxt.mjs"
   },
   "main": "./dist/index.cjs",
@@ -45,7 +41,6 @@
   "types": "./dist/index.d.mts",
   "files": [
     "dist",
-    "further-magic.d.ts",
     "nuxt.mjs",
     "transform.d.ts"
   ],
@@ -72,7 +67,6 @@
   "dependencies": {
     "magic-string": "^1.1.0",
     "regexp-tree": "^0.1.27",
-    "type-level-regexp": "~0.1.17",
     "unplugin": "^3.3.0"
   },
   "devDependencies": {

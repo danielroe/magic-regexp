@@ -30,7 +30,7 @@ function walkAST(node: Node, enter: (node: Node) => void) {
   }
 }
 
-const MAGIC_REGEXP_SPECIFIERS = new Set(['magic-regexp', 'magic-regexp/further-magic'])
+const MAGIC_REGEXP_SPECIFIERS = new Set(['magic-regexp'])
 
 type ParserLang = 'js' | 'jsx' | 'ts' | 'tsx'
 

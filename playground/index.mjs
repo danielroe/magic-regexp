@@ -2,12 +2,6 @@
 import assert from 'node:assert'
 import { char, createRegExp, digit, exactly, maybe, oneOrMore, wordChar } from 'magic-regexp'
 
-/**
- * change to
- * import {...} from 'magic-regexp/further-magic'
- * to try type level RegExp match results (experimental)
- */
-
 // Typed capture groups
 const ID_RE = createRegExp(exactly('id-').and(digit.times(5).groupedAs('id')))
 const groups = 'some id-23490 here we go'.match(ID_RE)?.groups

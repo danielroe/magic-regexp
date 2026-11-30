@@ -5,7 +5,6 @@
     "moduleResolution": "Bundler",
     "paths": {
       "magic-regexp/transform": ["./src/transform"],
-      "magic-regexp/further-magic": ["./src/further-magic"],
       "magic-regexp": ["./src/index"]
     },
     "strict": true,

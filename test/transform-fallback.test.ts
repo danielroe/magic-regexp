@@ -24,7 +24,7 @@ const jsFixture = [
 const tsFixture = [
   `import type { Options } from 'other-module'`,
   `import { createRegExp, exactly } from 'magic-regexp'`,
-  `import * as magicRE from 'magic-regexp/further-magic'`,
+  `import * as magicRE from 'magic-regexp'`,
   `const options = { value: 'bar' } satisfies Options<string>`,
   `const first = <T,>(values: T[]): T | undefined => values[0]`,
   `export const value = first([options.value])`,
