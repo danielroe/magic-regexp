@@ -46,11 +46,15 @@ function getParserLang(id: string): ParserLang {
 }
 
 // parse to ESTree, so babel yields the same node types a host parser produces
-const BABEL_PLUGINS: Record<ParserLang, ParserPlugin[]> = {
-  js: ['estree'],
-  jsx: ['estree', 'jsx'],
-  ts: ['estree', 'typescript'],
-  tsx: ['estree', 'typescript', 'jsx'],
+function babelPlugins(lang: ParserLang): ParserPlugin[] {
+  const plugins: ParserPlugin[] = ['estree', 'decorators-legacy', 'decoratorAutoAccessors']
+
+  if (lang === 'ts' || lang === 'tsx')
+    plugins.push('typescript')
+  if (lang === 'jsx' || lang === 'tsx')
+    plugins.push('jsx')
+
+  return plugins
 }
 
 type HostParse = (code: string, options?: unknown) => unknown
@@ -94,7 +98,7 @@ function parseWithBabel(code: string, lang: ParserLang, hostError?: unknown): Pr
   const { parse } = loadBabel(hostError)
   return parse(code, {
     sourceType: 'module',
-    plugins: BABEL_PLUGINS[lang],
+    plugins: babelPlugins(lang),
   }).program as unknown as Program
 }
 

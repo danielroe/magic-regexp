@@ -30,6 +30,10 @@ const tsFixture = [
   `export const value = first([options.value])`,
   `const re1: RegExp = createRegExp(exactly('bar'))`,
   `const re2: RegExp = magicRE.createRegExp(magicRE.exactly('baz'))`,
+  `@sealed class Decorated {`,
+  `  constructor(@inject() readonly value: string) {}`,
+  `  accessor count = 0`,
+  `}`,
 ].join('\n')
 
 const tsxFixture = [
