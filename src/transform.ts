@@ -73,9 +73,6 @@ export const MagicRegExpTransformPlugin = createUnplugin(() => {
         code: 'magic-regexp',
       },
       handler(code, id) {
-        if (!code.includes('magic-regexp'))
-          return
-
         let ast: Program
         try {
           ast = this.parse(code, {
