@@ -1,40 +1,25 @@
 import type { Flag } from './core/flags'
-import type { Join, UnionToTuple } from './core/types/join'
-import type { MagicRegExp, MagicRegExpMatchArray } from './core/types/magic-regexp'
-import type { InputSource, JoinValues, MapToCapturedGroupsArr, MapToGroups } from './core/types/sources'
+import type { WideGroups } from './core/types/groups'
+import type { AnyMagicRegExp, MagicRegExp, MagicRegExpMatchArray, MatchResult, NonGlobalMagicRegExp, Replacer } from './core/types/magic-regexp'
+import type { InputSource, Sequence, Sequenced } from './core/types/sources'
 
 import { exactly } from './core/inputs'
 
+/** The flags in the order a regular expression reports them. */
+type FlagString<Flags extends Flag>
+  = `${'d' extends Flags ? 'd' : ''}${'g' extends Flags ? 'g' : ''}${'i' extends Flags ? 'i' : ''}${'m' extends Flags ? 'm' : ''}${'s' extends Flags ? 's' : ''}${'u' extends Flags ? 'u' : ''}${'y' extends Flags ? 'y' : ''}`
+
+/** Ignoring case leaves no literal text to rely on, so every group widens to `string`. */
+type CreatedWithFlags<S extends Sequence, Flags extends Flag> = 'i' extends Flags
+  ? MagicRegExp<`/${S['value']}/${FlagString<Flags>}`, WideGroups<S['groups']>, Flags, [string]>
+  : MagicRegExp<`/${S['value']}/${FlagString<Flags>}`, S['groups'], Flags, S['text']>
+
 export const createRegExp: {
   /** Create Magic RegExp from Input helpers and string (string will be sanitized) */
-  <Inputs extends InputSource[]>(
-    ...inputs: Inputs
-  ): MagicRegExp<
-    `/${JoinValues<Inputs>}/`,
-    MapToGroups<Inputs>,
-    MapToCapturedGroupsArr<Inputs>,
-    never
-  >
-  <Inputs extends InputSource[], Flags extends Flag[] = never[]>(
-    ...inputs: [...Inputs, [...Flags]]
-  ): MagicRegExp<
-    `/${JoinValues<Inputs>}/${Join<Flags>}`,
-    MapToGroups<Inputs>,
-    MapToCapturedGroupsArr<Inputs>,
-    Flags[number]
-  >
-  <
-    Inputs extends InputSource[],
-    FlagUnion extends Flag = never,
-    Flags extends Flag[] = UnionToTuple<FlagUnion> extends infer F extends Flag[] ? F : never,
-  >(
-    ...inputs: [...Inputs, Set<FlagUnion>]
-  ): MagicRegExp<
-    `/${JoinValues<Inputs>}/${Join<Flags>}`,
-    MapToGroups<Inputs>,
-    MapToCapturedGroupsArr<Inputs>,
-    Flags[number]
-  >
+  <Inputs extends InputSource[]>(...inputs: Inputs): MagicRegExp<`/${Sequenced<Inputs>['value']}/`, Sequenced<Inputs>['groups'], never, Sequenced<Inputs>['text']>
+  <Inputs extends InputSource[], Flags extends Flag>(
+    ...inputs: [...Inputs, readonly Flags[] | Set<Flags>]
+  ): CreatedWithFlags<Sequenced<Inputs>, Flags>
 } = (...inputs: any[]) => {
   const flags
     = inputs.length > 1
@@ -48,38 +33,24 @@ export const createRegExp: {
 
 export * from './core/flags'
 export * from './core/inputs'
-export * from './core/types/magic-regexp'
+export type { MagicRegExp, MagicRegExpMatchArray }
 
 // Add additional overload to global String object types to allow for typed capturing groups
 declare global {
   interface String {
-    match<R extends MagicRegExp<string, string, (string | undefined)[], Exclude<Flag, 'g'>>>(
-      regexp: R
-    ): MagicRegExpMatchArray<R> | null
-    match<R extends MagicRegExp<string, string, (string | undefined)[], 'g'>>(
-      regexp: R
-    ): string[] | null
+    match<R extends AnyMagicRegExp>(regexp: R): MatchResult<R>
 
     /** @deprecated String.matchAll requires global flag to be set. */
-    matchAll<R extends MagicRegExp<string, string, (string | undefined)[], never>>(regexp: R): never
-    /** @deprecated String.matchAll requires global flag to be set. */
-    matchAll<R extends MagicRegExp<string, string, (string | undefined)[], Exclude<Flag, 'g'>>>(
-      regexp: R
-    ): never
+    matchAll<R extends NonGlobalMagicRegExp>(regexp: R): never
+    matchAll<R extends AnyMagicRegExp>(regexp: R): IterableIterator<MagicRegExpMatchArray<R>>
 
-    matchAll<R extends MagicRegExp<string, string, (string | undefined)[], string>>(
-      regexp: R
-    ): IterableIterator<MagicRegExpMatchArray<R>>
+    replace<R extends AnyMagicRegExp>(searchValue: R, replaceValue: string | Replacer<R>): string
 
     /** @deprecated String.replaceAll requires global flag to be set. */
-    replaceAll<R extends MagicRegExp<string, string, (string | undefined)[], never>>(
+    replaceAll<R extends NonGlobalMagicRegExp>(
       searchValue: R,
       replaceValue: string | ((substring: string, ...args: any[]) => string)
     ): never
-    /** @deprecated String.replaceAll requires global flag to be set. */
-    replaceAll<R extends MagicRegExp<string, string, (string | undefined)[], Exclude<Flag, 'g'>>>(
-      searchValue: R,
-      replaceValue: string | ((substring: string, ...args: any[]) => string)
-    ): never
+    replaceAll<R extends AnyMagicRegExp>(searchValue: R, replaceValue: string | Replacer<R>): string
   }
 }

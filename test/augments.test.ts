@@ -11,7 +11,7 @@ describe('string', () => {
     expect(Array.isArray(result)).toBeTruthy()
     expect(result?.groups?.foo).toEqual('t')
     expectTypeOf(result).toEqualTypeOf<MagicRegExpMatchArray<
-      MagicRegExp<'/(?<foo>.)/', 'foo', ['(?<foo>.)'], never>
+      MagicRegExp<'/(?<foo>.)/', [['foo', string]], never, [string]>
     > | null>()
   })
   it('.match global', () => {
@@ -33,7 +33,7 @@ describe('string', () => {
       count++
       expect([...'test'].includes(result?.groups.foo || '')).toBeTruthy()
       expectTypeOf(result).toEqualTypeOf<
-        MagicRegExpMatchArray<MagicRegExp<'/(?<foo>.)/g', 'foo', ['(?<foo>.)'], 'g'>>
+        MagicRegExpMatchArray<MagicRegExp<'/(?<foo>.)/g', [['foo', string]], 'g', [string]>>
       >()
     }
     expect(count).toBe(4)

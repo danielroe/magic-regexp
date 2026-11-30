@@ -1,6 +1,6 @@
 /* eslint-disable ts/no-unused-expressions */
 
-import type { MagicRegExp, MagicRegExpMatchArray, StringCapturedBy } from '../src'
+import type { MagicRegExp, MagicRegExpMatchArray } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 
@@ -17,17 +17,17 @@ describe('magic-regexp', () => {
   })
   it('collects flag type', () => {
     const re_array_flag = createRegExp('.', [global, multiline])
-    expectTypeOf(re_array_flag).toEqualTypeOf<MagicRegExp<'/\\./gm', never, [], 'g' | 'm'>>()
+    expectTypeOf(re_array_flag).toEqualTypeOf<MagicRegExp<'/\\./gm', [], 'g' | 'm', ['.']>>()
 
     const re_set_flag = createRegExp('.', new Set([global] as const))
-    expectTypeOf(re_set_flag).toEqualTypeOf<MagicRegExp<'/\\./g', never, [], 'g'>>()
+    expectTypeOf(re_set_flag).toEqualTypeOf<MagicRegExp<'/\\./g', [], 'g', ['.']>>()
   })
   it('sanitize string input', () => {
     const escapeChars = '.*+?^${}()[]/'
     const re = createRegExp(escapeChars)
     expect(String(re)).toMatchInlineSnapshot(`"/\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\[\\]\\//"`)
     expectTypeOf(re).toEqualTypeOf<
-      MagicRegExp<'/\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\[\\]\\//', never, []>
+      MagicRegExp<'/\\.\\*\\+\\?\\^\\$\\{\\}\\(\\)\\[\\]\\//', [], never, ['.*+?^${}()[]/']>
     >()
   })
 })
@@ -38,7 +38,7 @@ describe('inputs', () => {
   })
   it('type infer group names when nesting createInput', () => {
     expectTypeOf(createRegExp(createInput(exactly('\\s').groupedAs('groupName')))).toEqualTypeOf<
-      MagicRegExp<'/(?<groupName>\\s)/', 'groupName', ['(?<groupName>\\s)'], never>
+      MagicRegExp<'/(?<groupName>\\\\s)/', [['groupName', '\\s']], never, ['\\s']>
     >()
   })
   it('takes variadic args and flags', () => {
@@ -61,9 +61,9 @@ describe('inputs', () => {
     expectTypeOf(regExp).toEqualTypeOf<
       MagicRegExp<
         '/(?<major>\\d+)\\.(?<minor>\\d+)(?:\\.(?<patch>.+))?/i',
-        'major' | 'minor' | 'patch',
-        ['(?<major>\\d+)', '(?<minor>\\d+)', '(?<patch>.+)'],
-        'i'
+        [['major', string], ['minor', string], ['patch', string | undefined]],
+        'i',
+        [string]
       >
     >()
   })
@@ -131,7 +131,7 @@ describe('inputs', () => {
       typeof regexp
     > | null>()
     expectTypeOf('fobazzer'.match(regexp)?.groups).toEqualTypeOf<
-      Record<'test' | 'test2', string | undefined> | undefined
+      { test: 'foo' | 'bar' | undefined, test2: 'baz' | undefined } | undefined
     >()
 
     // @ts-expect-error there should be no 'other' group
@@ -144,7 +144,7 @@ describe('inputs', () => {
           "test2": "baz",
         }
       `)
-      expectTypeOf(match.groups).toEqualTypeOf<Record<'test' | 'test2', string | undefined>>()
+      expectTypeOf(match.groups).toEqualTypeOf<{ test: 'foo' | 'bar' | undefined, test2: 'baz' | undefined }>()
     }
 
     ''.match(
@@ -174,7 +174,7 @@ describe('inputs', () => {
         "bar",
       ]
     `)
-    expectTypeOf(pattern.and.referenceTo).toBeCallableWith('barGroup')
+    pattern.and.referenceTo('barGroup')
     // @ts-expect-error there is no 'bazgroup' capture group
     pattern.and.referenceTo('bazgroup')
   })
@@ -186,7 +186,7 @@ describe('inputs', () => {
       return expect(match).toBeTruthy()
     expect(match.length).toBe(2)
     expectTypeOf(match.length).toEqualTypeOf<2>()
-    expectTypeOf(match[1]).toEqualTypeOf<StringCapturedBy<'(x)'> | undefined>()
+    expectTypeOf(match[1]).toEqualTypeOf<'x'>()
     expectTypeOf(match[2]).toEqualTypeOf<never>()
   })
   it('reserves a slot for every capture group inside a lookaround', () => {
@@ -202,7 +202,7 @@ describe('inputs', () => {
     expectTypeOf(match.length).toEqualTypeOf<4>()
     expectTypeOf(match[1]).toEqualTypeOf<undefined>()
     expectTypeOf(match[2]).toEqualTypeOf<undefined>()
-    expectTypeOf(match[3]).toEqualTypeOf<StringCapturedBy<'(q?)'> | undefined>()
+    expectTypeOf(match[3]).toEqualTypeOf<string>()
   })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(
@@ -223,24 +223,19 @@ describe('inputs', () => {
     if (!match)
       return expect(match).toBeTruthy()
     expectTypeOf(match.length).toEqualTypeOf<7>()
-    expectTypeOf(match[0]).toEqualTypeOf<string | undefined>()
-    expectTypeOf(match[1]).toEqualTypeOf<
-      | StringCapturedBy<'((foo\\|\\?)|(?<groupName>bar(baz)?)|(boo){2}|(a{3}|(?:b(?:c\\|d\\?)?)*|1(?:23?2)?1))'>
-      | undefined
-    >()
+    expectTypeOf(match[0]).toEqualTypeOf<string>()
+    expectTypeOf(match[1]).toEqualTypeOf<string>()
     // @ts-expect-error match result array marked as readonly and shouldn't be assigned to
     match[1] = 'match result array marked as readonly'
     let typedVar: string | undefined
     // eslint-disable-next-line unused-imports/no-unused-vars, prefer-const
     typedVar = match[1] // can be assign to typed variable
-    expectTypeOf(match[2]).toEqualTypeOf<StringCapturedBy<'(foo\\|\\?)'> | undefined>()
+    expectTypeOf(match[2]).toEqualTypeOf<'foo|?' | undefined>()
     expectTypeOf(match[2]?.concat(match[3] || '')).toEqualTypeOf<string | undefined>()
-    expectTypeOf(match[3]).toEqualTypeOf<StringCapturedBy<'(?<groupName>bar(baz)?)'> | undefined>()
-    expectTypeOf(match[4]).toEqualTypeOf<StringCapturedBy<'(baz)'> | undefined>()
-    expectTypeOf(match[5]).toEqualTypeOf<StringCapturedBy<'(boo)'> | undefined>()
-    expectTypeOf(match[6]).toEqualTypeOf<
-      StringCapturedBy<'(a{3}|(?:b(?:c\\|d\\?)?)*|1(?:23?2)?1)'> | undefined
-    >()
+    expectTypeOf(match[3]).toEqualTypeOf<`bar${string}` | undefined>()
+    expectTypeOf(match[4]).toEqualTypeOf<string | undefined>()
+    expectTypeOf(match[5]).toEqualTypeOf<string | undefined>()
+    expectTypeOf(match[6]).toEqualTypeOf<string | undefined>()
     expectTypeOf(match[7]).toEqualTypeOf<never>()
   })
 })

@@ -33,6 +33,9 @@
       "types": 4239,
       "symbols": 14144
     },
+    "any-of-100.ts": {
+      "error": "TS2589 TS2589"
+    },
     "example-date.ts": {
       "instantiations": 7198,
       "types": 2664,
@@ -97,6 +100,9 @@
       "instantiations": 10844,
       "types": 4640,
       "symbols": 14429
+    },
+    "named-groups-100.ts": {
+      "error": "TS2589"
     },
     "nested-groups-5.ts": {
       "instantiations": 6441,
