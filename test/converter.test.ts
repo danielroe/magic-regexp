@@ -43,6 +43,9 @@ describe('basic', () => {
     expect(convert(/(?<group>abc)bcd\k<group>efg/)).toMatchInlineSnapshot(
       `"exactly(exactly('abc').as('group'), 'bcd').and.referenceTo('group'), 'efg'"`,
     )
+    expect(convert(/(?<group>abc)|\k<group>/)).toMatchInlineSnapshot(
+      `"exactly('abc').as('group').or(exactly('').and.referenceTo('group'))"`,
+    )
     expect(() => convert(/(?<group>)1\1/)).toThrowErrorMatchingInlineSnapshot(
       `[Error: Unsupport for number reference]`,
     )

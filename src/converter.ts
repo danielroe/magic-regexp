@@ -1,319 +1,409 @@
-import type { Char, ClassRange, Expression } from 'regexp-tree/ast'
-import regexpTree from 'regexp-tree'
+import type { AST } from '@eslint-community/regexpp'
+import { RegExpParser } from '@eslint-community/regexpp'
 
-function build(node: Expression | null): string {
-  if (node === null)
-    return ''
+type Alternative = AST.Alternative
+type Assertion = AST.Assertion
+type Character = AST.Character
+type CharacterClass = AST.CharacterClass
+type CharacterClassElement = AST.CharacterClassElement
+type CharacterSet = AST.CharacterSet
+type Element = AST.Element
+type Quantifier = AST.Quantifier
+type UnicodeProperty = Extract<CharacterSet, { kind: 'property' }>
 
-  switch (node.type) {
-    case 'CharacterClass': {
-      const exprs = combineContinuousSimpleChars(node.expressions)
+type UnsupportedConstruct
+  = | 'backreference-number'
+    | 'class-set-operation'
+    | 'class-string-disjunction'
+    | 'complex-character-class'
+    | 'lazy-quantifier'
+    | 'meta-character-escape'
+    | 'modifier'
+    | 'assertion-placement'
+    | 'unicode-property'
+    | 'unicode-property-of-strings'
 
-      // TODO: hard coded cases, need to be improved for multi char class
-      if (exprs.length === 1) {
-        const first = exprs[0]
-        if (typeof first === 'string') {
-          return node.negative
-            ? `charNotIn(${first})`
-            : `charIn(${first})`
-        }
-        else if (first.type === 'Char' && first.kind === 'meta' && node.negative) {
-          if (first.value === '\\t')
-            return `not.tab`
-          if (first.value === '\\n')
-            return `not.linefeed`
-          if (first.value === '\\r')
-            return `not.carriageReturn`
-        }
-        else {
-          const range = normalizeClassRange(first)
-          if (range === 'A-Z') {
-            return node.negative
-              ? `not.letter.uppercase`
-              : `letter.uppercase`
-          }
-          else if (range === 'a-z') {
-            return node.negative
-              ? `not.letter.lowercase`
-              : `letter.lowercase`
-          }
-        }
-      }
-      else if (exprs.length === 2) {
-        if (typeof exprs[0] !== 'string' && typeof exprs[1] !== 'string') {
-          const range1 = normalizeClassRange(exprs[0])
-          const range2 = normalizeClassRange(exprs[1])
-          if ((range1 === 'A-Z' && range2 === 'a-z') || (range1 === 'a-z' && range2 === 'A-Z')) {
-            return node.negative
-              ? `not.letter`
-              : `letter`
-          }
-        }
-      }
+class UnsupportedConstructError extends Error {
+  readonly construct: UnsupportedConstruct
 
-      throw new Error('Unsupported for Complex charactor class')
-    }
-
-    case 'Disjunction': {
-      // each argument of `or` is its own alternative, so a sequence has to be joined first
-      const right = build(node.right)
-      const alternative = isArgumentList(right)
-        ? `exactly(${right})`
-        : right || '\'\''
-      return chain(build(node.left), `or(${alternative})`)
-    }
-
-    case 'Assertion':
-      switch (node.kind) {
-        case '\\b':
-          return 'wordBoundary'
-
-        case '\\B':
-          return 'not.wordBoundary'
-
-        case '^':
-          return chain('', 'at.lineStart()')
-
-        case '$':
-          return chain('', 'at.lineEnd()')
-
-        case 'Lookbehind':
-          return chain('', `${node.negative ? 'notAfter' : 'after'}(${build(node.assertion)})`)
-
-        case 'Lookahead':
-          return chain('', `${node.negative ? 'notBefore' : 'before'}(${build(node.assertion)})`)
-
-        /* v8 ignore next 2 */
-        default:
-          throw new TypeError(`Unknown Assertion kind: ${(node as any).kind}`)
-      }
-    case 'Char':
-      if (node.kind === 'meta') {
-        switch (node.value) {
-          case '.':
-            return 'char'
-
-          case '\\w':
-            return 'wordChar'
-          case '\\d':
-            return 'digit'
-          case '\\s':
-            return 'whitespace'
-          case '\\t':
-            return 'tab'
-          case '\\n':
-            return 'linefeed'
-          case '\\r':
-            return 'carriageReturn'
-
-          case '\\W':
-            return 'not.wordChar'
-          case '\\D':
-            return 'not.digit'
-          case '\\S':
-            return 'not.whitespace'
-
-          case '\f':
-          case '\v':
-          default:
-            throw new Error(`Unsupported Meta Char: ${node.value}`)
-        }
-      }
-      else {
-        const char = getChar(node)
-        if (char === null)
-          throw new Error(`Unknown Char: ${node.value}`)
-        return `'${char}'`
-      }
-
-    case 'Repetition': {
-      const quantifier = node.quantifier
-      const expr = build(node.expression)
-
-      // TODO: support lazy quantifier
-      const lazy = !quantifier.greedy
-      if (lazy)
-        throw new Error('Unsupported for lazy quantifier')
-
-      switch (quantifier.kind) {
-        case '+':
-          return `oneOrMore(${expr})`
-        case '?':
-          return `maybe(${expr})`
-        case '*':
-          return chain(expr, 'times.any()')
-        case 'Range':
-          // {1}
-          if (quantifier.from === quantifier.to)
-            return chain(expr, `times(${quantifier.from})`)
-
-          // {1,}
-          else if (!quantifier.to)
-            return chain(expr, `times.atLeast(${quantifier.from})`)
-
-          // {0,3}
-          else if (quantifier.from === 0)
-            return chain(expr, `times.atMost(${quantifier.to})`)
-
-          // {1,3}
-          return chain(expr, `times.between(${quantifier.from}, ${quantifier.to})`)
-
-        /* v8 ignore next 2 */
-        default:
-          return '' as never
-      }
-    }
-
-    case 'Alternative': {
-      const alts = combineContinuousSimpleChars(node.expressions)
-      const exprs: string[] = []
-
-      for (let i = 0; i < alts.length; i++) {
-        const alt = alts[i]
-
-        if (typeof alt === 'string') {
-          exprs.push(alt)
-          continue
-        }
-
-        if (alt.type === 'Assertion') {
-          switch (alt.kind) {
-            case '^': {
-              const next = alts[++i]
-              if (next === undefined)
-                throw new Error(`Unexpected assertion: ${JSON.stringify(alt)}`)
-              exprs.push(chain(next, 'at.lineStart()'))
-              continue
-            }
-
-            case '$': {
-              const prev = exprs.pop()
-              if (prev === undefined)
-                throw new Error(`Unexpected assertion: ${JSON.stringify(alt)}`)
-              exprs.push(chain(prev, 'at.lineEnd()'))
-              continue
-            }
-
-            case 'Lookbehind': {
-              const next = alts[++i]
-              if (next === undefined)
-                throw new Error(`Unexpected assertion: ${JSON.stringify(alt)}`)
-              const helper = alt.negative ? 'notAfter' : 'after'
-              exprs.push(chain(next, `${helper}(${build(alt.assertion)})`))
-              continue
-            }
-
-            case 'Lookahead': {
-              const prev = exprs.pop()
-              if (prev === undefined)
-                throw new Error(`Unexpected assertion: ${JSON.stringify(alt)}`)
-              const helper = alt.negative ? 'notBefore' : 'before'
-              exprs.push(chain(prev, `${helper}(${build(alt.assertion)})`))
-              continue
-            }
-          }
-        }
-
-        // TODO: currenly not support backreference for cross group
-        if (alt.type === 'Backreference') {
-          if (alt.kind !== 'name')
-            throw new Error(`Unsupport for number reference`)
-
-          const ref = chain(`exactly(${exprs.join(', ')})`, `and.referenceTo('${alt.reference}')`)
-          exprs.length = 0
-          exprs.push(ref)
-          continue
-        }
-
-        exprs.push(build(alt))
-      }
-
-      return exprs.join(', ')
-    }
-    case 'Group':
-      if (node.capturing) {
-        return chain(build(node.expression), node.name
-          ? `as('${node.name}')`
-          : 'grouped()')
-      }
-      else {
-        return chain(build(node.expression))
-      }
-
-    /* v8 ignore next 2 */
-    case 'Backreference':
-      return chain('', `and.referenceTo('${node.reference}')`)
+  constructor(construct: UnsupportedConstruct, message: string) {
+    super(message)
+    this.construct = construct
   }
 }
 
-function normalizeClassRange(node: Char | ClassRange): string | undefined {
-  if (node.type === 'ClassRange')
-    return `${node.from.value}-${node.to.value}`
+function unsupported(construct: UnsupportedConstruct, message: string): never {
+  throw new UnsupportedConstructError(construct, message)
 }
 
-function combineContinuousSimpleChars<T extends (Char | ClassRange) | Expression>(
-  expressions: T[],
-): (T | string)[] {
-  let simpleChars = ''
-  const exprs = expressions.reduce(
-    (acc, expr) => {
-      const char = expr.type === 'Char'
-        ? getChar(expr)
-        : null
-      if (char !== null) {
-        simpleChars += char
-      }
-      else {
-        if (simpleChars) {
-          acc.push(`'${simpleChars}'`)
-          simpleChars = ''
-        }
-        acc.push(expr)
-      }
-      return acc
-    },
-    [] as Array<T | string>,
-  )
+const parser = new RegExpParser({ ecmaVersion: 2025 })
 
-  // Add the last accumulated string if it exists
+const META_ESCAPES = new Set([
+  '\\t',
+  '\\n',
+  '\\r',
+  '\\f',
+  '\\v',
+  '\\b',
+])
+
+function isCharacter(node: CharacterClassElement | Element): node is Character {
+  return node.type === 'Character'
+}
+
+function isMetaEscape(node: Character): boolean {
+  return META_ESCAPES.has(node.raw) || node.raw.startsWith('\\c')
+}
+
+function escapeSimpleChar(char: string): string {
+  // for generator only because we will output createRegExp('...')
+  switch (char) {
+    case '\'': return '\\\''
+    case '\\': return '\\\\'
+    case '\n': return '\\n'
+    case '\r': return '\\r'
+    case '\u2028': return '\\u2028'
+    case '\u2029': return '\\u2029'
+    default: {
+      // a lone surrogate cannot be encoded as utf8, so it would not survive being written to a file
+      if (char.length === 1 && char >= '\uD800' && char <= '\uDFFF')
+        return `\\u${char.charCodeAt(0).toString(16)}`
+      return char
+    }
+  }
+}
+
+function getSimpleChar(node: Character): string | null {
+  if (isMetaEscape(node))
+    return null
+  return escapeSimpleChar(String.fromCodePoint(node.value))
+}
+
+function combineContinuousSimpleChars<T extends CharacterClassElement | Element>(
+  expressions: T[],
+): (string | T)[] {
+  let simpleChars = ''
+  const exprs: (string | T)[] = []
+
+  for (const expr of expressions) {
+    const char = isCharacter(expr)
+      ? getSimpleChar(expr)
+      : null
+    if (char === null) {
+      if (simpleChars) {
+        exprs.push(`'${simpleChars}'`)
+        simpleChars = ''
+      }
+      exprs.push(expr)
+    }
+    else {
+      simpleChars += char
+    }
+  }
+
   if (simpleChars)
     exprs.push(`'${simpleChars}'`)
 
   return exprs
 }
 
-function getChar(char: Char): string | null {
-  function escapeSimpleChar(char: string): string {
-    // for generator only because we will output createRegExp('...')
-    switch (char) {
-      case '\'': return '\\\''
-      case '\\': return '\\\\'
-      case '\n': return '\\n'
-      case '\r': return '\\r'
-      case '\u2028': return '\\u2028'
-      case '\u2029': return '\\u2029'
-      default: {
-        // a lone surrogate cannot be encoded as utf8, so it would not survive being written to a file
-        if (char.length === 1 && char >= '\uD800' && char <= '\uDFFF')
-          return `\\u${char.charCodeAt(0).toString(16)}`
-        return char
+function normalizeClassRange(node: CharacterClassElement): string | undefined {
+  if (node.type === 'CharacterClassRange')
+    return `${node.min.raw}-${node.max.raw}`
+}
+
+function buildChar(node: Character): string {
+  const char = getSimpleChar(node)
+  if (char !== null)
+    return `'${char}'`
+
+  switch (node.raw) {
+    case '\\t':
+      return 'tab'
+
+    case '\\n':
+      return 'linefeed'
+
+    case '\\r':
+      return 'carriageReturn'
+  }
+
+  unsupported('meta-character-escape', `Unsupported Meta Char: ${node.raw}`)
+}
+
+function unsupportedProperty(node: UnicodeProperty): never {
+  if (node.strings)
+    unsupported('unicode-property-of-strings', `Unsupported Unicode property of strings: ${node.raw}`)
+  unsupported('unicode-property', `Unsupported Unicode property: ${node.raw}`)
+}
+
+function assertSupportedClassElement(element: CharacterClassElement): void {
+  if (element.type === 'CharacterClass') {
+    for (const child of element.elements)
+      assertSupportedClassElement(child)
+  }
+  if (element.type === 'ClassStringDisjunction')
+    unsupported('class-string-disjunction', `Unsupported string disjunction in character class: ${element.raw}`)
+  if (element.type === 'ExpressionCharacterClass')
+    unsupported('class-set-operation', `Unsupported set operation in character class: ${element.raw}`)
+  if (element.type === 'CharacterSet' && element.kind === 'property')
+    unsupportedProperty(element)
+}
+
+function buildCharacterSet(node: CharacterSet): string {
+  switch (node.kind) {
+    case 'any':
+      return 'char'
+
+    case 'digit':
+      return node.negate ? 'not.digit' : 'digit'
+
+    case 'space':
+      return node.negate ? 'not.whitespace' : 'whitespace'
+
+    case 'word':
+      return node.negate ? 'not.wordChar' : 'wordChar'
+
+    case 'property':
+      unsupportedProperty(node)
+  }
+}
+
+function buildCharacterClass(node: CharacterClass): string {
+  for (const element of node.elements)
+    assertSupportedClassElement(element)
+
+  const exprs = combineContinuousSimpleChars(node.elements)
+
+  // TODO: hard coded cases, need to be improved for multi char class
+  if (exprs.length === 1) {
+    const first = exprs[0]
+    if (typeof first === 'string') {
+      return node.negate
+        ? `charNotIn(${first})`
+        : `charIn(${first})`
+    }
+    else if (isCharacter(first) && isMetaEscape(first) && node.negate) {
+      if (first.raw === '\\t')
+        return `not.tab`
+      if (first.raw === '\\n')
+        return `not.linefeed`
+      if (first.raw === '\\r')
+        return `not.carriageReturn`
+    }
+    else {
+      const range = normalizeClassRange(first)
+      if (range === 'A-Z') {
+        return node.negate
+          ? `not.letter.uppercase`
+          : `letter.uppercase`
+      }
+      else if (range === 'a-z') {
+        return node.negate
+          ? `not.letter.lowercase`
+          : `letter.lowercase`
+      }
+    }
+  }
+  else if (exprs.length === 2) {
+    if (typeof exprs[0] !== 'string' && typeof exprs[1] !== 'string') {
+      const range1 = normalizeClassRange(exprs[0])
+      const range2 = normalizeClassRange(exprs[1])
+      if ((range1 === 'A-Z' && range2 === 'a-z') || (range1 === 'a-z' && range2 === 'A-Z')) {
+        return node.negate
+          ? `not.letter`
+          : `letter`
       }
     }
   }
 
-  switch (char.kind) {
-    case 'simple':
-      return escapeSimpleChar(char.value)
+  unsupported('complex-character-class', 'Unsupported for Complex charactor class')
+}
 
-    case 'oct':
-    case 'decimal':
-    case 'hex':
-    case 'unicode':
-      if ('symbol' in char)
-        return escapeSimpleChar((char as any).symbol)
+function buildQuantifier(node: Quantifier): string {
+  const expr = buildElement(node.element)
+
+  if (!node.greedy)
+    unsupported('lazy-quantifier', 'Unsupported for lazy quantifier')
+
+  // `raw` covers the quantified element too, so the quantifier text starts where the element ends
+  switch (node.raw.slice(node.element.end - node.start)) {
+    case '*':
+      return chain(expr, 'times.any()')
+
+    case '+':
+      return `oneOrMore(${expr})`
+
+    case '?':
+      return `maybe(${expr})`
   }
 
-  return null
+  const { min, max } = node
+
+  // {1}
+  if (min === max)
+    return chain(expr, `times(${min})`)
+
+  // {1,}
+  else if (max === Infinity)
+    return chain(expr, `times.atLeast(${min})`)
+
+  // {0,3}
+  else if (min === 0)
+    return chain(expr, `times.atMost(${max})`)
+
+  // {1,3}
+  return chain(expr, `times.between(${min}, ${max})`)
+}
+
+function buildAssertion(node: Assertion): string {
+  switch (node.kind) {
+    case 'start':
+      return chain('', 'at.lineStart()')
+
+    case 'end':
+      return chain('', 'at.lineEnd()')
+
+    case 'word':
+      return node.negate ? 'not.wordBoundary' : 'wordBoundary'
+
+    case 'lookbehind':
+      return chain('', `${node.negate ? 'notAfter' : 'after'}(${buildAlternatives(node.alternatives)})`)
+
+    case 'lookahead':
+      return chain('', `${node.negate ? 'notBefore' : 'before'}(${buildAlternatives(node.alternatives)})`)
+  }
+}
+
+function buildElement(element: Element): string {
+  switch (element.type) {
+    case 'Assertion':
+      return buildAssertion(element)
+
+    case 'Backreference':
+      if (typeof element.ref === 'number')
+        unsupported('backreference-number', `Unsupport for number reference`)
+      return chain('', `and.referenceTo('${element.ref}')`)
+
+    case 'CapturingGroup':
+      return chain(
+        buildAlternatives(element.alternatives),
+        element.name === null
+          ? 'grouped()'
+          : `as('${element.name}')`,
+      )
+
+    case 'Character':
+      return buildChar(element)
+
+    case 'CharacterClass':
+      return buildCharacterClass(element)
+
+    case 'CharacterSet':
+      return buildCharacterSet(element)
+
+    case 'ExpressionCharacterClass':
+      return unsupported('class-set-operation', `Unsupported set operation in character class: ${element.raw}`)
+
+    case 'Group':
+      if (element.modifiers)
+        unsupported('modifier', `Unsupported inline modifiers: ${element.modifiers.raw}`)
+      return chain(buildAlternatives(element.alternatives))
+
+    case 'Quantifier':
+      return buildQuantifier(element)
+  }
+}
+
+function requiredNeighbour(neighbour: Element | string | undefined, assertion: Assertion): Element | string {
+  if (neighbour === undefined)
+    unsupported('assertion-placement', `Unsupported assertion placement: ${assertion.raw}`)
+  return neighbour
+}
+
+function buildElements(elements: Element[]): string {
+  const exprs = combineContinuousSimpleChars(elements)
+  const built: string[] = []
+
+  for (let i = 0; i < exprs.length; i++) {
+    const expr = exprs[i]
+
+    if (typeof expr === 'string') {
+      built.push(expr)
+      continue
+    }
+
+    if (expr.type === 'Assertion') {
+      switch (expr.kind) {
+        case 'start': {
+          const next = requiredNeighbour(exprs[++i], expr)
+          built.push(chain(next, 'at.lineStart()'))
+          continue
+        }
+
+        case 'end': {
+          const previous = requiredNeighbour(built.pop(), expr)
+          built.push(chain(previous, 'at.lineEnd()'))
+          continue
+        }
+
+        case 'lookbehind': {
+          const next = requiredNeighbour(exprs[++i], expr)
+          const helper = expr.negate ? 'notAfter' : 'after'
+          built.push(chain(next, `${helper}(${buildAlternatives(expr.alternatives)})`))
+          continue
+        }
+
+        case 'lookahead': {
+          const previous = requiredNeighbour(built.pop(), expr)
+          const helper = expr.negate ? 'notBefore' : 'before'
+          built.push(chain(previous, `${helper}(${buildAlternatives(expr.alternatives)})`))
+          continue
+        }
+      }
+    }
+
+    // TODO: currenly not support backreference for cross group
+    if (expr.type === 'Backreference') {
+      if (typeof expr.ref === 'number')
+        unsupported('backreference-number', `Unsupport for number reference`)
+
+      const ref = chain(`exactly(${built.join(', ')})`, `and.referenceTo('${expr.ref}')`)
+      built.length = 0
+      built.push(ref)
+      continue
+    }
+
+    built.push(buildElement(expr))
+  }
+
+  return built.join(', ')
+}
+
+/**
+ * Builds one alternative. Two or more elements become an argument list; a lone element is built on
+ * its own, since the assertion handling in `buildElements` needs a neighbour to attach to.
+ */
+function buildSequence(alternative: Alternative): string {
+  if (alternative.elements.length === 1)
+    return buildElement(alternative.elements[0])
+
+  return buildElements(alternative.elements)
+}
+
+function buildAlternatives(alternatives: Alternative[]): string {
+  let result = buildSequence(alternatives[0])
+
+  for (const alternative of alternatives.slice(1)) {
+    // each argument of `or` is its own alternative, so a sequence has to be joined first
+    const right = buildSequence(alternative)
+    const alternativeSource = isArgumentList(right)
+      ? `exactly(${right})`
+      : right || '\'\''
+    result = chain(result, `or(${alternativeSource})`)
+  }
+
+  return result
 }
 
 /** Whether `expr` is a list of arguments rather than a single chainable expression. */
@@ -344,10 +434,10 @@ function isArgumentList(expr: string) {
   return false
 }
 
-function chain(expr: Expression | string, helper?: string): string {
+function chain(expr: Element | string, helper?: string): string {
   const value = typeof expr === 'string'
     ? expr
-    : build(expr)
+    : buildElement(expr)
 
   let _expr = value
   if (value === '')
@@ -384,13 +474,13 @@ function buildFlags(flags: string) {
 }
 
 export function convert(regex: RegExp, { argsOnly = false } = {}) {
-  const ast = regexpTree.parse(regex)
+  const pattern = parser.parsePattern(regex.source, 0, regex.source.length, {
+    unicode: regex.unicode,
+    unicodeSets: regex.unicodeSets,
+  })
 
-  if (ast.type !== 'RegExp')
-    throw new TypeError(`Unexpected RegExp AST: ${ast.type}`)
-
-  const flags = buildFlags(ast.flags)
-  const args = build(ast.body) + (flags
+  const flags = buildFlags(regex.flags)
+  const args = buildAlternatives(pattern.alternatives) + (flags
     ? `, ${flags}`
     : '')
   return argsOnly
