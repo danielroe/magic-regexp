@@ -87,16 +87,18 @@ function parseWithHost(context: HostContext, code: string, lang: ParserLang): Ho
   }
 }
 
+const MISSING_PARSER_HINT = 'magic-regexp needs @babel/parser to parse this module, because the bundler provides no parser. Install it as a dev dependency, for example with `pnpm add -D @babel/parser@7`.'
+
 function loadBabel(hostError?: unknown): typeof import('@babel/parser') {
   try {
     return createRequire(import.meta.url)('@babel/parser') as typeof import('@babel/parser')
   }
   catch (cause) {
-    // the host parser's error is about the code, not a missing parser
-    if (hostError)
-      throw hostError
+    // the host error is kept in the message, as it can be the user's own syntax error
+    if (hostError instanceof Error)
+      throw new Error(`${MISSING_PARSER_HINT}\n\n${hostError.message}`, { cause: hostError })
 
-    throw new Error('magic-regexp needs @babel/parser to parse this module, because the bundler provides no parser. Install it as a dev dependency, for example with `pnpm add -D @babel/parser@7`.', { cause })
+    throw new Error(MISSING_PARSER_HINT, { cause })
   }
 }
 

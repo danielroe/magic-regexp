@@ -17,26 +17,40 @@ vi.mock('node:module', async (importOriginal) => {
   }
 })
 
-describe('transformer: missing parser', () => {
-  const code = [
-    `import { createRegExp, exactly } from 'magic-regexp'`,
-    `const re: RegExp = createRegExp(exactly('bar'))`,
-  ].join('\n')
+const code = [
+  `import { createRegExp, exactly } from 'magic-regexp'`,
+  `const re: RegExp = createRegExp(exactly('bar'))`,
+].join('\n')
 
+const unpluginStub = {
+  parse() {
+    throw new Error('Parse implementation is not set. Please call setParseImpl first.')
+  },
+}
+
+const syntaxError = {
+  parse() {
+    throw new SyntaxError('Unexpected token (2:6)')
+  },
+}
+
+describe('transformer: missing parser', () => {
   it('tells you to install @babel/parser when it cannot be loaded', () => {
-    const plugin = MagicRegExpTransformPlugin.vite() as any
-    expect(() => plugin.transform.handler.call({}, code, 'file.ts')).toThrow('Install it as a dev dependency')
+    expect(() => transform(code, {})).toThrow('Install it as a dev dependency')
   })
 
-  it('surfaces the host parser error when it cannot be loaded', () => {
-    const plugin = MagicRegExpTransformPlugin.vite() as any
-    const context = {
-      parse() {
-        throw new SyntaxError('Unexpected token (2:6)')
-      },
-    }
+  it('keeps the parser stub from the adapter next to the install hint', () => {
+    expect(() => transform(code, unpluginStub)).toThrow('Install it as a dev dependency')
+    expect(() => transform(code, unpluginStub)).toThrow('Parse implementation is not set')
+  })
 
-    expect(() => plugin.transform.handler.call(context, code, 'file.ts')).toThrow(SyntaxError)
-    expect(() => plugin.transform.handler.call(context, code, 'file.ts')).toThrow('Unexpected token')
+  it('keeps the parser error for the code next to the install hint', () => {
+    expect(() => transform(code, syntaxError)).toThrow('Install it as a dev dependency')
+    expect(() => transform(code, syntaxError)).toThrow('Unexpected token')
   })
 })
+
+function transform(input: string, context: object) {
+  const plugin = MagicRegExpTransformPlugin.vite() as any
+  return plugin.transform.handler.call(context, input, 'file.ts')
+}
