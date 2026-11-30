@@ -1,0 +1,177 @@
+import { visitRegExpAST } from '@eslint-community/regexpp'
+import { alphabet, parsePattern } from '@magic-regexp/regexp-arbitrary'
+import fc from 'fast-check'
+
+import * as helpers from '../../src'
+import { convert } from '../../src/converter'
+
+const HELPER_NAMES = Object.keys(helpers).filter(key => key !== 'default')
+
+export type RoundTripOutcome
+  = | { kind: 'equivalent' }
+    | { kind: 'unsupported', construct: string }
+    | { kind: 'mismatch', message: string }
+
+function evaluate(source: string): RegExp {
+  // eslint-disable-next-line no-new-func
+  const value = new Function(...HELPER_NAMES, `return ${source}`)(
+    ...HELPER_NAMES.map(name => (helpers as Record<string, unknown>)[name]),
+  )
+  return value
+}
+
+function constructOf(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null || !('construct' in error))
+    return undefined
+
+  const construct = (error as { construct?: unknown }).construct
+  return typeof construct === 'string'
+    ? construct
+    : undefined
+}
+
+function hash(text: string): number {
+  let value = 2166136261
+  for (let index = 0; index < text.length; index++) {
+    value ^= text.charCodeAt(index)
+    value = Math.imul(value, 16777619)
+  }
+  return value >>> 0
+}
+
+function alphabetOf(regex: RegExp): string[] {
+  const characters = new Set<string>()
+
+  visitRegExpAST(parsePattern(regex.source, regex.flags), {
+    onCharacterEnter(node) {
+      if (characters.size < 4)
+        characters.add(String.fromCodePoint(node.value))
+    },
+  })
+
+  const pool = alphabet({ flags: regex.flags })
+  const sampled = fc.sample(fc.constantFrom(...pool), {
+    numRuns: 4,
+    seed: hash(`${regex.source}/${regex.flags}`),
+  })
+
+  for (const character of ['a', '0', ' ', ...sampled]) {
+    if (characters.size >= 8)
+      break
+    characters.add(character)
+  }
+
+  return [...characters]
+}
+
+function editsOf(input: string, alphabet: string[]): string[] {
+  if (input.length === 0)
+    return alphabet.slice(0, 2)
+
+  return [
+    input.slice(1),
+    input.slice(0, -1),
+    input[0] + input,
+    input.slice(0, 1) + input.slice(2),
+    alphabet[0] + input,
+  ]
+}
+
+/** Both sides are only compared on short inputs, so a backtracking pattern cannot stall the run. */
+const MAX_INPUT_LENGTH = 64
+const MAX_INPUTS = 24
+
+function inputsFor(regex: RegExp): string[] {
+  const alphabet = alphabetOf(regex)
+  const seed = hash(`${regex.source}/${regex.flags}`)
+  const inputs = new Set<string>([''])
+
+  try {
+    const matching = fc.sample(fc.stringMatching(regex), { numRuns: 3, seed })
+    for (const sample of matching) {
+      inputs.add(sample)
+      for (const edit of editsOf(sample, alphabet))
+        inputs.add(edit)
+    }
+  }
+  catch {
+    // `stringMatching` rejects sticky patterns, `v`-mode patterns, lookbehind and backreferences
+  }
+
+  const random = fc.sample(
+    fc.array(fc.constantFrom(...alphabet), { maxLength: 4 }).map(characters => characters.join('')),
+    { numRuns: 6, seed },
+  )
+  for (const sample of random)
+    inputs.add(sample)
+
+  inputs.add(alphabet.join(''))
+  return [...inputs]
+    .filter(input => input.length <= MAX_INPUT_LENGTH)
+    .slice(0, MAX_INPUTS)
+}
+
+export function snapshot(regex: RegExp, input: string): string {
+  regex.lastIndex = 0
+  const match = regex.exec(input)
+  if (match === null)
+    return 'null'
+
+  return JSON.stringify({
+    index: match.index,
+    values: [...match],
+    groups: match.groups
+      ? { ...match.groups }
+      : null,
+    indices: match.indices
+      ? {
+          list: [...match.indices],
+          groups: match.indices.groups
+            ? { ...match.indices.groups }
+            : null,
+        }
+      : null,
+  })
+}
+
+export function checkRoundTrip(source: string, flags = ''): RoundTripOutcome {
+  const regex = new RegExp(source, flags)
+
+  let code: string
+  try {
+    code = convert(regex)
+  }
+  catch (error) {
+    const construct = constructOf(error)
+    if (construct !== undefined)
+      return { kind: 'unsupported', construct }
+    return { kind: 'mismatch', message: `convert threw ${String(error)}` }
+  }
+
+  let rebuilt: RegExp
+  try {
+    rebuilt = evaluate(code)
+  }
+  catch (error) {
+    return { kind: 'mismatch', message: `evaluating \`${code}\` threw ${String(error)}` }
+  }
+
+  if (!(rebuilt instanceof RegExp))
+    return { kind: 'mismatch', message: `\`${code}\` evaluated to ${typeof rebuilt}` }
+
+  if (rebuilt.flags !== regex.flags)
+    return { kind: 'mismatch', message: `\`${code}\` has flags ${rebuilt.flags}, expected ${regex.flags}` }
+
+  for (const input of inputsFor(regex)) {
+    const expected = snapshot(regex, input)
+    const actual = snapshot(rebuilt, input)
+    if (expected !== actual) {
+      return {
+        kind: 'mismatch',
+        message: `on ${JSON.stringify(input)} expected ${expected} but \`${code}\` gives ${actual}`,
+      }
+    }
+  }
+
+  return { kind: 'equivalent' }
+}
