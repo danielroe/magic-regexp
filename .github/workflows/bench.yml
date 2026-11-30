@@ -7,6 +7,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   run:
     runs-on: ubuntu-latest
@@ -25,5 +29,3 @@ jobs:
         with:
           mode: simulation
           run: pnpm vitest bench
-          # token retrieved from the CodSpeed app at the previous step
-          token: ${{ secrets.CODSPEED_TOKEN }}
