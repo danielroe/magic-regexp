@@ -58,6 +58,7 @@
     "prepublishOnly": "pnpm lint && pnpm test",
     "release": "bumpp",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:types": "tsc --noEmit"
   },
   "dependencies": {

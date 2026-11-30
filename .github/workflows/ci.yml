@@ -45,7 +45,7 @@ jobs:
         run: pnpm test:types
 
       - name: 🧪 Test project
-        run: pnpm test -- --coverage
+        run: pnpm test:coverage
 
       - name: 🟩 Coverage
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7
