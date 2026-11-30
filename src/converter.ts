@@ -292,7 +292,12 @@ function getChar(char: Char): string | null {
       case '\r': return '\\r'
       case '\u2028': return '\\u2028'
       case '\u2029': return '\\u2029'
-      default: return char
+      default: {
+        // a lone surrogate cannot be encoded as utf8, so it would not survive being written to a file
+        if (char.length === 1 && char >= '\uD800' && char <= '\uDFFF')
+          return `\\u${char.charCodeAt(0).toString(16)}`
+        return char
+      }
     }
   }
 

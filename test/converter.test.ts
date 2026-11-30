@@ -282,4 +282,13 @@ describe('generated code', () => {
       expect(result.test(input)).toBe(true)
     }
   })
+
+  it('escapes lone surrogates', () => {
+    expect(_convert(/\uD800/)).toBe(String.raw`createRegExp('\ud800')`)
+    expect(_convert(/\uDFFF/)).toBe(String.raw`createRegExp('\udfff')`)
+  })
+
+  it('leaves surrogate pairs intact', () => {
+    expect(_convert(/\u{1F600}/u)).toBe(`createRegExp('😀', [unicode])`)
+  })
 })
