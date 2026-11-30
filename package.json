@@ -1,5 +1,6 @@
 {
   "name": "magic-regexp",
+  "type": "module",
   "version": "0.11.3",
   "devEngines": {
     "runtime": {
@@ -22,27 +23,15 @@
   },
   "sideEffects": false,
   "exports": {
-    ".": {
-      "import": "./dist/index.mjs",
-      "require": "./dist/index.cjs"
-    },
-    "./converter": {
-      "import": "./dist/converter.mjs",
-      "require": "./dist/converter.cjs"
-    },
-    "./transform": {
-      "import": "./dist/transform.mjs",
-      "require": "./dist/transform.cjs"
-    },
+    ".": "./dist/index.mjs",
+    "./converter": "./dist/converter.mjs",
+    "./transform": "./dist/transform.mjs",
     "./nuxt": "./nuxt.mjs"
   },
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.mjs",
-  "types": "./dist/index.d.mts",
   "files": [
     "dist",
-    "nuxt.mjs",
-    "transform.d.ts"
+    "nuxt.d.mts",
+    "nuxt.mjs"
   ],
   "scripts": {
     "build": "tsdown",
@@ -57,10 +46,18 @@
     "test:types": "tsc --noEmit"
   },
   "peerDependencies": {
-    "@babel/parser": "^7.28.0"
+    "@babel/parser": "^7.28.0",
+    "@nuxt/kit": "^3.0.0 || ^4.0.0",
+    "@nuxt/schema": "^3.0.0 || ^4.0.0"
   },
   "peerDependenciesMeta": {
     "@babel/parser": {
+      "optional": true
+    },
+    "@nuxt/kit": {
+      "optional": true
+    },
+    "@nuxt/schema": {
       "optional": true
     }
   },
@@ -71,9 +68,11 @@
   },
   "devDependencies": {
     "@antfu/eslint-config": "10.0.0",
+    "@arethetypeswrong/core": "0.18.5",
     "@babel/parser": "7.29.13",
     "@codspeed/vitest-plugin": "6.1.1",
     "@nuxt/kit": "4.7.0",
+    "@nuxt/schema": "4.7.0",
     "@types/estree": "1.0.11",
     "@types/node": "26.6.11",
     "@vitest/coverage-v8": "5.1.2",
@@ -84,6 +83,7 @@
     "expect-type": "1.4.0",
     "fast-check": "4.11.0",
     "nano-staged": "1.0.2",
+    "publint": "0.3.25",
     "simple-git-hooks": "2.14.0",
     "tsdown": "0.23.7",
     "typescript": "5.9.3",

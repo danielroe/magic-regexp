@@ -6,7 +6,9 @@ export default defineConfig({
     './src/transform.ts',
     './src/converter.ts',
   ],
-  format: ['esm', 'cjs'],
+  format: ['esm'],
   dts: true,
   external: ['magic-regexp'],
+  publint: true,
+  attw: true,
 })
