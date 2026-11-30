@@ -1,6 +1,6 @@
 {
   "name": "magic-regexp",
-  "version": "0.11.2",
+  "version": "0.11.3",
   "devEngines": {
     "runtime": {
       "name": "node",
