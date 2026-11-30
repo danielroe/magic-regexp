@@ -49,6 +49,12 @@ const jsxFixture = [
   `const element = <div id={re.source} />`,
 ].join('\n')
 
+const standardDecoratorFixture = [
+  `import { createRegExp, exactly } from 'magic-regexp'`,
+  `export @sealed class Example {}`,
+  `const re = createRegExp(exactly('corge'))`,
+].join('\n')
+
 const fixtures: [id: string, code: string, expected: string[]][] = [
   [
     'file.js',
@@ -69,6 +75,11 @@ const fixtures: [id: string, code: string, expected: string[]][] = [
     'component.tsx',
     tsxFixture,
     ['const re = /qux/'],
+  ],
+  [
+    'standard-decorators.ts',
+    standardDecoratorFixture,
+    ['const re = /corge/'],
   ],
 ]
 

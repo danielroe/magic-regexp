@@ -51,9 +51,23 @@ function getSourceType(id: string): 'module' | 'commonjs' {
   return 'module'
 }
 
+type DecoratorSyntax = 'legacy' | 'standard'
+
+// babel's typings for the decorators plugin omit its version option
+const STANDARD_DECORATORS = [
+  'decorators',
+  { version: '2023-11' },
+] as unknown as ParserPlugin
+
+// babel refuses `export @dec class` in legacy mode, and rejects enabling both grammars at once
+const DECORATOR_PLUGINS: Record<DecoratorSyntax, ParserPlugin[]> = {
+  legacy: ['decorators-legacy', 'decoratorAutoAccessors'],
+  standard: [STANDARD_DECORATORS, 'decoratorAutoAccessors'],
+}
+
 // parse to ESTree, so babel yields the same node types a host parser produces
-function babelPlugins(lang: ParserLang): ParserPlugin[] {
-  const plugins: ParserPlugin[] = ['estree', 'decorators-legacy', 'decoratorAutoAccessors']
+function babelPlugins(lang: ParserLang, decorators: DecoratorSyntax): ParserPlugin[] {
+  const plugins: ParserPlugin[] = ['estree', ...DECORATOR_PLUGINS[decorators]]
 
   if (lang === 'ts' || lang === 'tsx')
     plugins.push('typescript')
@@ -104,10 +118,21 @@ function loadBabel(hostError?: unknown): typeof import('@babel/parser') {
 
 function parseWithBabel(code: string, id: string, hostError?: unknown): Program {
   const { parse } = loadBabel(hostError)
-  return parse(code, {
-    sourceType: getSourceType(id),
-    plugins: babelPlugins(getParserLang(id)),
-  }).program as unknown as Program
+  const lang = getParserLang(id)
+  const sourceType = getSourceType(id)
+
+  try {
+    return parse(code, {
+      sourceType,
+      plugins: babelPlugins(lang, 'legacy'),
+    }).program as unknown as Program
+  }
+  catch {
+    return parse(code, {
+      sourceType,
+      plugins: babelPlugins(lang, 'standard'),
+    }).program as unknown as Program
+  }
 }
 
 function transformProgram(code: string, id: string, ast: Program) {
