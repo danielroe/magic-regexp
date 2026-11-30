@@ -18,7 +18,7 @@
   "homepage": "https://regexp.dev",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/unjs/magic-regexp.git"
+    "url": "git+https://github.com/danielroe/magic-regexp.git"
   },
   "sideEffects": false,
   "exports": {

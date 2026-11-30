@@ -23,7 +23,7 @@ export default defineAppConfig({
       links: [
         {
           icon: 'lucide:github',
-          to: 'https://github.com/unjs/magic-regexp',
+          to: 'https://github.com/danielroe/magic-regexp',
           target: '_blank',
         },
       ],
@@ -41,7 +41,7 @@ export default defineAppConfig({
       links: [
         {
           icon: 'lucide:github',
-          to: 'https://github.com/unjs/magic-regexp',
+          to: 'https://github.com/danielroe/magic-regexp',
           target: '_blank',
         },
       ],
@@ -53,13 +53,13 @@ export default defineAppConfig({
         {
           title: 'Star on GitHub',
           icon: 'lucide:star',
-          to: 'https://github.com/unjs/magic-regexp',
+          to: 'https://github.com/danielroe/magic-regexp',
           target: '_blank',
         },
         {
           title: 'Create Issues',
           icon: 'lucide:circle-dot',
-          to: 'https://github.com/unjs/magic-regexp/issues',
+          to: 'https://github.com/danielroe/magic-regexp/issues',
           target: '_blank',
         },
       ],
