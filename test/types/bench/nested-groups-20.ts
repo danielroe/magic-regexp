@@ -1,0 +1,52 @@
+import { createRegExp, digit, exactly } from 'magic-regexp'
+
+export const nested = exactly('core')
+  .and('b')
+  .groupedAs('g1')
+  .and(digit)
+  .grouped()
+  .and('d')
+  .groupedAs('g3')
+  .and(digit)
+  .grouped()
+  .and('f')
+  .groupedAs('g5')
+  .and(digit)
+  .grouped()
+  .and('h')
+  .groupedAs('g7')
+  .and(digit)
+  .grouped()
+  .and('j')
+  .groupedAs('g9')
+  .and(digit)
+  .grouped()
+  .and('l')
+  .groupedAs('g11')
+  .and(digit)
+  .grouped()
+  .and('n')
+  .groupedAs('g13')
+  .and(digit)
+  .grouped()
+  .and('p')
+  .groupedAs('g15')
+  .and(digit)
+  .grouped()
+  .and('r')
+  .groupedAs('g17')
+  .and(digit)
+  .grouped()
+  .and('t')
+  .groupedAs('g19')
+  .and(digit)
+  .grouped()
+
+export const regExp = createRegExp(nested)
+
+declare const input: string
+
+export const match = input.match(regExp)
+export const outer = match?.[1]
+export const inner = match?.[20]
+export const named = match?.groups.g1
