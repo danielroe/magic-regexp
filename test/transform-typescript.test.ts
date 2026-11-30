@@ -28,6 +28,15 @@ describe('transformer: typescript', () => {
     expect(transform(code, 'component.tsx')).toContain('const re = /bar/')
   })
 
+  it('ignores type-only imports', () => {
+    const code = [
+      `import { createRegExp, exactly, type Input } from 'magic-regexp'`,
+      `const re = createRegExp(exactly('bar'))`,
+    ].join('\n')
+
+    expect(transform(code, 'file.ts')).toContain('const re = /bar/')
+  })
+
   it('falls back when the parser does not support a language option', () => {
     const code = [
       `import { createRegExp, exactly } from 'magic-regexp'`,

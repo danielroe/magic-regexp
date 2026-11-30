@@ -38,6 +38,48 @@ describe('transformer: coverage', () => {
     expect(transform(noImportCode, 'file.js')).toBeUndefined()
   })
 
+  it('ignores array holes', () => {
+    const code = `
+      import { createRegExp, exactly } from 'magic-regexp'
+      const sparse = [1, , 3]
+      const re = createRegExp(exactly('foo'))
+    `
+    const result = transform(code, 'file.js')
+    expect(result).toContain('const sparse = [1, , 3]')
+    expect(result).toContain('const re = /foo/')
+  })
+
+  it('ignores non-node object properties', () => {
+    const code = `
+      import { createRegExp, exactly } from 'magic-regexp'
+      const pattern = /foo/g
+      const re = createRegExp(exactly('foo'))
+    `
+    const result = transform(code, 'file.js')
+    expect(result).toContain('const pattern = /foo/g')
+    expect(result).toContain('const re = /foo/')
+  })
+
+  it('does not resolve calls through a default import', () => {
+    const code = `
+      import magicRE from 'magic-regexp'
+      import { createRegExp, exactly } from 'magic-regexp'
+      const re = createRegExp(exactly('foo'))
+      const other = magicRE.createRegExp(exactly('bar'))
+    `
+    const result = transform(code, 'file.js')
+    expect(result).toContain('const re = /foo/')
+    expect(result).toContain('const other = magicRE.createRegExp(exactly(\'bar\'))')
+  })
+
+  it('resolves calls to imports with a string-literal name', () => {
+    const code = `
+      import { 'createRegExp' as create, exactly } from 'magic-regexp'
+      const re = create(exactly('foo'))
+    `
+    expect(transform(code, 'file.js')).toContain('const re = /foo/')
+  })
+
   it('handles mixed imports correctly', () => {
     // Test case where createRegExp is imported but not used, or used with other variables
     const mixedCode = `
