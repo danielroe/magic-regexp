@@ -45,6 +45,12 @@ function getParserLang(id: string): ParserLang {
   return 'js'
 }
 
+function getSourceType(id: string): 'module' | 'commonjs' {
+  if (/\.cjs$/.test(id.split('?')[0]!))
+    return 'commonjs'
+  return 'module'
+}
+
 // parse to ESTree, so babel yields the same node types a host parser produces
 function babelPlugins(lang: ParserLang): ParserPlugin[] {
   const plugins: ParserPlugin[] = ['estree', 'decorators-legacy', 'decoratorAutoAccessors']
@@ -94,11 +100,11 @@ function loadBabel(hostError?: unknown): typeof import('@babel/parser') {
   }
 }
 
-function parseWithBabel(code: string, lang: ParserLang, hostError?: unknown): Program {
+function parseWithBabel(code: string, id: string, hostError?: unknown): Program {
   const { parse } = loadBabel(hostError)
   return parse(code, {
-    sourceType: 'module',
-    plugins: babelPlugins(lang),
+    sourceType: getSourceType(id),
+    plugins: babelPlugins(getParserLang(id)),
   }).program as unknown as Program
 }
 
@@ -218,7 +224,7 @@ export const MagicRegExpTransformPlugin = createUnplugin(() => {
         if (ast)
           return transformProgram(code, id, ast)
 
-        return transformProgram(code, id, parseWithBabel(code, lang, error))
+        return transformProgram(code, id, parseWithBabel(code, id, error))
       },
     },
   }

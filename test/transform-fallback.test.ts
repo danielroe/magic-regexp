@@ -129,6 +129,16 @@ describe('transformer: babel fallback', () => {
     expect(() => transform(code, 'file.js', missingParse)).toThrow(/Unexpected token/)
   })
 
+  it('parses commonjs files with a top-level return', () => {
+    const code = [
+      `const { createRegExp, exactly } = require('magic-regexp')`,
+      `if (typeof window !== 'undefined') return`,
+      `module.exports = { re: createRegExp(exactly('bar')) }`,
+    ].join('\n')
+
+    expect(transform(code, 'file.cjs', missingParse)).toBeUndefined()
+  })
+
   it('runs under the esbuild adapter', async () => {
     const result = await buildFixture([
       `import { createRegExp, exactly } from 'magic-regexp'`,
