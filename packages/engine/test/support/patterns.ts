@@ -1,7 +1,7 @@
 import type { Feature } from '../../src'
 
+import { alphabet, FEATURES, regexpArbitrary } from '@magic-regexp/regexp-arbitrary'
 import fc from 'fast-check'
-import { parse } from '../../src'
 
 export interface PatternCase {
   source: string
@@ -35,19 +35,12 @@ const flagFeatures = [
   'flag-g',
   'flag-m',
   'flag-s',
+  'flag-u',
   'flag-y',
 ] as const
 
 /** Features `patternArbitrary` can produce. */
-export const generatable: ReadonlySet<Feature> = new Set<Feature>([
-  ...Object.keys(atoms) as Feature[],
-  ...Object.keys(wrappers) as Feature[],
-  ...flagFeatures,
-  'alternation',
-  'quantifier',
-  'lazy',
-  'duplicate-named-capture',
-])
+export const generatable: ReadonlySet<Feature> = new Set(FEATURES)
 
 function enabledSyntax(table: Partial<Record<Feature, string>>, enabled: ReadonlySet<Feature>): string[] {
   return Object.entries(table).flatMap(([feature, syntax]) => enabled.has(feature as Feature)
@@ -56,8 +49,8 @@ function enabledSyntax(table: Partial<Record<Feature, string>>, enabled: Readonl
 }
 
 /**
- * Random patterns built from the syntax of `enabled`, valid or not. Small on purpose: three or four levels deep over the alphabet of
- * `inputArbitrary`, so that matches are common and neither engine runs for long.
+ * Random patterns built from the syntax of `enabled`, valid or not. Small on purpose: three or four levels deep over the
+ * alphabet of `inputArbitrary`, so that neither engine runs long.
  */
 export function candidateArbitrary(enabled: ReadonlySet<Feature>): fc.Arbitrary<PatternCase> {
   const groups = enabledSyntax(wrappers, enabled)
@@ -106,22 +99,13 @@ export function candidateArbitrary(enabled: ReadonlySet<Feature>): fc.Arbitrary<
 
 /** Random valid patterns that use nothing outside `enabled`. */
 export function patternArbitrary(enabled: ReadonlySet<Feature>): fc.Arbitrary<PatternCase> {
-  return candidateArbitrary(enabled).filter(({ source, flags }) => {
-    try {
-      return [
-        ...parse(source, flags).features,
-      ].every(feature => enabled.has(feature))
-    }
-    catch {
-      return false
-    }
-  })
+  return regexpArbitrary({ features: enabled })
 }
 
-/** Short strings over the characters used in the generated patterns. */
+/** Short strings over the characters used in the generated patterns, including those of the unicode modes. */
 export function inputArbitrary(): fc.Arbitrary<string> {
   return fc.string({
-    unit: fc.constantFrom(...'aaabbcA1_- \n'),
+    unit: fc.constantFrom(...alphabet({ flags: 'iu' })),
     maxLength: 10,
   })
 }

@@ -21,10 +21,12 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'word-boundary',
   'lookahead',
   'lookbehind',
+  'property',
   'flag-d',
   'flag-g',
   'flag-m',
   'flag-s',
+  'flag-u',
   'flag-y',
 ])
 
@@ -38,10 +40,10 @@ export class UnsupportedError extends Error {
 /**
  * Instructions are variable-length runs of `Int32` words, opcode first. Operands, in order:
  *
- * - `char node value scope direction`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost
+ * - `char node value scope direction`: match one character. `scope` is the offset of the `repHead` of the innermost
  *   enclosing quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked
  *   optional
- * - `set node scope direction`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
+ * - `set node scope direction`: match one character that `sets[node]` accepts. Same operands and failure as `char`
  * - `assert node test scope`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is checked without
  *   consuming input, in either direction
  * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
@@ -64,8 +66,9 @@ export class UnsupportedError extends Error {
  *   made and keeps its captures, a negative one drops both and fails with reason `negated`
  * - `accept`
  *
- * `direction` is a `Direction`: a `forward` atom reads the unit at `pos` and moves right, a `backward` one reads the unit at
- * `pos - 1` and moves left, which is how the body of a lookbehind is matched.
+ * `direction` is a `Direction`: a `forward` atom reads the character at `pos` and moves right, a `backward` one reads the
+ * character before `pos` and moves left, which is how the body of a lookbehind is matched. A character is a code point in
+ * unicode mode and a UTF-16 code unit otherwise.
  */
 export const Op = {
   char: 0,
@@ -108,16 +111,16 @@ export const UNBOUNDED = 0x7FFFFFFF
 export interface SetMember {
   /** Node id of the member. */
   node: number
-  /** Whether the code unit belongs to the member. */
-  has: (unit: number) => boolean
+  /** Whether the character belongs to the member. */
+  has: (codePoint: number) => boolean
 }
 
 /**
- * Membership of one set atom. A code unit either belongs or it does not; the answer comes from the host `RegExp` for that atom
+ * Membership of one set atom. A character either belongs or it does not; the answer comes from the host `RegExp` for that atom
  * rather than from character tables in this package.
  */
 export interface SetMatcher {
-  has: (unit: number) => boolean
+  has: (codePoint: number) => boolean
   /** Direct members of a bracketed class, in source order, so that coverage can credit each one separately. Empty for `.` and class escapes. */
   members: readonly SetMember[]
 }
@@ -125,6 +128,8 @@ export interface SetMatcher {
 export interface Program {
   parsed: ParsedRegExp
   code: Int32Array
+  /** Whether atoms read a code point instead of a UTF-16 code unit: the `u` or `v` flag. */
+  unicode: boolean
   /** How to test membership for the set atom at each node id. `undefined` for every other node. */
   sets: readonly (SetMatcher | undefined)[]
   /** Whether a code unit is a word character, as `\w` and `\b` decide it under the pattern's flags. */
@@ -145,11 +150,10 @@ export function compile(parsed: ParsedRegExp): Program {
   if (unsupported.length)
     throw new UnsupportedError(unsupported.sort())
 
+  const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
   const code: number[] = []
   const sets: (SetMatcher | undefined)[] = Array.from({ length: parsed.nodes.length })
-  const leafFlags = parsed.flags.dotAll
-    ? 's'
-    : ''
+  const leafFlags = `${unicode ? 'u' : ''}${parsed.flags.dotAll ? 's' : ''}`
   let scope = -1
   let backward = false
   let registers = 2 * (parsed.groups.length + 1)
@@ -172,13 +176,13 @@ export function compile(parsed: ParsedRegExp): Program {
     return [first, end]
   }
 
-  function leafTest(source: string): (unit: number) => boolean {
+  function leafTest(source: string): (codePoint: number) => boolean {
     const regexp = new RegExp(`^(?:${source})$`, leafFlags)
     const cache = new Map<number, boolean>()
-    return (unit) => {
-      let accepted = cache.get(unit)
+    return (codePoint) => {
+      let accepted = cache.get(codePoint)
       if (accepted === undefined)
-        cache.set(unit, accepted = regexp.test(String.fromCharCode(unit)))
+        cache.set(codePoint, accepted = regexp.test(String.fromCodePoint(codePoint)))
       return accepted
     }
   }
@@ -342,6 +346,7 @@ export function compile(parsed: ParsedRegExp): Program {
   return {
     parsed,
     code: Int32Array.from(code),
+    unicode,
     registers,
     sets,
     isWord: leafTest('\\w'),

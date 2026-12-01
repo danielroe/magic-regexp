@@ -3,6 +3,7 @@ import type { Program } from './compile'
 import type { ExecOptions, ExecResult } from './exec'
 import type { EventSink, Trace } from './trace'
 
+import { codePointAt, codePointBefore } from './characters'
 import { exec, toStartIndex } from './exec'
 import { EventKind, FAIL_OPTIONAL, FailReason, replay } from './trace'
 
@@ -239,7 +240,7 @@ function rejectable(atom: AST.Element): boolean {
 }
 
 export function createCoverage(program: Program): Coverage {
-  const { parsed, sets } = program
+  const { parsed, sets, unicode } = program
   const { nodes, ids } = parsed
   const searches = parsed.flags.global && !parsed.flags.sticky
 
@@ -296,6 +297,24 @@ export function createCoverage(program: Program): Coverage {
   const callLongest = longest()
   let attemptStart = 0
   let countsRejection = true
+
+  /** The character that starts at `at`, as the set predicates read it. `-1` when there is none. */
+  function characterAt(at: number): number {
+    if (unicode)
+      return codePointAt(input, at)
+    return at >= 0 && at < input.length
+      ? input.charCodeAt(at)
+      : -1
+  }
+
+  /** The character that ends at `at`. `-1` when there is none. */
+  function characterBefore(at: number): number {
+    if (unicode)
+      return codePointBefore(input, at)
+    return at > 0 && at <= input.length
+      ? input.charCodeAt(at - 1)
+      : -1
+  }
 
   function onPath(index: number, kind: number, node: number, pos: number, aux: number) {
     if (pathLength === path.length) {
@@ -367,9 +386,9 @@ export function createCoverage(program: Program): Coverage {
         }
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
-        const unit = input.charCodeAt(Math.min(events[i + 3]!, aux))
+        const character = characterAt(Math.min(events[i + 3]!, aux))
         for (const member of sets[id]!.members) {
-          if (member.has(unit))
+          if (member.has(character))
             hit(member.node)
         }
       }
@@ -428,13 +447,12 @@ export function createCoverage(program: Program): Coverage {
         const atom = nodes[node]!
         const run = runs[runs.length - 1]
         if (atom.type === 'CharacterClass' && atom.negate && isUnit(atom)) {
-          const at = run?.direction === -1
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < input.length) {
-            const unit = input.charCodeAt(at)
+          const refused = run?.direction === -1
+            ? characterBefore(pos)
+            : characterAt(pos)
+          if (refused !== -1) {
             for (const member of sets[node]!.members) {
-              if (member.has(unit))
+              if (member.has(refused))
                 excluded.add(member.node)
             }
           }

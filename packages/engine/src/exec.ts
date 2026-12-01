@@ -2,6 +2,7 @@ import type { Program } from './compile'
 import type { EventSink, ExecStatus, Trace } from './trace'
 
 import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from './budgets'
+import { characterWidth, codePointAt, codePointBefore, isPairTail } from './characters'
 import { Assert, Direction, Op, UNBOUNDED } from './compile'
 import { createRecorder, EventKind, FAIL_OPTIONAL, FailReason } from './trace'
 
@@ -48,7 +49,7 @@ function isLineTerminator(unit: number): boolean {
 
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
-  const { code, parsed, sets, isWord } = program
+  const { code, parsed, sets, isWord, unicode } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
   const multiline = parsed.flags.multiline
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
@@ -68,6 +69,53 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   let tp = 0
   let pc = 0
   let pos = 0
+
+  /** The character that starts at `at`: its code point under `u` or `v`, else the code unit there. `-1` when there is none. */
+  function charAt(at: number): number {
+    if (unicode)
+      return codePointAt(input, at)
+    return at >= 0 && at < length
+      ? input.charCodeAt(at)
+      : -1
+  }
+
+  /** The character that ends at `at`. `-1` when there is none. */
+  function charBefore(at: number): number {
+    if (unicode)
+      return codePointBefore(input, at)
+    return at > 0 && at <= length
+      ? input.charCodeAt(at - 1)
+      : -1
+  }
+
+  /** The pair start, when `lastIndex` names a position between the two units of a surrogate pair. */
+  function snap(at: number): number {
+    return unicode && isPairTail(input, at)
+      ? at - 1
+      : at
+  }
+
+  /**
+   * Whether the text of a referenced group matches at `from`. Under `u` both sides compare character by character, so a
+   * reference that would start between the two code units of a surrogate pair fails, and a group that captured half of a
+   * pair is not the pair at that position.
+   */
+  function reference(text: string, from: number): boolean {
+    if (from < 0 || !input.startsWith(text, from))
+      return false
+    if (!unicode)
+      return true
+    if (isPairTail(input, from))
+      return false
+    let position = from
+    for (const character of text) {
+      const codePoint = character.codePointAt(0)!
+      if (charAt(position) !== codePoint)
+        return false
+      position += characterWidth(codePoint)
+    }
+    return true
+  }
 
   function emit(kind: number, node: number, at: number, aux: number) {
     const index = steps++
@@ -139,13 +187,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       switch (code[pc]) {
         case Op.char: {
           const backward = code[pc + 4] === Direction.backward
-          const at = backward
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < length && input.charCodeAt(at) === code[pc + 2]) {
+          const character = backward
+            ? charBefore(pos)
+            : charAt(pos)
+          if (character === code[pc + 2]) {
             const next = backward
-              ? at
-              : at + 1
+              ? pos - characterWidth(character)
+              : pos + characterWidth(character)
             emit(EventKind.match, code[pc + 1]!, pos, next)
             pos = next
             pc += 5
@@ -159,13 +207,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         case Op.set: {
           const node = code[pc + 1]!
           const backward = code[pc + 3] === Direction.backward
-          const at = backward
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < length && sets[node]!.has(input.charCodeAt(at))) {
+          const character = backward
+            ? charBefore(pos)
+            : charAt(pos)
+          if (character !== -1 && sets[node]!.has(character)) {
             const next = backward
-              ? at
-              : at + 1
+              ? pos - characterWidth(character)
+              : pos + characterWidth(character)
             emit(EventKind.match, node, pos, next)
             pos = next
             pc += 4
@@ -220,7 +268,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const from = backward
             ? pos - text.length
             : pos
-          if (from >= 0 && input.startsWith(text, from)) {
+          if (reference(text, from)) {
             const next = backward
               ? from
               : from + text.length
@@ -374,9 +422,9 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   }
 
   try {
-    let start = tracksLastIndex
+    let start = snap(tracksLastIndex
       ? toStartIndex(requested)
-      : 0
+      : 0)
     if (start > length) {
       emit(EventKind.end, 0, length, 0)
       return {
@@ -407,7 +455,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           steps,
         }
       }
-      start++
+      start += characterWidth(charAt(start))
     }
   }
   catch (error) {

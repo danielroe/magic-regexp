@@ -302,6 +302,10 @@ importers:
       '@eslint-community/regexpp':
         specifier: 4.12.4
         version: 4.12.4
+    devDependencies:
+      '@magic-regexp/regexp-arbitrary':
+        specifier: workspace:*
+        version: link:../regexp-arbitrary
 
   packages/regexp-arbitrary:
     dependencies:
