@@ -76,8 +76,10 @@ export type EscapeChar<T extends string> = T extends unknown ? [T] extends [Need
 
 export type StripEscapes<T extends string> = T extends `${infer A}\\${infer B}` ? `${A}${B}` : T
 
-// prettier-ignore
-export type ExactEscapeChar = '.' | '*' | '+' | '?' | '^' | '$' | '{' | '}' | '(' | ')' | '|' | '[' | ']' | '\\' | '/'
+/** The characters that need a backslash outside a character class, as keys. */
+interface ExactEscapes { '.': 0, '*': 0, '+': 0, '?': 0, '^': 0, '$': 0, '{': 0, '}': 0, '(': 0, ')': 0, '|': 0, '[': 0, ']': 0, '\\': 0, '/': 0 }
+
+export type ExactEscapeChar = keyof ExactEscapes
 
 /** `${string}${ExactEscapeChar}${string}`, spelled out so that no template is distributed over the union. */
 type Unescaped
