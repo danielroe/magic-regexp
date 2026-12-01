@@ -32,7 +32,15 @@ export interface MagicRegExp<
   readonly [MAGIC]: MagicRegExpState<Value, Groups, Flags, Text>
   exec<R extends AnyMagicRegExp>(this: R, string: string): MagicRegExpMatchArray<R> | null
   exec(string: string): RegExpExecArray | null
+  /** @deprecated A global or sticky regular expression remembers where its last match ended, so `test` can return different results for the same string. Use a fresh regular expression, reset `lastIndex`, or `String.prototype.match` on a global regex. */
+  test<R extends AnyMagicRegExp>(this: Stateful<R>, string: string): boolean
+  test(string: string): boolean
 }
+
+/** Narrows `R` to the regexes whose `test` is stateful: the flags are known and include `g` or `y`. */
+type Stateful<R extends AnyMagicRegExp> = Flag extends R[typeof MAGIC]['flags']
+  ? never
+  : [Extract<R[typeof MAGIC]['flags'], 'g' | 'y'>] extends [never] ? never : R
 
 interface MatchProperties<Groups extends Group[]> {
   index: number

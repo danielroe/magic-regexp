@@ -15,6 +15,13 @@ describe('magic-regexp', () => {
     expect(regExp.lastIndex).toMatchInlineSnapshot('4')
     expectTypeOf(regExp).not.toEqualTypeOf(RegExp)
   })
+  it('a global regexp remembers where its last match ended', () => {
+    const regExp = createRegExp('a', [global])
+    expect(regExp.test('a')).toBe(true)
+    expect(regExp.lastIndex).toBe(1)
+    expect(regExp.test('a')).toBe(false)
+    expect('a'.match(regExp)).toHaveLength(1)
+  })
   it('collects flag type', () => {
     const re_array_flag = createRegExp('.', [global, multiline])
     expectTypeOf(re_array_flag).toEqualTypeOf<MagicRegExp<'/\\./gm', [], 'g' | 'm', ['.']>>()

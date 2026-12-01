@@ -49,7 +49,7 @@
       "symbols": 4604
     },
     "example-docs.ts": {
-      "instantiations": 5506,
+      "instantiations": 5644,
       "types": 3315,
       "symbols": 8887
     },
@@ -180,6 +180,11 @@
       "types": 3034,
       "symbols": 5306
     },
+    "a8-stateful-test.ts": {
+      "instantiations": 1711,
+      "types": 1010,
+      "symbols": 2080
+    },
     "c4-grouped-quantified.ts": {
       "instantiations": 23025,
       "types": 7967,
@@ -227,9 +232,6 @@
     }
   },
   "pending": {
-    "a8-stateful-test.ts": {
-      "instantiations": 2200
-    },
     "t4-match-indices.ts": {
       "instantiations": 6200
     },
