@@ -49,7 +49,7 @@ function isLineTerminator(unit: number): boolean {
 
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
-  const { code, parsed, sets, isWord, unicode } = program
+  const { code, parsed, sets, isWord, unicode, sameCharacter } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
   const multiline = parsed.flags.multiline
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
@@ -98,19 +98,25 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   /**
    * Whether the text of a referenced group matches at `from`. Under `u` both sides compare character by character, so a
    * reference that would start between the two code units of a surrogate pair fails, and a group that captured half of a
-   * pair is not the pair at that position.
+   * pair is not the pair at that position. Characters are compared under the `i` flag.
    */
   function reference(text: string, from: number): boolean {
-    if (from < 0 || !input.startsWith(text, from))
+    if (from < 0 || from + text.length > length)
       return false
-    if (!unicode)
+    if (!unicode) {
+      for (let offset = 0; offset < text.length; offset++) {
+        if (!sameCharacter(input.charCodeAt(from + offset), text.charCodeAt(offset)))
+          return false
+      }
       return true
+    }
     if (isPairTail(input, from))
       return false
     let position = from
     for (const character of text) {
       const codePoint = character.codePointAt(0)!
-      if (charAt(position) !== codePoint)
+      const other = charAt(position)
+      if (other === -1 || !sameCharacter(other, codePoint))
         return false
       position += characterWidth(codePoint)
     }

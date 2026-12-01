@@ -2,6 +2,8 @@ import type { AST } from '@eslint-community/regexpp'
 import type { Feature } from './features'
 import type { ParsedRegExp } from './parse'
 
+import { createCaseFolder } from './fold'
+
 /** Features the interpreter implements. A pattern using anything else does not compile. */
 export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'literal',
@@ -24,6 +26,7 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'property',
   'flag-d',
   'flag-g',
+  'flag-i',
   'flag-m',
   'flag-s',
   'flag-u',
@@ -43,7 +46,8 @@ export class UnsupportedError extends Error {
  * - `char node value scope direction`: match one character. `scope` is the offset of the `repHead` of the innermost
  *   enclosing quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked
  *   optional
- * - `set node scope direction`: match one character that `sets[node]` accepts. Same operands and failure as `char`
+ * - `set node scope direction`: match one character that `sets[node]` accepts. Same operands and failure as `char`. A literal
+ *   the `i` flag folds is a `set` as well
  * - `assert node test scope`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is checked without
  *   consuming input, in either direction
  * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
@@ -130,10 +134,12 @@ export interface Program {
   code: Int32Array
   /** Whether atoms read a code point instead of a UTF-16 code unit: the `u` or `v` flag. */
   unicode: boolean
-  /** How to test membership for the set atom at each node id. `undefined` for every other node. */
+  /** How to test membership for the set atom at each node id, including literals the `i` flag folds. `undefined` for every other node. */
   sets: readonly (SetMatcher | undefined)[]
   /** Whether a code unit is a word character, as `\w` and `\b` decide it under the pattern's flags. */
   isWord: (unit: number) => boolean
+  /** Whether two characters are the same under the `i` flag. Equality without it. */
+  sameCharacter: (a: number, b: number) => boolean
   /**
    * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
    * offsets it spans and `-1` while it has not matched. Register pair `0` is the whole match, written when the call succeeds.
@@ -151,9 +157,13 @@ export function compile(parsed: ParsedRegExp): Program {
     throw new UnsupportedError(unsupported.sort())
 
   const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
+  const ignoreCase = parsed.flags.ignoreCase
   const code: number[] = []
   const sets: (SetMatcher | undefined)[] = Array.from({ length: parsed.nodes.length })
-  const leafFlags = `${unicode ? 'u' : ''}${parsed.flags.dotAll ? 's' : ''}`
+  const leafFlags = `${unicode ? 'u' : ''}${parsed.flags.dotAll ? 's' : ''}${ignoreCase ? 'i' : ''}`
+  const sameCharacter = ignoreCase
+    ? createCaseFolder(unicode)
+    : (a: number, b: number) => a === b
   let scope = -1
   let backward = false
   let registers = 2 * (parsed.groups.length + 1)
@@ -187,23 +197,32 @@ export function compile(parsed: ParsedRegExp): Program {
     }
   }
 
+  /**
+   * Whether a character belongs to a class member that is a character or a range. Under `i` a range accepts the characters
+   * whose canonical form lies between the canonical forms of its bounds, an ordered comparison that folding classes do not
+   * express.
+   */
+  function memberTest(node: AST.Character | AST.CharacterClassRange): (unit: number) => boolean {
+    if (node.type === 'Character')
+      return unit => sameCharacter(node.value, unit)
+    if (ignoreCase)
+      return leafTest(`[${node.raw}]`)
+    return unit => unit >= node.min.value && unit <= node.max.value
+  }
+
   function setMember(node: AST.CharacterClassElement): SetMember {
     const nodeId = id(node)
     switch (node.type) {
-      case 'Character':
-        return {
-          node: nodeId,
-          has: unit => unit === node.value,
-        }
-      case 'CharacterClassRange':
-        return {
-          node: nodeId,
-          has: unit => unit >= node.min.value && unit <= node.max.value,
-        }
       case 'CharacterSet':
         return {
           node: nodeId,
           has: leafTest(node.raw),
+        }
+      case 'Character':
+      case 'CharacterClassRange':
+        return {
+          node: nodeId,
+          has: memberTest(node),
         }
       default:
         throw new Error(`No set member for ${node.type}`)
@@ -262,7 +281,15 @@ export function compile(parsed: ParsedRegExp): Program {
       : Direction.forward
     switch (node.type) {
       case 'Character':
-        code.push(Op.char, id(node), node.value, scope, direction)
+        if (!ignoreCase) {
+          code.push(Op.char, id(node), node.value, scope, direction)
+          break
+        }
+        sets[id(node)] = {
+          has: unit => sameCharacter(node.value, unit),
+          members: [],
+        }
+        code.push(Op.set, id(node), scope, direction)
         break
       case 'CharacterSet':
       case 'CharacterClass':
@@ -350,5 +377,6 @@ export function compile(parsed: ParsedRegExp): Program {
     registers,
     sets,
     isWord: leafTest('\\w'),
+    sameCharacter,
   }
 }
