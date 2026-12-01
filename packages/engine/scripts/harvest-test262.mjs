@@ -84,11 +84,14 @@ function frontmatter(source) {
   }
 }
 
-/** A test that must fail to parse has nothing but a regular expression literal after `$DONOTEVALUATE();`. */
+/** A test that must fail to parse has nothing but a regular expression literal and comments after `$DONOTEVALUATE();`. */
 function literal(source) {
-  const statement = source.split('$DONOTEVALUATE();')[1]?.trim().replace(/;$/, '')
-  const match = statement && /^\/([\s\S]+)\/(\w*)$/.exec(statement)
-  return match
+  const statement = source.split('$DONOTEVALUATE();')[1]?.trim() ?? ''
+  const match = /^\/(?!\*)((?:[^\n\r\u2028\u2029\\/[]|\\.|\[(?:[^\n\r\u2028\u2029\\\]]|\\.)*\])+)\/([\w$]*)/.exec(statement)
+  if (!match)
+    return
+  const rest = statement.slice(match[0].length).replace(/\/\*[\s\S]*?\*\//g, '').trim()
+  return rest === '' || rest === ';'
     ? [match[1], match[2]]
     : undefined
 }
