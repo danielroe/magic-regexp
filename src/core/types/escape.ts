@@ -79,7 +79,23 @@ export type StripEscapes<T extends string> = T extends `${infer A}\\${infer B}` 
 // prettier-ignore
 export type ExactEscapeChar = '.' | '*' | '+' | '?' | '^' | '$' | '{' | '}' | '(' | ')' | '|' | '[' | ']' | '\\' | '/'
 
-type Unescaped = `${string}${ExactEscapeChar}${string}`
+/** `${string}${ExactEscapeChar}${string}`, spelled out so that no template is distributed over the union. */
+type Unescaped
+  = | `${string}.${string}`
+    | `${string}*${string}`
+    | `${string}+${string}`
+    | `${string}?${string}`
+    | `${string}^${string}`
+    | `${string}$${string}`
+    | `${string}{${string}`
+    | `${string}}${string}`
+    | `${string}(${string}`
+    | `${string})${string}`
+    | `${string}|${string}`
+    | `${string}[${string}`
+    | `${string}]${string}`
+    | `${string}\\${string}`
+    | `${string}/${string}`
 
 export type EscapeExact<T extends string> = T extends unknown
   ? [T] extends [Unescaped] ? Escape<T, ExactEscapeChar> : T
