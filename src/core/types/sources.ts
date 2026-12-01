@@ -134,6 +134,27 @@ type Chosen<Inputs extends unknown[]> = Inputs['length'] extends keyof Choices<I
     ? Merged2<Merged8<Choice<A>, Choice<B>, Choice<C>, Choice<D>, Choice<E>, Choice<F>, Choice<G>, Choice<H>>, Chosen<Rest>>
     : never
 
+interface Words<I extends string[]> {
+  0: ''
+  1: `|${EscapeExact<I[0]>}`
+  2: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}`
+  3: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}`
+  4: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}|${EscapeExact<I[3]>}`
+  5: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}|${EscapeExact<I[3]>}|${EscapeExact<I[4]>}`
+  6: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}|${EscapeExact<I[3]>}|${EscapeExact<I[4]>}|${EscapeExact<I[5]>}`
+  7: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}|${EscapeExact<I[3]>}|${EscapeExact<I[4]>}|${EscapeExact<I[5]>}|${EscapeExact<I[6]>}`
+  8: `|${EscapeExact<I[0]>}|${EscapeExact<I[1]>}|${EscapeExact<I[2]>}|${EscapeExact<I[3]>}|${EscapeExact<I[4]>}|${EscapeExact<I[5]>}|${EscapeExact<I[6]>}|${EscapeExact<I[7]>}`
+}
+
+type Worded<I extends string[]> = I['length'] extends keyof Words<I>
+  ? Words<I>[I['length']]
+  : I extends [infer A extends string, infer B extends string, infer C extends string, infer D extends string, infer E extends string, infer F extends string, infer G extends string, infer H extends string, ...infer Rest extends string[]]
+    ? `|${EscapeExact<A>}|${EscapeExact<B>}|${EscapeExact<C>}|${EscapeExact<D>}|${EscapeExact<E>}|${EscapeExact<F>}|${EscapeExact<G>}|${EscapeExact<H>}${Worded<Rest>}`
+    : never
+
+/** One `Alternates` for each member of `V`, and none when it is `never`. */
+type WordAlternates<V extends string, G extends Group[]> = V extends unknown ? Alternates<V, OptionalGroups<G>> : never
+
 /**
  * The value (each alternative prefixed with `|`) and groups of a list of
  * alternatives. Every group is optional, because a match takes one alternative only.
@@ -142,9 +163,11 @@ export type Alternated<Inputs extends unknown[], V extends string, G extends Gro
   ? Alternates<V, OptionalGroups<G>>
   : number extends Inputs['length']
     ? AlternatedList<Inputs, V, G>
-    : Inputs['length'] extends 1 | 2 | 3
-      ? AlternatedList<Inputs, V, G>
-      : Alternates<`${V}${Chosen<Inputs>['value']}`, OptionalGroups<[...G, ...Chosen<Inputs>['groups']]>>
+    : Inputs extends string[]
+      ? WordAlternates<`${V}${Worded<Inputs>}`, G>
+      : Inputs['length'] extends 1 | 2 | 3
+        ? AlternatedList<Inputs, V, G>
+        : Alternates<`${V}${Chosen<Inputs>['value']}`, OptionalGroups<[...G, ...Chosen<Inputs>['groups']]>>
 
 export type AlternativeText<Inputs extends InputSource[]> = Inputs extends string[]
   ? Inputs[number]
