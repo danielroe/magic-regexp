@@ -4,6 +4,7 @@ import type { ExecOptions, ExecResult } from './exec'
 import type { EventSink, Trace } from './trace'
 
 import { codePointAt, codePointBefore } from './characters'
+import { classMembers } from './compile'
 import { exec, toStartIndex } from './exec'
 import { EventKind, FAIL_OPTIONAL, FailReason, replay } from './trace'
 
@@ -186,7 +187,7 @@ function consumes(node: AST.Element): boolean {
   }
 }
 
-function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass): boolean {
+function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass | AST.ExpressionCharacterClass): boolean {
   return node.parent.type === 'Alternative' || node.parent.type === 'Quantifier'
 }
 
@@ -386,9 +387,9 @@ export function createCoverage(program: Program): Coverage {
         }
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
-        const character = characterAt(Math.min(events[i + 3]!, aux))
+        const text = input.slice(Math.min(events[i + 3]!, aux), Math.max(events[i + 3]!, aux))
         for (const member of sets[id]!.members) {
-          if (member.has(character))
+          if (member.has(text))
             hit(member.node)
         }
       }
@@ -451,8 +452,9 @@ export function createCoverage(program: Program): Coverage {
             ? characterBefore(pos)
             : characterAt(pos)
           if (refused !== -1) {
+            const text = String.fromCodePoint(refused)
             for (const member of sets[node]!.members) {
-              if (member.has(refused))
+              if (member.has(text))
                 excluded.add(member.node)
             }
           }
@@ -580,19 +582,21 @@ export function createCoverage(program: Program): Coverage {
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'set', ...at, slots })
         }
-        if (node.type === 'CharacterClass' && isUnit(node)) {
+        if ((node.type === 'CharacterClass' || node.type === 'ExpressionCharacterClass') && isUnit(node)) {
           const at = span(node)
           const slots: CoverageSlot[] = []
-          if (node.negate)
+          if (node.type === 'ExpressionCharacterClass' || node.negate)
             slots.push({ kind: 'matched', ...at, hits: hits[id]! })
-          for (const element of node.elements) {
-            slots.push({
-              kind: node.negate
-                ? 'excluded'
-                : 'member',
-              ...span(element),
-              hits: hits[ids.get(element)!]!,
-            })
+          if (node.type === 'CharacterClass') {
+            for (const member of classMembers(node)) {
+              slots.push({
+                kind: node.negate
+                  ? 'excluded'
+                  : 'member',
+                ...span(member),
+                hits: hits[ids.get(member)!]!,
+              })
+            }
           }
           if (rejectable(node))
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })

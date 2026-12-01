@@ -237,6 +237,54 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           }
           break
         }
+        case Op.setStrings: {
+          const node = code[pc + 1]!
+          const { longest } = sets[node]!.strings!
+          set(code[pc + 4]!, longest(input, pos, code[pc + 3] === Direction.backward))
+          pc += 5
+          break
+        }
+        case Op.setShorter: {
+          const node = code[pc + 1]!
+          const reg = code[pc + 4]!
+          const backward = code[pc + 3] === Direction.backward
+          const { hasText } = sets[node]!
+          /** Whether the set matches the `length` code units at the position, which must not cut a surrogate pair in half. */
+          const accepted = (length: number) => {
+            const end = backward
+              ? pos - length
+              : pos + length
+            return !(unicode && isPairTail(input, end))
+              && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
+          }
+          /** The longest text of at most `length` code units that the set matches here, `-1` when it matches nothing. */
+          const longestAtMost = (length: number) => {
+            let candidate = length
+            while (candidate > 0 && !accepted(candidate))
+              candidate--
+            return candidate === 0 && !hasText('')
+              ? -1
+              : candidate
+          }
+          const length = longestAtMost(regs[reg]!)
+          if (length < 0) {
+            emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
+            failed = true
+            break
+          }
+          const next = longestAtMost(length - 1)
+          set(reg, next)
+          if (next >= 0)
+            push(pc, node)
+          emit(EventKind.match, node, pos, backward
+            ? pos - length
+            : pos + length)
+          pos += backward
+            ? -length
+            : length
+          pc += 5
+          break
+        }
         case Op.assert: {
           const node = code[pc + 1]!
           const test = code[pc + 2]!

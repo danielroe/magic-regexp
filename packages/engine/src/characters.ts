@@ -13,6 +13,14 @@ export function characterWidth(codePoint: number): number {
     : 1
 }
 
+/** A code point as a `\u` escape, written the way the unicode mode parses it. */
+export function escapeCodePoint(codePoint: number, unicode: boolean): string {
+  const hex = codePoint.toString(16)
+  return unicode
+    ? `\\u{${hex}}`
+    : `\\u${hex.padStart(4, '0')}`
+}
+
 /** Whether `at` is the second of the two code units of a surrogate pair. */
 export function isPairTail(input: string, at: number): boolean {
   return at > 0 && at < input.length && isTrailSurrogate(input.charCodeAt(at)) && isLeadSurrogate(input.charCodeAt(at - 1))
