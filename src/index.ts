@@ -34,6 +34,7 @@ export const createRegExp: {
 
 export * from './core/flags'
 export * from './core/inputs'
+export type { InferString } from './core/types/infer'
 export type { MagicRegExp, MagicRegExpMatchArray }
 
 // Add additional overload to global String object types to allow for typed capturing groups

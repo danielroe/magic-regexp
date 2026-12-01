@@ -230,6 +230,11 @@
       "types": 2827,
       "symbols": 5265
     },
+    "t6-infer-string.ts": {
+      "instantiations": 13575,
+      "types": 4799,
+      "symbols": 12353
+    },
     "wide.ts": {
       "instantiations": 12301,
       "types": 4694,
@@ -237,9 +242,6 @@
     }
   },
   "pending": {
-    "t6-infer-string.ts": {
-      "instantiations": 17200
-    },
     "x2-infer-groups.ts": {
       "instantiations": 7000
     }
