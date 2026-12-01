@@ -11,6 +11,9 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'lazy',
   'capture',
   'named-capture',
+  'duplicate-named-capture',
+  'backreference',
+  'named-backreference',
   'dot',
   'class-escape',
   'class',
@@ -34,6 +37,8 @@ export class UnsupportedError extends Error {
  * - `char node value scope`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost enclosing
  *   quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked optional
  * - `set node scope`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
+ * - `backref node scope count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is, then
+ *   match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
@@ -61,6 +66,7 @@ export const Op = {
   exit: 10,
   accept: 11,
   set: 12,
+  backref: 13,
 } as const
 
 /** Counts at or above this are treated as unbounded. No input is long enough to tell the difference. */
@@ -218,6 +224,19 @@ export function compile(parsed: ParsedRegExp): Program {
         compileSet(node)
         code.push(Op.set, id(node), scope)
         break
+      case 'Backreference': {
+        const candidates = node.ambiguous
+          ? node.resolved
+          : [node.resolved]
+        code.push(
+          Op.backref,
+          id(node),
+          scope,
+          candidates.length,
+          ...candidates.map(group => captureNumber.get(group)!),
+        )
+        break
+      }
       case 'Group':
         disjunction(node, node.alternatives)
         break

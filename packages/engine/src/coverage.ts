@@ -83,8 +83,8 @@ export interface Coverage {
 
 const quantifierSlots = ['zero', 'one', 'min', 'max', 'many'] as const
 
-/** Words per entry of the current path: event index, node, position, aux. */
-const PATH = 4
+/** Words per entry of the current path: event index, kind, node, position, aux. */
+const PATH = 5
 
 /** The slots of a quantifier partition the iteration counts it allows, so every pass through it hits exactly one. */
 function quantifierSlot(min: number, max: number, count: number): number {
@@ -205,6 +205,17 @@ export function createCoverage(program: Program): Coverage {
   const passes = new Uint32Array(nodes.length * quantifierSlots.length)
   const hitStamp = new Uint32Array(nodes.length)
   const passStamp = new Uint32Array(passes.length)
+  /** One `reference` slot per pair of a backreference and a candidate group; a name can be referenced more than once. */
+  const referenceBase = new Map<number, number>()
+  let referenceSlots = 0
+  for (const node of nodes) {
+    if (node.type !== 'Backreference' || !node.ambiguous)
+      continue
+    referenceBase.set(ids.get(node)!, referenceSlots)
+    referenceSlots += node.resolved.length
+  }
+  const references = new Uint32Array(referenceSlots)
+  const referenceStamp = new Uint32Array(referenceSlots)
   let stamp = 0
 
   let path = new Int32Array(256 * PATH)
@@ -217,16 +228,17 @@ export function createCoverage(program: Program): Coverage {
   let furthestNodes: number[] = []
   let countsRejection = true
 
-  function onPath(index: number, node: number, pos: number, aux: number) {
+  function onPath(index: number, kind: number, node: number, pos: number, aux: number) {
     if (pathLength === path.length) {
       const grown = new Int32Array(pathLength * 2)
       grown.set(path)
       path = grown
     }
     path[pathLength] = index
-    path[pathLength + 1] = node
-    path[pathLength + 2] = pos
-    path[pathLength + 3] = aux
+    path[pathLength + 1] = kind
+    path[pathLength + 2] = node
+    path[pathLength + 3] = pos
+    path[pathLength + 4] = aux
     pathLength += PATH
   }
 
@@ -237,19 +249,36 @@ export function createCoverage(program: Program): Coverage {
     }
   }
 
+  function reference(slot: number) {
+    if (referenceStamp[slot] !== stamp) {
+      referenceStamp[slot] = stamp
+      references[slot]!++
+    }
+  }
+
   function fold() {
     for (let i = 0; i < pathLength; i += PATH) {
-      const id = path[i + 1]!
+      const kind = path[i + 1]!
+      const id = path[i + 2]!
+      const aux = path[i + 4]!
       const node = nodes[id]!
-      if (node.type === 'Quantifier') {
-        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, path[i + 3]!)
+      if (kind === EventKind.ref) {
+        if (aux === 0)
+          continue
+        if ((node as AST.Backreference).ambiguous)
+          reference(referenceBase.get(id)! + aux - 1)
+        else
+          hit(id)
+      }
+      else if (node.type === 'Quantifier') {
+        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, aux)
         if (passStamp[slot] !== stamp) {
           passStamp[slot] = stamp
           passes[slot]!++
         }
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
-        const unit = input.charCodeAt(Math.min(path[i + 2]!, path[i + 3]!))
+        const unit = input.charCodeAt(Math.min(path[i + 3]!, aux))
         for (const member of sets[id]!.members) {
           if (member.has(unit))
             hit(member.node)
@@ -274,9 +303,14 @@ export function createCoverage(program: Program): Coverage {
         pathLength = 0
         break
       case EventKind.match:
+        // A backreference is credited by its `ref` event: the `matched` slot needs the referenced group to be set.
+        if (nodes[node]!.type !== 'Backreference')
+          onPath(index, kind, node, pos, aux)
+        break
       case EventKind.alt:
       case EventKind.exit:
-        onPath(index, node, pos, aux)
+      case EventKind.ref:
+        onPath(index, kind, node, pos, aux)
         break
       case EventKind.fail: {
         const atom = nodes[node]!
@@ -423,6 +457,26 @@ export function createCoverage(program: Program): Coverage {
           if (rejectable(node))
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'class', ...at, slots })
+        }
+        if (node.type === 'Backreference') {
+          const at = span(node)
+          const slots: CoverageSlot[] = []
+          if (node.ambiguous) {
+            const base = referenceBase.get(id)!
+            for (let index = 0; index < node.resolved.length; index++) {
+              slots.push({
+                kind: 'reference',
+                ...span(node.resolved[index]!),
+                hits: references[base + index]!,
+              })
+            }
+          }
+          else {
+            slots.push({ kind: 'matched', ...at, hits: hits[id]! })
+          }
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'backreference', ...at, slots })
         }
       }
 

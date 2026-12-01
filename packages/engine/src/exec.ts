@@ -130,6 +130,32 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           }
           break
         }
+        case Op.backref: {
+          const node = code[pc + 1]!
+          const count = code[pc + 3]!
+          let group = 0
+          for (let index = 0; index < count; index++) {
+            const candidate = code[pc + 4 + index]!
+            if (regs[2 * candidate] !== -1) {
+              group = candidate
+              break
+            }
+          }
+          emit(EventKind.ref, node, pos, group)
+          const text = group === 0
+            ? ''
+            : input.slice(regs[2 * group]!, regs[2 * group + 1]!)
+          if (input.startsWith(text, pos)) {
+            emit(EventKind.match, node, pos, pos + text.length)
+            pos += text.length
+            pc += 4 + count
+          }
+          else {
+            emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
+            failed = true
+          }
+          break
+        }
         case Op.split:
           push(code[pc + 2]!, code[pc + 1]!)
           pc += 3
