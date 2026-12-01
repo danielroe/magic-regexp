@@ -17,12 +17,12 @@ type JoinedShape<Inputs extends InputSource[], Value extends string>
     ? Inputs[0][typeof STATE]['shape']
     : Inputs extends [string]
       ? OneChar<Inputs[0]> extends true ? 'atom' : 'other'
-      : IsSingleChar<Value> extends true ? 'atom' : 'other'
+      : [Value] extends [`${infer _A}${infer _B}${infer _C}${infer _D}`]
+          ? 'other'
+          : IsSingleChar<Value> extends true ? 'atom' : 'other'
 
 /** Whether each member of `Text` is one character. A lone string is one character exactly when its escaped value is. */
-type OneChar<Text extends string> = Text extends `${infer Head}${infer Tail}`
-  ? Tail extends '' ? Head extends '' ? false : true : false
-  : false
+type OneChar<Text extends string> = Text extends `${string}${infer Tail}` ? Tail extends '' ? true : false : false
 
 function quantify(inputs: InputSource[], quantifier: string) {
   const joined = exactly(...inputs)
