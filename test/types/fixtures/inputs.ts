@@ -19,7 +19,7 @@ expectTypeOf(exactly('foo').and()).toEqualTypeOf<Input<'foo', [], ['foo'], 'othe
 expectTypeOf(anyOf('foo', 'bar')).toEqualTypeOf<Input<'(?:foo|bar)', [], [['foo' | 'bar']], 'group'>>()
 expectTypeOf(anyOf('a.b', digit)).toEqualTypeOf<Input<'(?:a\\.b|\\d)', [], [string], 'group'>>()
 expectTypeOf(anyOf('foo')).toEqualTypeOf<Input<'(?:foo)', [], [['foo']], 'group'>>()
-expectTypeOf(anyOf()).toEqualTypeOf<Input<'(?:)', [], [[never]], 'group'>>()
+expectTypeOf(anyOf()).toEqualTypeOf<Input<'(?:)', [], [['']], 'group'>>()
 expectTypeOf(exactly('foo').or('bar', 'baz')).toEqualTypeOf<Input<'(?:foo|bar|baz)', [], [['foo' | 'bar' | 'baz']], 'group'>>()
 expectTypeOf(exactly('foo').or(digit)).toEqualTypeOf<Input<'(?:foo|\\d)', [], [string], 'group'>>()
 

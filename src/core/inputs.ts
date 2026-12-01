@@ -48,7 +48,7 @@ export const charNotIn = Object.assign(<T extends string>(chars: T) => {
  * anyOf('foo', maybe('bar'), 'baz') // => /(?:foo|(?:bar)?|baz)/
  * @argument inputs - arbitrary number of `string` or `Input`, where `string` will be escaped
  */
-export function anyOf<Inputs extends InputSource[]>(...inputs: Inputs): Input<Alternation<Alternated<Inputs, '', []>['value']>, Alternated<Inputs, '', []>['groups'], Alternatives<AlternativeText<Inputs>>, 'group'> {
+export function anyOf<Inputs extends InputSource[]>(...inputs: Inputs): Input<Alternation<Alternated<Inputs, '', []>['value']>, Alternated<Inputs, '', []>['groups'], Alternatives<Inputs extends [] ? '' : AlternativeText<Inputs>>, 'group'> {
   return buildInput(`(?:${inputs.map(a => exactly(a)).join('|')})`, 'atom')
 }
 
