@@ -1,8 +1,8 @@
-// Rebuilds test/fixtures/test262.ndjson from a test262 checkout.
+// Rebuilds test/fixtures/test262.ndjson from test262 at the pinned commit.
 //
-//   node scripts/harvest-test262.mjs [path/to/test262]
+//   node scripts/harvest-test262.mjs
 //
-// Without a path, the pinned commit is downloaded from GitHub into a temporary directory that is removed afterwards.
+// The commit is downloaded from GitHub into a temporary directory that is removed afterwards.
 // Every test file in `directories` runs in a fresh realm whose RegExp records each exec call and each constructor call.
 // The tests' own assertions are ignored: the fixture stores inputs only, not expected results.
 //
@@ -14,7 +14,6 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
-import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
@@ -173,7 +172,7 @@ function run(root, path, record) {
   }
 }
 
-const root = process.argv[2] ?? await download()
+const root = await download()
 const execs = new Map()
 const syntax = new Map()
 const tally = {}
@@ -228,6 +227,5 @@ for (const file of [
 
 const fixture = fileURLToPath(new URL('../test/fixtures/test262.ndjson', import.meta.url))
 writeFileSync(fixture, `${lines.join('\n')}\n`)
-if (!process.argv[2])
-  rmSync(root, { recursive: true })
+rmSync(root, { recursive: true })
 console.warn(`${syntax.size} patterns and ${execs.size} exec calls from test262@${commit.slice(0, 7)}`, tally, `${dropped} over the size limits`)
