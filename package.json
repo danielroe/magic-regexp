@@ -67,8 +67,8 @@
     }
   },
   "dependencies": {
+    "@eslint-community/regexpp": "^4.12.4",
     "magic-string": "^1.1.0",
-    "regexp-tree": "^0.1.27",
     "unplugin": "^3.3.0"
   },
   "devDependencies": {
