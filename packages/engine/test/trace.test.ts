@@ -334,6 +334,14 @@ describe('budgets', () => {
     expect(exec(catastrophic, 'aaab', { maxSteps: steps - 1 }).status).toBe('aborted')
   })
 
+  it('aborts once a fractional step limit is passed', () => {
+    expect(exec(catastrophic, 'aaab', { maxSteps: 2.5 })).toMatchObject({ status: 'aborted', steps: 4 })
+  })
+
+  it.each([-1, Number.NaN])('refuses a step limit of %s', (maxSteps) => {
+    expect(() => exec(catastrophic, 'aaab', { maxSteps })).toThrow(RangeError)
+  })
+
   it('stops a catastrophic pattern at the default step limit', () => {
     expect(exec(catastrophic, 'a'.repeat(40))).toEqual({
       status: 'aborted',

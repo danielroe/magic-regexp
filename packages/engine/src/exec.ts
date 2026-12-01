@@ -8,7 +8,7 @@ import { createRecorder, EventKind, FAIL_OPTIONAL, FailReason } from './trace'
 export interface ExecOptions {
   /** Where to start, as `RegExp.prototype.lastIndex`. Ignored unless the pattern has the `g` or `y` flag. */
   lastIndex?: number
-  /** Events the call may emit before it is aborted with a final `abort` event. */
+  /** Events the call may emit before it is aborted with a final `abort` event. Not negative. */
   maxSteps?: number
   sink?: EventSink
 }
@@ -32,6 +32,8 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
   const requested = options.lastIndex ?? 0
+  if (!(maxSteps >= 0))
+    throw new RangeError(`maxSteps must not be negative, got ${maxSteps}`)
   const length = input.length
 
   const regs = new Int32Array(program.registers)
@@ -45,7 +47,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
 
   function emit(kind: number, node: number, at: number, aux: number) {
     const index = steps++
-    if (index === maxSteps) {
+    if (index >= maxSteps) {
       sink?.(index, EventKind.abort, 0, at, 0)
       throw aborted
     }
