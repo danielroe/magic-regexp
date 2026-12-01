@@ -12,6 +12,7 @@ shellEmulator: true
 packages:
   - playground
   - docs
+  - packages/*
 
 overrides:
   nuxt: 4.7.0

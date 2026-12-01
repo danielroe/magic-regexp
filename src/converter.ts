@@ -11,7 +11,7 @@ type Element = AST.Element
 type Quantifier = AST.Quantifier
 type UnicodeProperty = Extract<CharacterSet, { kind: 'property' }>
 
-type UnsupportedConstruct
+export type UnsupportedConstruct
   = | 'backreference-number'
     | 'class-set-operation'
     | 'class-string-disjunction'
