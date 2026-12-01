@@ -297,6 +297,12 @@ importers:
         specifier: ^5.2.0
         version: 5.5.3(@vue/compiler-sfc@3.5.46)(esbuild@0.28.2)(rolldown@1.2.19)(rollup@4.69.0)(vite@8.4.0(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.1))(vue@3.5.46(typescript@6.0.3))
 
+  packages/engine:
+    dependencies:
+      '@eslint-community/regexpp':
+        specifier: 4.12.4
+        version: 4.12.4
+
   packages/regexp-arbitrary:
     dependencies:
       '@eslint-community/regexpp':
