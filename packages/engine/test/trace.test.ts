@@ -361,6 +361,20 @@ describe('budgets', () => {
     expect(exec(compile(parse('(?:){4294967295}')), '').status).toBe('aborted')
   })
 
+  it.each([1.5, -1, Number.NaN])('refuses to record up to %s events', (maxEvents) => {
+    expect(() => trace(catastrophic, 'aaab', { maxEvents })).toThrow('maxEvents')
+  })
+
+  it('records every event with an event limit of Infinity', () => {
+    const recorded = trace(catastrophic, 'aaaaaaaa', { maxEvents: Infinity })
+    expect(recorded).toMatchObject({ status: 'no-match', length: recorded.steps, truncated: false })
+    expect(recorded.steps).toBeGreaterThan(1024)
+  })
+
+  it('records nothing with an event limit of 0', () => {
+    expect(trace(catastrophic, 'aaab', { maxEvents: 0 })).toMatchObject({ status: 'match', length: 0, truncated: true })
+  })
+
   it('keeps matching after the recorder is full', () => {
     const recorded = trace(catastrophic, 'aaaaaab', { maxEvents: 10 })
     expect(recorded).toMatchObject({ status: 'match', length: 10, truncated: true })

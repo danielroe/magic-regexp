@@ -102,7 +102,12 @@ export interface Recorder {
 
 const WORDS = 3
 
+/**
+ * @throws {RangeError} when `maxEvents` is neither a non-negative integer nor `Infinity`.
+ */
 export function createRecorder(maxEvents: number): Recorder {
+  if (maxEvents < 0 || !(Number.isInteger(maxEvents) || maxEvents === Infinity))
+    throw new RangeError(`maxEvents must be a non-negative integer or Infinity, got ${maxEvents}`)
   let events = new Int32Array(Math.min(maxEvents, 1024) * WORDS)
   let length = 0
   let steps = 0
