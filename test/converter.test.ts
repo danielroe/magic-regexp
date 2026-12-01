@@ -124,6 +124,33 @@ describe('basic', () => {
     /* eslint-enable regexp/match-any, regexp/no-dupe-characters-character-class, regexp/no-empty-character-class */
   })
 
+  it('character class set operations', () => {
+    /* eslint-disable regexp/no-useless-set-operand -- these class spellings are what is under test */
+    expect(convert(/[[a-z]&&[m-z]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).andChar(charIn.from('m', 'z')), [unicodeSets]"`)
+    expect(convert(/[[a-z]--[aeiou]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).notChar(charIn('aeiou')), [unicodeSets]"`)
+    expect(convert(/[[abc]&&[cde]]/v)).toMatchInlineSnapshot(`"charIn('abc').andChar(charIn('cde')), [unicodeSets]"`)
+    expect(convert(/[[abc]--[cde]]/v)).toMatchInlineSnapshot(`"charIn('abc').notChar(charIn('cde')), [unicodeSets]"`)
+    expect(convert(/[[[a-z]&&[m-z]]--[y]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).andChar(charIn.from('m', 'z')).notChar(charIn('y')), [unicodeSets]"`)
+    expect(convert(/[^[abc]&&[cde]]/v)).toMatchInlineSnapshot(`"charNotIn(charIn('abc').andChar(charIn('cde'))), [unicodeSets]"`)
+    expect(convert(/[[a-z]--[aeiou]]*/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).notChar(charIn('aeiou')).times.any(), [unicodeSets]"`)
+    /* eslint-enable regexp/no-useless-set-operand */
+  })
+
+  it('nested classes and string disjunctions', () => {
+    expect(convert(/[[a]]/v)).toMatchInlineSnapshot(`"charIn(charIn('a')), [unicodeSets]"`)
+    expect(convert(/[^[a]]/v)).toMatchInlineSnapshot(`"charNotIn(charIn('a')), [unicodeSets]"`)
+    expect(convert(/[a[bc]d]/v)).toMatchInlineSnapshot(`"charIn('a', charIn('bc'), 'd'), [unicodeSets]"`)
+    expect(convert(/[\q{abc|def}]/v)).toMatchInlineSnapshot(`"charIn.orString('abc', 'def'), [unicodeSets]"`)
+    expect(convert(/[xyz\q{abc|def}]/v)).toMatchInlineSnapshot(`"charIn('xyz').orString('abc', 'def'), [unicodeSets]"`)
+    expect(convert(/[^a[b]c]/v)).toMatchInlineSnapshot(`"charNotIn('a', charIn('b'), 'c'), [unicodeSets]"`)
+  })
+
+  it('properties of strings', () => {
+    expect(convert(/\p{RGI_Emoji}/v)).toMatchInlineSnapshot(`"unicodeProperty('RGI_Emoji'), [unicodeSets]"`)
+    expect(convert(/[\p{RGI_Emoji}]/v)).toMatchInlineSnapshot(`"charIn(unicodeProperty('RGI_Emoji')), [unicodeSets]"`)
+    expect(convert(/[[\p{RGI_Emoji}]]/v)).toMatchInlineSnapshot(`"charIn(charIn(unicodeProperty('RGI_Emoji'))), [unicodeSets]"`)
+  })
+
   it('char', () => {
     expect(convert(/\x3B/)).toMatchInlineSnapshot(`"';'"`)
     // built at runtime so static analysis doesn't read \42 as a back reference

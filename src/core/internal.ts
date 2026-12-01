@@ -190,8 +190,13 @@ export interface CharSet<Content extends string = string> {
 
 export type CharMember = string | CharSet
 
-/** The nested form of a class: a negated class contributes the whole class, not just its body. */
-type Nested<Content extends string> = Content extends `^${infer Body}` ? `[^${Body}]` : Content
+/**
+ * The nested form of a class: a negated class, and a body that is itself a set expression, contribute
+ * the whole class as a member rather than the characters of its body.
+ */
+type Nested<Content extends string> = Content extends `^${infer Body}`
+  ? `[^${Body}]`
+  : Content extends `[${string}` ? `[${Content}]` : Content
 
 /**
  * The content that a list of class members contributes: strings are escaped, and inputs
@@ -204,7 +209,32 @@ export type Members<M extends unknown[], Content extends string = ''>
       : First extends CharSet<infer Member> ? Members<Rest, `${Content}${Member}`> : never
     : M extends [] ? Content : `${Content}${string}`
 
+/** The alternatives of an `orString` call, each escaped and joined with `|` inside the `\q{...}`. */
+type ClassStrings<Strings extends unknown[], Alternatives extends string = ''>
+  = Strings extends [infer First extends string, ...infer Rest]
+    ? ClassStrings<Rest, `${Alternatives}|${EscapeChar<First>}`>
+    : number extends Strings['length']
+      ? Alternatives extends `|${infer Joined}` ? `${Joined}|${string}` : string
+      : Alternatives extends `|${infer Joined}` ? Joined : ''
+
 export interface CharInput<out T extends string> extends Input<`[${T}]`, [], [string], 'atom'>, CharSet<Nested<T>> {
+  /**
+   * this keeps only the characters that are in every one of `members`. The result is a set
+   * expression, so it needs the `v` flag: `charIn.from('a', 'z').andChar('aeiouy')` is `[[a-z]&&[aeiouy]]`
+   * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
+   */
+  andChar: <M extends CharMember[]>(...members: M) => CharInput<`[${T}]&&[${Members<M>}]`>
+  /**
+   * this removes the characters of `members`. The result is a set expression, so it needs the `v`
+   * flag: `charIn.from('a', 'z').notChar('aeiou')` is `[[a-z]--[aeiou]]`
+   * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
+   */
+  notChar: <M extends CharMember[]>(...members: M) => CharInput<`[${T}]--[${Members<M>}]`>
+  /**
+   * this adds whole strings as alternatives, which needs the `v` flag: `charIn('xyz').orString('abc', 'def')` is `[xyz\q{abc|def}]`
+   * @argument strings - arbitrary number of strings, each of which is matched as a sequence of characters
+   */
+  orString: <S extends string[]>(...strings: S) => CharInput<`${T}\\q{${ClassStrings<S>}}`>
   orChar: (<M extends CharMember[]>(...members: M) => CharInput<`${T}${Members<M>}`>) & CharInput<T>
   from: <From extends string, To extends string>(charFrom: From, charTo: To) => CharInput<`${T}${EscapeChar<From>}-${EscapeChar<To>}`>
 }

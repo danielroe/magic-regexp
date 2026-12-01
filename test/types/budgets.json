@@ -155,6 +155,11 @@
       "types": 4973,
       "symbols": 6837
     },
+    "a3-set-operations.ts": {
+      "instantiations": 6810,
+      "types": 3435,
+      "symbols": 8231
+    },
     "a6-character-classes.ts": {
       "instantiations": 6223,
       "types": 2101,
@@ -212,9 +217,6 @@
     }
   },
   "pending": {
-    "a3-set-operations.ts": {
-      "instantiations": 8200
-    },
     "a4-inline-modifiers.ts": {
       "instantiations": 16400
     },

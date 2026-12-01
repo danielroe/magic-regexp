@@ -2,7 +2,7 @@ import type { MagicRegExp } from '../src'
 
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
-import { createRegExp } from '../src'
+import { createRegExp, unicodeSets } from '../src'
 import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
@@ -98,14 +98,16 @@ describe('inputs', () => {
       '~~',
       '@@',
     ]) {
-      const input = charIn(doubled)
-      const anchored = new RegExp(`^(?:${input})$`, 'v')
-      for (const character of doubled) {
-        expect(anchored.test(character), `${input} under v`).toBe(true)
-        expect(anchored.test('a'), `${input} under v`).toBe(false)
+      const input = charIn(`a${doubled}b`)
+      for (const flags of ['u', 'v'] as const) {
+        const anchored = new RegExp(`^(?:${input})$`, flags)
+        for (const character of ['a', doubled[0], 'b'])
+          expect(anchored.test(character), `${input} under ${flags} matches ${character}`).toBe(true)
+        expect(anchored.test('c'), `${input} under ${flags} matches c`).toBe(false)
       }
     }
     expectTypeOf(extractRegExp(charIn('&&'))).toEqualTypeOf<'[\\x26&]'>()
+    expectTypeOf(extractRegExp(charIn('a&&b'))).toEqualTypeOf<'[a&\\x26b]'>()
   })
   it('escapes a punctuator that starts a class member', () => {
     const input = charIn('a&', '&b')
@@ -169,6 +171,85 @@ describe('inputs', () => {
     const anchored = new RegExp(`^(?:${negated})$`)
     expect(anchored.test('5')).toBe(false)
     expect(anchored.test('b')).toBe(true)
+  })
+  it('andChar keeps only the characters of both classes', () => {
+    const input = charIn.from('a', 'z').andChar('aeiouy')
+    expect(input.toString()).toMatchInlineSnapshot(`"[[a-z]&&[aeiouy]]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[[a-z]&&[aeiouy]]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('a')).toBe(true)
+    expect(anchored.test('b')).toBe(false)
+
+    const digits = charNotIn('abc').andChar(digit)
+    expect(digits.toString()).toMatchInlineSnapshot(`"[[^abc]&&[\\d]]"`)
+    expectTypeOf(extractRegExp(digits)).toEqualTypeOf<'[[^abc]&&[\\d]]'>()
+    const digitOnly = new RegExp(`^(?:${digits})$`, 'v')
+    expect(digitOnly.test('1')).toBe(true)
+    expect(digitOnly.test('a')).toBe(false)
+    expect(digitOnly.test('-')).toBe(false)
+  })
+  it('notChar removes the characters of another class', () => {
+    const input = charIn.from('a', 'z').notChar('aeiou')
+    expect(input.toString()).toMatchInlineSnapshot(`"[[a-z]--[aeiou]]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[[a-z]--[aeiou]]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('b')).toBe(true)
+    expect(anchored.test('a')).toBe(false)
+    expect(anchored.test('1')).toBe(false)
+  })
+  it('nests one set operation inside the next', () => {
+    const input = charIn.from('a', 'z').andChar('aeiouy').notChar('y')
+    expect(input.toString()).toMatchInlineSnapshot(`"[[[a-z]&&[aeiouy]]--[y]]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[[[a-z]&&[aeiouy]]--[y]]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('a')).toBe(true)
+    expect(anchored.test('y')).toBe(false)
+  })
+  it('nests a set operation that is a member of another class', () => {
+    const input = charIn('x', charIn.from('a', 'z').notChar('q'))
+    expect(input.toString()).toMatchInlineSnapshot(`"[x[[a-z]--[q]]]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[x[[a-z]--[q]]]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('x')).toBe(true)
+    expect(anchored.test('m')).toBe(true)
+    expect(anchored.test('q')).toBe(false)
+  })
+  it('orString adds whole strings to a class', () => {
+    const input = charIn('xyz').orString('abc', 'def')
+    expect(input.toString()).toMatchInlineSnapshot(`"[xyz\\q{abc|def}]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[xyz\\q{abc|def}]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('x')).toBe(true)
+    expect(anchored.test('abc')).toBe(true)
+    expect(anchored.test('ab')).toBe(false)
+
+    const escaped = charIn.orString('a|b', 'c}d', 'e&&f')
+    expect(escaped.toString()).toMatchInlineSnapshot(`"[\\q{a\\|b|c\\}d|e&\\x26f}]"`)
+    expectTypeOf(extractRegExp(escaped)).toEqualTypeOf<'[\\q{a\\|b|c\\}d|e&\\x26f}]'>()
+    const escapedRegExp = new RegExp(`^(?:${escaped})$`, 'v')
+    for (const string of ['a|b', 'c}d', 'e&&f'])
+      expect(escapedRegExp.test(string), `${escaped} matches ${string}`).toBe(true)
+    expect(escapedRegExp.test('a')).toBe(false)
+
+    const strings: string[] = ['ab', 'cd']
+    const widened = charIn('x').orString(...strings)
+    expectTypeOf(extractRegExp(widened)).toEqualTypeOf<`[x\\q{${string}}]`>()
+    expect(new RegExp(`^(?:${widened})$`, 'v').test('ab')).toBe(true)
+  })
+  it('combines a property with a set operation under the v flag', () => {
+    const greek = charIn(unicodeProperty('Script', 'Greek')).andChar(unicodeProperty('Letter'))
+    expect(greek.toString()).toMatchInlineSnapshot(`"[[\\p{Script=Greek}]&&[\\p{Letter}]]"`)
+    expectTypeOf(extractRegExp(greek)).toEqualTypeOf<'[[\\p{Script=Greek}]&&[\\p{Letter}]]'>()
+    expect(new RegExp(`^(?:${greek})$`, 'v').test('α')).toBe(true)
+    expect(new RegExp(`^(?:${greek})$`, 'v').test('a')).toBe(false)
+
+    const emoji = charIn(unicodeProperty('RGI_Emoji'))
+    expect(new RegExp(`^(?:${emoji})$`, 'v').test('😀')).toBe(true)
+  })
+  it('unicodeSets creates a v-mode regex', () => {
+    const regExp = createRegExp(charIn.from('a', 'z').notChar('aeiou'), [unicodeSets])
+    expect(regExp).toMatchInlineSnapshot(`/\\[\\[a-z\\]--\\[aeiou\\]\\]/v`)
+    expectTypeOf(regExp).toEqualTypeOf<MagicRegExp<'/[[a-z]--[aeiou]]/v', [], 'v', [string]>>()
   })
   it('anyOf', () => {
     const values = [

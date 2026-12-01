@@ -121,6 +121,16 @@ describe('round trip check', () => {
       ['[\\[]', 'v'],
       ['[\\/]', 'v'],
       ['[a&]', 'v'],
+      ['[[a-z]&&[aeiouy]]', 'v'],
+      ['[[a-z]--[aeiou]]', 'v'],
+      ['[a&&b]', 'v'],
+      ['[[[a-z]&&[aeiouy]]--[y]]', 'v'],
+      ['[^[a]&&[b]]', 'v'],
+      ['[[a]]', 'v'],
+      ['[a[bc]d]', 'v'],
+      ['[\\q{abc|def}]', 'v'],
+      ['[xyz\\q{abc|def}]', 'v'],
+      ['\\p{RGI_Emoji}', 'v'],
     ])
       expect(checkRoundTrip(source, flags), `/${source}/${flags}`).toEqual({ kind: 'equivalent' })
   })

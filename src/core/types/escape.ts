@@ -51,7 +51,7 @@ type EscapedChar<Char extends string, Previous extends string>
     : Char extends Punctuator ? (Char extends Previous ? PunctuatorEscape[Char] : Char)
       : Char
 
-/** The character that the next one must not repeat unescaped. */
+/** The punctuator that the next character may not repeat, or nothing once one has been escaped. */
 type NextPrevious<Char extends string, Previous extends string>
   = Char extends ClassEscapeChar ? ''
     : Char extends Punctuator ? (Char extends Previous ? '' : Char)

@@ -29,12 +29,10 @@ function hexEscape(char: string) {
   return `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`
 }
 
-/** Escapes every character that `v` mode reserves inside a character class or a `\q{...}` string. */
 function escapeSyntax(raw: string) {
   return raw.replace(CLASS_ESCAPE_RE, '\\$&')
 }
 
-/** Breaks up any reserved punctuator that appears twice in a row. */
 function escapeDoubled(raw: string) {
   return raw.replace(DOUBLED_PUNCTUATOR_RE, (pair, punctuator: string) => `${punctuator}${hexEscape(pair[1])}`)
 }
@@ -51,15 +49,21 @@ function escapeCharInput<T extends string>(raw: T): EscapeChar<T> {
 
 function createCharInput(raw: string): CharInput<string> {
   const input = buildInput(`[${raw}]`, 'atom')
-  const nested = raw.startsWith('^')
+  const nested = raw.startsWith('^') || raw.startsWith('[')
     ? `[${raw}]`
     : raw
   const from = (charFrom: string, charTo: string) => createCharInput(`${raw}${escapeCharInput(charFrom)}-${escapeCharInput(charTo)}`)
+  const andChar = (...members: CharMember[]) => createCharInput(`[${raw}]&&[${escapeChars(members)}]`)
+  const notChar = (...members: CharMember[]) => createCharInput(`[${raw}]--[${escapeChars(members)}]`)
+  const orString = (...strings: string[]) => createCharInput(`${raw}\\q{${strings.map(value => escapeCharInput(value)).join('|')}}`)
   const orChar = Object.assign((...members: CharMember[]) => createCharInput(`${raw}${escapeChars(members)}`), { from })
   return Object.assign(input, {
     [SET]: nested,
     orChar,
     from,
+    andChar,
+    notChar,
+    orString,
   })
 }
 
