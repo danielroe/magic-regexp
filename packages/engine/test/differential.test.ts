@@ -25,6 +25,16 @@ describe('edge cases agree with native RegExp', () => {
   }
 })
 
+describe('lastIndex values that are not indices agree with native RegExp', () => {
+  it.each([0.5, 1.9, -1, Number.NaN, Infinity])('%s', (lastIndex) => {
+    for (const flags of ['', 'g', 'y']) {
+      const program = compile(parse('a', flags))
+      for (const input of ['ab', 'ba', 'b'])
+        expect(expectAgreement(program, input, lastIndex)).toBe(true)
+    }
+  })
+})
+
 describe('random patterns agree with native RegExp', () => {
   const numRuns = Number(process.env.ENGINE_FUZZ_RUNS) || 2000
   const timeout = 10_000 + numRuns

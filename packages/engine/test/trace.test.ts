@@ -288,6 +288,12 @@ describe('trace', () => {
     expect(result.lastIndex).toBe(1)
   })
 
+  it('starts from the index native RegExp reads from a fractional `lastIndex`', () => {
+    const recorded = trace(compile(parse('a', 'g')), 'ab', { lastIndex: 1.9 })
+    expect(events(recorded).map(event => event.pos)).toEqual([1, 1, 1, 2, 2, 2, 2])
+    expect(recorded.lastIndex).toBe(1)
+  })
+
   it('links every event to its parent in the backtracking tree', () => {
     expect([
       ...parents(record('ab|ac', 'ac')),

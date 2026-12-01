@@ -3,7 +3,7 @@ import type { Program } from './compile'
 import type { ExecOptions, ExecResult } from './exec'
 import type { EventSink, Trace } from './trace'
 
-import { exec } from './exec'
+import { exec, toStartIndex } from './exec'
 import { EventKind, FAIL_OPTIONAL, FailReason, replay } from './trace'
 
 /**
@@ -306,7 +306,7 @@ export function createCoverage(program: Program): Coverage {
 
   return {
     exec(input, options = {}) {
-      begin(options.lastIndex ?? 0)
+      begin(toStartIndex(options.lastIndex ?? 0))
       return exec(program, input, { ...options, sink })
     },
     add(trace) {

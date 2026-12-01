@@ -26,6 +26,11 @@ export interface ExecResult {
 const FRAME = 5
 const aborted = Symbol('aborted')
 
+/** The index `RegExp.prototype.exec` reads from a `lastIndex` value: an integer, with `NaN` and negative values read as 0. */
+export function toStartIndex(lastIndex: number): number {
+  return Math.max(Math.trunc(lastIndex) || 0, 0)
+}
+
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
   const { code, parsed } = program
@@ -193,7 +198,9 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   }
 
   try {
-    let start = tracksLastIndex ? requested : 0
+    let start = tracksLastIndex
+      ? toStartIndex(requested)
+      : 0
     if (start > length) {
       emit(EventKind.end, 0, length, 0)
       return {
@@ -249,6 +256,6 @@ export function trace(program: Program, input: string, options: TraceOptions = {
   const { status } = exec(program, input, { lastIndex: options.lastIndex, maxSteps: options.maxSteps, sink: recorder.sink })
   const { global, sticky } = program.parsed.flags
   return recorder.finish(input, global || sticky
-    ? options.lastIndex ?? 0
+    ? toStartIndex(options.lastIndex ?? 0)
     : 0, status)
 }

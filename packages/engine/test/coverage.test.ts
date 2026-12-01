@@ -310,6 +310,17 @@ describe('coverage report', () => {
     }), { seed: 1, numRuns: 3000 })
   })
 
+  it('counts a failed global call as a rejection when its `lastIndex` reads as 0', () => {
+    const program = compile(parse('ab', 'g'))
+    const live = createCoverage(program)
+    live.exec('b', { lastIndex: 0.5 })
+    expect(slotHits(live.report())).toMatchObject({ 'rejected@0-2': 1 })
+
+    const replayed = createCoverage(program)
+    replayed.add(trace(program, 'b', { lastIndex: 0.5 }))
+    expect(replayed.report()).toEqual(live.report())
+  })
+
   it('counts each slot once per exec call', () => {
     expect(slotHits(report('(?:a|b)*', ['abab', 'abab']))).toMatchObject({ 'alternative@3-4': 2, 'alternative@5-6': 2, 'many@0-8': 2 })
   })
