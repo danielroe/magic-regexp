@@ -401,8 +401,9 @@ export function compile(parsed: ParsedRegExp): Program {
           ? widest()
           : node.elements.reduce((longest, element) => Math.max(longest, maxTextLength(element)), 0)
       case 'ClassIntersection':
+        return Math.min(maxTextLength(node.left), maxTextLength(node.right))
       case 'ClassSubtraction':
-        return Math.max(maxTextLength(node.left), maxTextLength(node.right))
+        return maxTextLength(node.left)
       case 'ExpressionCharacterClass':
         return node.negate
           ? widest()
