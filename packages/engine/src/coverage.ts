@@ -83,8 +83,8 @@ export interface Coverage {
 
 const quantifierSlots = ['zero', 'one', 'min', 'max', 'many'] as const
 
-/** Words per entry of the current path: event index, node, aux. */
-const PATH = 3
+/** Words per entry of the current path: event index, node, position, aux. */
+const PATH = 4
 
 /** The slots of a quantifier partition the iteration counts it allows, so every pass through it hits exactly one. */
 function quantifierSlot(min: number, max: number, count: number): number {
@@ -139,6 +139,10 @@ function consumes(node: AST.Element): boolean {
   }
 }
 
+function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass): boolean {
+  return node.parent.type === 'Alternative' || node.parent.type === 'Quantifier'
+}
+
 /**
  * Whether the atom can fail anywhere other than the very start of an iteration its quantifier does not require.
  * Only such failures count as rejections, so an atom that cannot produce one has no `rejected` slot.
@@ -175,7 +179,7 @@ function rejectable(atom: AST.Element): boolean {
 }
 
 export function createCoverage(program: Program): Coverage {
-  const { parsed } = program
+  const { parsed, sets } = program
   const { nodes, ids } = parsed
   const searches = parsed.flags.global && !parsed.flags.sticky
 
@@ -205,12 +209,15 @@ export function createCoverage(program: Program): Coverage {
 
   let path = new Int32Array(256 * PATH)
   let pathLength = 0
+  let input = ''
+  /** Member node ids that a negated class rejected, credited when the call finishes so that an aborted call leaves them uncredited. */
+  const excluded = new Set<number>()
   let attemptStart = 0
   let furthest = -1
   let furthestNodes: number[] = []
   let countsRejection = true
 
-  function onPath(index: number, node: number, aux: number) {
+  function onPath(index: number, node: number, pos: number, aux: number) {
     if (pathLength === path.length) {
       const grown = new Int32Array(pathLength * 2)
       grown.set(path)
@@ -218,7 +225,8 @@ export function createCoverage(program: Program): Coverage {
     }
     path[pathLength] = index
     path[pathLength + 1] = node
-    path[pathLength + 2] = aux
+    path[pathLength + 2] = pos
+    path[pathLength + 3] = aux
     pathLength += PATH
   }
 
@@ -234,16 +242,29 @@ export function createCoverage(program: Program): Coverage {
       const id = path[i + 1]!
       const node = nodes[id]!
       if (node.type === 'Quantifier') {
-        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, path[i + 2]!)
+        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, path[i + 3]!)
         if (passStamp[slot] !== stamp) {
           passStamp[slot] = stamp
           passes[slot]!++
+        }
+      }
+      else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
+        const unit = input.charCodeAt(Math.min(path[i + 2]!, path[i + 3]!))
+        for (const member of sets[id]!.members) {
+          if (member.has(unit))
+            hit(member.node)
         }
       }
       else {
         hit(unitOf[id]!)
       }
     }
+  }
+
+  function commitExcluded() {
+    for (const node of excluded)
+      hit(node)
+    excluded.clear()
   }
 
   const sink: EventSink = (index, kind, node, pos, aux) => {
@@ -255,9 +276,17 @@ export function createCoverage(program: Program): Coverage {
       case EventKind.match:
       case EventKind.alt:
       case EventKind.exit:
-        onPath(index, node, aux)
+        onPath(index, node, pos, aux)
         break
-      case EventKind.fail:
+      case EventKind.fail: {
+        const atom = nodes[node]!
+        if (atom.type === 'CharacterClass' && atom.negate && isUnit(atom) && pos < input.length) {
+          const unit = input.charCodeAt(pos)
+          for (const member of sets[node]!.members) {
+            if (member.has(unit))
+              excluded.add(member.node)
+          }
+        }
         if (aux & FAIL_OPTIONAL || (aux & 3) === FailReason.empty)
           break
         if (pos - attemptStart > furthest) {
@@ -268,6 +297,7 @@ export function createCoverage(program: Program): Coverage {
           furthestNodes.push(unitOf[node]!)
         }
         break
+      }
       case EventKind.backtrack:
         while (pathLength > 0 && path[pathLength - PATH]! > aux)
           pathLength -= PATH
@@ -275,6 +305,7 @@ export function createCoverage(program: Program): Coverage {
       case EventKind.accept:
         execs.matched++
         fold()
+        commitExcluded()
         break
       case EventKind.end:
         execs.failed++
@@ -282,6 +313,7 @@ export function createCoverage(program: Program): Coverage {
           for (const unit of furthestNodes)
             rejections[unit]!++
         }
+        commitExcluded()
         break
       case EventKind.abort:
         execs.aborted++
@@ -289,10 +321,12 @@ export function createCoverage(program: Program): Coverage {
     }
   }
 
-  function begin(lastIndex: number) {
+  function begin(text: string, lastIndex: number) {
     stamp++
+    input = text
     furthest = -1
     furthestNodes = []
+    excluded.clear()
     countsRejection = !(searches && lastIndex > 0)
   }
 
@@ -305,14 +339,14 @@ export function createCoverage(program: Program): Coverage {
   }
 
   return {
-    exec(input, options = {}) {
-      begin(toStartIndex(options.lastIndex ?? 0))
-      return exec(program, input, { ...options, sink })
+    exec(text, options = {}) {
+      begin(text, toStartIndex(options.lastIndex ?? 0))
+      return exec(program, text, { ...options, sink })
     },
     add(trace) {
       if (trace.truncated)
         throw new Error('Coverage needs a complete trace')
-      begin(trace.lastIndex)
+      begin(trace.input, trace.lastIndex)
       replay(trace, sink)
     },
     report() {
@@ -348,7 +382,7 @@ export function createCoverage(program: Program): Coverage {
             slots,
           })
         }
-        if (node.type === 'Character' && unitOf[id] === id && (node.parent.type === 'Alternative' || node.parent.type === 'Quantifier')) {
+        if (node.type === 'Character' && unitOf[id] === id && isUnit(node)) {
           let end = node.end
           let rejects = rejectable(node)
           for (let next = id + 1; next < nodes.length && unitOf[next] === id; next++) {
@@ -362,6 +396,33 @@ export function createCoverage(program: Program): Coverage {
           if (rejects)
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'literal', ...at, slots })
+        }
+        if (node.type === 'CharacterSet' && isUnit(node)) {
+          const at = span(node)
+          const slots: CoverageSlot[] = [
+            { kind: 'matched', ...at, hits: hits[id]! },
+          ]
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'set', ...at, slots })
+        }
+        if (node.type === 'CharacterClass' && isUnit(node)) {
+          const at = span(node)
+          const slots: CoverageSlot[] = []
+          if (node.negate)
+            slots.push({ kind: 'matched', ...at, hits: hits[id]! })
+          for (const element of node.elements) {
+            slots.push({
+              kind: node.negate
+                ? 'excluded'
+                : 'member',
+              ...span(element),
+              hits: hits[ids.get(element)!]!,
+            })
+          }
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'class', ...at, slots })
         }
       }
 

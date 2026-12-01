@@ -1,6 +1,6 @@
 export { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from './budgets'
 export { compile, supportedFeatures, UnsupportedError } from './compile'
-export type { Program } from './compile'
+export type { Program, SetMatcher, SetMember } from './compile'
 export { createCoverage } from './coverage'
 export type { Coverage, CoverageReport, CoverageSlot, CoverageTally, CoverageUnit, SlotKind } from './coverage'
 export { exec, trace } from './exec'

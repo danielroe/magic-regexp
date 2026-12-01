@@ -11,6 +11,9 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'lazy',
   'capture',
   'named-capture',
+  'dot',
+  'class-escape',
+  'class',
   'flag-d',
   'flag-g',
   'flag-m',
@@ -30,6 +33,7 @@ export class UnsupportedError extends Error {
  *
  * - `char node value scope`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost enclosing
  *   quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked optional
+ * - `set node scope`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
@@ -56,14 +60,35 @@ export const Op = {
   repTail: 9,
   exit: 10,
   accept: 11,
+  set: 12,
 } as const
 
 /** Counts at or above this are treated as unbounded. No input is long enough to tell the difference. */
 export const UNBOUNDED = 0x7FFFFFFF
 
+/** One direct member of a bracketed class: a character, a range or a class escape. */
+export interface SetMember {
+  /** Node id of the member. */
+  node: number
+  /** Whether the code unit belongs to the member. */
+  has: (unit: number) => boolean
+}
+
+/**
+ * Membership of one set atom. A code unit either belongs or it does not; the answer comes from the host `RegExp` for that atom
+ * rather than from character tables in this package.
+ */
+export interface SetMatcher {
+  has: (unit: number) => boolean
+  /** Direct members of a bracketed class, in source order, so that coverage can credit each one separately. Empty for `.` and class escapes. */
+  members: readonly SetMember[]
+}
+
 export interface Program {
   parsed: ParsedRegExp
   code: Int32Array
+  /** How to test membership for the set atom at each node id. `undefined` for every other node. */
+  sets: readonly (SetMatcher | undefined)[]
   /**
    * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
    * offsets it spans and `-1` while it has not matched. Register pair `0` is the whole match, written when the call succeeds.
@@ -81,6 +106,10 @@ export function compile(parsed: ParsedRegExp): Program {
     throw new UnsupportedError(unsupported.sort())
 
   const code: number[] = []
+  const sets: (SetMatcher | undefined)[] = Array.from({ length: parsed.nodes.length })
+  const leafFlags = parsed.flags.dotAll
+    ? 's'
+    : ''
   let scope = -1
   let registers = 2 * (parsed.groups.length + 1)
   const id = (node: AST.Node) => parsed.ids.get(node)!
@@ -100,6 +129,55 @@ export function compile(parsed: ParsedRegExp): Program {
       end = index + 2
     }
     return [first, end]
+  }
+
+  function leafTest(source: string): (unit: number) => boolean {
+    const regexp = new RegExp(`^(?:${source})$`, leafFlags)
+    const cache = new Map<number, boolean>()
+    return (unit) => {
+      let accepted = cache.get(unit)
+      if (accepted === undefined)
+        cache.set(unit, accepted = regexp.test(String.fromCharCode(unit)))
+      return accepted
+    }
+  }
+
+  function setMember(node: AST.CharacterClassElement): SetMember {
+    const nodeId = id(node)
+    switch (node.type) {
+      case 'Character':
+        return {
+          node: nodeId,
+          has: unit => unit === node.value,
+        }
+      case 'CharacterClassRange':
+        return {
+          node: nodeId,
+          has: unit => unit >= node.min.value && unit <= node.max.value,
+        }
+      case 'CharacterSet':
+        return {
+          node: nodeId,
+          has: leafTest(node.raw),
+        }
+      default:
+        throw new Error(`No set member for ${node.type}`)
+    }
+  }
+
+  function compileSet(node: AST.CharacterSet | AST.CharacterClass) {
+    if (node.type === 'CharacterSet') {
+      sets[id(node)] = {
+        has: leafTest(node.raw),
+        members: [],
+      }
+      return
+    }
+    const members = node.elements.map(element => setMember(element))
+    sets[id(node)] = {
+      has: unit => members.some(member => member.has(unit)) !== node.negate,
+      members,
+    }
   }
 
   function disjunction(owner: AST.Node, alternatives: readonly AST.Alternative[]) {
@@ -134,6 +212,11 @@ export function compile(parsed: ParsedRegExp): Program {
     switch (node.type) {
       case 'Character':
         code.push(Op.char, id(node), node.value, scope)
+        break
+      case 'CharacterSet':
+      case 'CharacterClass':
+        compileSet(node)
+        code.push(Op.set, id(node), scope)
         break
       case 'Group':
         disjunction(node, node.alternatives)
@@ -175,5 +258,6 @@ export function compile(parsed: ParsedRegExp): Program {
     parsed,
     code: Int32Array.from(code),
     registers,
+    sets,
   }
 }

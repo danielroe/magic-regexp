@@ -33,7 +33,7 @@ export function toStartIndex(lastIndex: number): number {
 
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
-  const { code, parsed } = program
+  const { code, parsed, sets } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
   const requested = options.lastIndex ?? 0
@@ -117,6 +117,19 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
             failed = true
           }
           break
+        case Op.set: {
+          const node = code[pc + 1]!
+          if (pos < length && sets[node]!.has(input.charCodeAt(pos))) {
+            emit(EventKind.match, node, pos, pos + 1)
+            pos++
+            pc += 3
+          }
+          else {
+            emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
+            failed = true
+          }
+          break
+        }
         case Op.split:
           push(code[pc + 2]!, code[pc + 1]!)
           pc += 3
