@@ -17,6 +17,8 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'dot',
   'class-escape',
   'class',
+  'lookahead',
+  'lookbehind',
   'flag-d',
   'flag-g',
   'flag-m',
@@ -34,11 +36,12 @@ export class UnsupportedError extends Error {
 /**
  * Instructions are variable-length runs of `Int32` words, opcode first. Operands, in order:
  *
- * - `char node value scope`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost enclosing
- *   quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked optional
- * - `set node scope`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
- * - `backref node scope count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is, then
- *   match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
+ * - `char node value scope direction`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost
+ *   enclosing quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked
+ *   optional
+ * - `set node scope direction`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
+ * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
+ *   then match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
@@ -50,7 +53,15 @@ export class UnsupportedError extends Error {
  *   groups `first` to `last - 1`, the ones that start and end inside the quantified element
  * - `repTail node reg min head`: fail an empty optional iteration, else count it and return to `head`
  * - `exit node reg`: emit `exit`
+ * - `look node negate target scope`: emit `look` and enter the body of the lookaround `node`. The choice point taken while the
+ *   body runs is owned by `node` and resumes at `target`, where the body has run out of alternatives. `scope` is the scope a
+ *   failure of the assertion is marked optional by
+ * - `lookEnd node negate`: the body of the lookaround `node` matched. A positive lookaround drops the choice points its body
+ *   made and keeps its captures, a negative one drops both and fails with reason `negated`
  * - `accept`
+ *
+ * `direction` is a `Direction`: a `forward` atom reads the unit at `pos` and moves right, a `backward` one reads the unit at
+ * `pos - 1` and moves left, which is how the body of a lookbehind is matched.
  */
 export const Op = {
   char: 0,
@@ -67,6 +78,14 @@ export const Op = {
   accept: 11,
   set: 12,
   backref: 13,
+  look: 14,
+  lookEnd: 15,
+} as const
+
+/** The direction an atom matches in, which is `backward` for everything in the body of a lookbehind. */
+export const Direction = {
+  forward: 0,
+  backward: 1,
 } as const
 
 /** Counts at or above this are treated as unbounded. No input is long enough to tell the difference. */
@@ -117,6 +136,7 @@ export function compile(parsed: ParsedRegExp): Program {
     ? 's'
     : ''
   let scope = -1
+  let backward = false
   let registers = 2 * (parsed.groups.length + 1)
   const id = (node: AST.Node) => parsed.ids.get(node)!
   const captureNumber = new Map<AST.CapturingGroup, number>()
@@ -210,19 +230,25 @@ export function compile(parsed: ParsedRegExp): Program {
   }
 
   function sequence(alternative: AST.Alternative) {
-    for (const element of alternative.elements)
+    const elements = backward
+      ? [...alternative.elements].reverse()
+      : alternative.elements
+    for (const element of elements)
       term(element)
   }
 
   function term(node: AST.Element) {
+    const direction = backward
+      ? Direction.backward
+      : Direction.forward
     switch (node.type) {
       case 'Character':
-        code.push(Op.char, id(node), node.value, scope)
+        code.push(Op.char, id(node), node.value, scope, direction)
         break
       case 'CharacterSet':
       case 'CharacterClass':
         compileSet(node)
-        code.push(Op.set, id(node), scope)
+        code.push(Op.set, id(node), scope, direction)
         break
       case 'Backreference': {
         const candidates = node.ambiguous
@@ -232,9 +258,27 @@ export function compile(parsed: ParsedRegExp): Program {
           Op.backref,
           id(node),
           scope,
+          direction,
           candidates.length,
           ...candidates.map(group => captureNumber.get(group)!),
         )
+        break
+      }
+      case 'Assertion': {
+        if (node.kind !== 'lookahead' && node.kind !== 'lookbehind')
+          throw new Error(`No compiler for ${node.kind} assertions`)
+        const negate = node.negate ? 1 : 0
+        code.push(Op.look, id(node), negate, 0, scope)
+        const target = code.length - 2
+        const outerBackward = backward
+        const outerScope = scope
+        backward = node.kind === 'lookbehind'
+        scope = -1
+        disjunction(node, node.alternatives)
+        backward = outerBackward
+        scope = outerScope
+        code.push(Op.lookEnd, id(node), negate)
+        code[target] = code.length
         break
       }
       case 'Group':

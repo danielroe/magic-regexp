@@ -2,7 +2,7 @@ import type { Program } from './compile'
 import type { EventSink, ExecStatus, Trace } from './trace'
 
 import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from './budgets'
-import { Op, UNBOUNDED } from './compile'
+import { Direction, Op, UNBOUNDED } from './compile'
 import { createRecorder, EventKind, FAIL_OPTIONAL, FailReason } from './trace'
 
 export interface ExecOptions {
@@ -23,7 +23,17 @@ export interface ExecResult {
   steps: number
 }
 
-const FRAME = 5
+const FRAME = 6
+
+/** Word of a frame that says what kind of choice point it is. */
+const Frame = {
+  /** A `split` or a `repHead`: resume at the address in the frame. */
+  resume: 0,
+  /** The body of a positive lookaround: if it runs out of alternatives the assertion fails. */
+  lookPositive: 1,
+  /** The body of a negative lookaround: if it runs out of alternatives the assertion holds. */
+  lookNegative: 2,
+} as const
 const aborted = Symbol('aborted')
 
 /** The index `RegExp.prototype.exec` reads from a `lastIndex` value: an integer, with `NaN` and negative values read as 0. */
@@ -45,6 +55,8 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   const regs = new Int32Array(program.registers)
   let stack = new Int32Array(64 * FRAME)
   let trail = new Int32Array(128)
+  /** Frame index of every lookaround whose body is being matched, innermost last. */
+  const looks: number[] = []
   let steps = 0
   let sp = 0
   let tp = 0
@@ -60,7 +72,11 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     sink?.(index, kind, node, at, aux)
   }
 
-  function push(target: number, node: number) {
+  /**
+   * Add a choice point that resumes at `target`, owned by `node`. A lookaround frame stores the address of its `look`
+   * instruction instead, so that the scope of the assertion and the address after its body can be read from it.
+   */
+  function push(target: number, node: number, kind: number = Frame.resume) {
     if (sp === stack.length) {
       const grown = new Int32Array(stack.length * 2)
       grown.set(stack)
@@ -71,6 +87,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     stack[sp + 2] = tp
     stack[sp + 3] = steps - 1
     stack[sp + 4] = node
+    stack[sp + 5] = kind
     sp += FRAME
   }
 
@@ -86,8 +103,15 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     regs[reg] = value
   }
 
+  function unwind(mark: number) {
+    while (tp > mark) {
+      tp -= 2
+      regs[trail[tp]!] = trail[tp + 1]!
+    }
+  }
+
   function optional(scope: number): number {
-    for (; scope !== -1; scope = code[scope + 7]!) {
+    for (; scope >= 0; scope = code[scope + 7]!) {
       const reg = code[scope + 2]!
       if (regs[reg]! >= code[scope + 3]! && regs[reg + 1] === pos)
         return FAIL_OPTIONAL
@@ -100,29 +124,45 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     tp = 0
     pc = 0
     pos = start
+    looks.length = 0
     regs.fill(-1, 0, captureWords)
     emit(EventKind.attempt, 0, start, 0)
 
     for (;;) {
       let failed = false
       switch (code[pc]) {
-        case Op.char:
-          if (pos < length && input.charCodeAt(pos) === code[pc + 2]) {
-            emit(EventKind.match, code[pc + 1]!, pos, pos + 1)
-            pos++
-            pc += 4
+        case Op.char: {
+          const backward = code[pc + 4] === Direction.backward
+          const at = backward
+            ? pos - 1
+            : pos
+          if (at >= 0 && at < length && input.charCodeAt(at) === code[pc + 2]) {
+            const next = backward
+              ? at
+              : at + 1
+            emit(EventKind.match, code[pc + 1]!, pos, next)
+            pos = next
+            pc += 5
           }
           else {
             emit(EventKind.fail, code[pc + 1]!, pos, FailReason.mismatch | optional(code[pc + 3]!))
             failed = true
           }
           break
+        }
         case Op.set: {
           const node = code[pc + 1]!
-          if (pos < length && sets[node]!.has(input.charCodeAt(pos))) {
-            emit(EventKind.match, node, pos, pos + 1)
-            pos++
-            pc += 3
+          const backward = code[pc + 3] === Direction.backward
+          const at = backward
+            ? pos - 1
+            : pos
+          if (at >= 0 && at < length && sets[node]!.has(input.charCodeAt(at))) {
+            const next = backward
+              ? at
+              : at + 1
+            emit(EventKind.match, node, pos, next)
+            pos = next
+            pc += 4
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
@@ -132,10 +172,10 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         }
         case Op.backref: {
           const node = code[pc + 1]!
-          const count = code[pc + 3]!
+          const count = code[pc + 4]!
           let group = 0
           for (let index = 0; index < count; index++) {
-            const candidate = code[pc + 4 + index]!
+            const candidate = code[pc + 5 + index]!
             if (regs[2 * candidate] !== -1) {
               group = candidate
               break
@@ -145,10 +185,17 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const text = group === 0
             ? ''
             : input.slice(regs[2 * group]!, regs[2 * group + 1]!)
-          if (input.startsWith(text, pos)) {
-            emit(EventKind.match, node, pos, pos + text.length)
-            pos += text.length
-            pc += 4 + count
+          const backward = code[pc + 3] === Direction.backward
+          const from = backward
+            ? pos - text.length
+            : pos
+          if (from >= 0 && input.startsWith(text, from)) {
+            const next = backward
+              ? from
+              : from + text.length
+            emit(EventKind.match, node, pos, next)
+            pos = next
+            pc += 5 + count
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
@@ -173,11 +220,37 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           break
         case Op.close: {
           const group = code[pc + 2]!
-          const start = regs[code[pc + 3]!]!
-          set(2 * group, start)
-          set(2 * group + 1, pos)
-          emit(EventKind.capture, code[pc + 1]!, pos, start)
+          const entered = regs[code[pc + 3]!]!
+          set(2 * group, Math.min(entered, pos))
+          set(2 * group + 1, Math.max(entered, pos))
+          emit(EventKind.capture, code[pc + 1]!, pos, entered)
           pc += 4
+          break
+        }
+        case Op.look: {
+          const node = code[pc + 1]!
+          emit(EventKind.look, node, pos, 0)
+          looks.push(sp)
+          push(pc, node, code[pc + 2]
+            ? Frame.lookNegative
+            : Frame.lookPositive)
+          pc += 5
+          break
+        }
+        case Op.lookEnd: {
+          const node = code[pc + 1]!
+          const barrier = looks.pop()!
+          sp = barrier
+          pos = stack[barrier + 1]!
+          if (code[pc + 2]) {
+            unwind(stack[barrier + 2]!)
+            emit(EventKind.fail, node, pos, FailReason.negated | optional(code[stack[barrier]! + 4]!))
+            failed = true
+          }
+          else {
+            emit(EventKind.match, node, pos, pos)
+            pc += 3
+          }
           break
         }
         case Op.repInit:
@@ -239,20 +312,32 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           return true
       }
 
-      if (failed) {
+      while (failed) {
         if (sp === 0) {
           emit(EventKind.reject, 0, start, 0)
           return false
         }
         sp -= FRAME
-        pc = stack[sp]!
+        const target = stack[sp]!
+        const kind = stack[sp + 5]!
         pos = stack[sp + 1]!
-        const mark = stack[sp + 2]!
-        while (tp > mark) {
-          tp -= 2
-          regs[trail[tp]!] = trail[tp + 1]!
-        }
+        unwind(stack[sp + 2]!)
         emit(EventKind.backtrack, stack[sp + 4]!, pos, stack[sp + 3]!)
+        if (kind === Frame.resume) {
+          pc = target
+          failed = false
+        }
+        else {
+          looks.pop()
+          if (kind === Frame.lookNegative) {
+            emit(EventKind.match, stack[sp + 4]!, pos, pos)
+            pc = code[target + 3]!
+            failed = false
+          }
+          else {
+            emit(EventKind.fail, stack[sp + 4]!, pos, FailReason.mismatch | optional(code[target + 4]!))
+          }
+        }
       }
     }
   }
