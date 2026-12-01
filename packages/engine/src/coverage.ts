@@ -48,6 +48,7 @@ export interface CoverageUnit {
    * - `set`: `.`, a class escape or a property escape outside a class
    * - `class`: a bracketed class
    * - `assertion`: `^`, `$`, `\b` or `\B`
+   * - `lookaround`: a lookahead or a lookbehind
    */
   kind: 'literal' | 'set' | 'class' | 'backreference' | 'assertion' | 'lookaround' | 'alternation' | 'quantifier'
   /** Node id. For a `literal` the id of its first character. */
@@ -83,8 +84,53 @@ export interface Coverage {
 
 const quantifierSlots = ['zero', 'one', 'min', 'max', 'many'] as const
 
-/** Words per entry of the current path: event index, node, aux. */
-const PATH = 3
+/** Words per entry of the current path: event index, kind, node, position, aux. */
+const PATH = 5
+
+/**
+ * The units the longest partial match of a call ended on, or of one body of a lookaround. `units` maps those units to the body
+ * of every positive lookaround among them, whose own longest partial match is credited as well.
+ */
+interface Longest {
+  distance: number
+  units: Map<number, Longest[]>
+}
+
+function longest(): Longest {
+  return {
+    distance: -1,
+    units: new Map(),
+  }
+}
+
+/** One body run of a lookaround, from its `look` event until the assertion matched or failed. */
+interface LookRun {
+  node: number
+  /** Offset in the current path of the `look` event. */
+  at: number
+  /** Input position the body started at. */
+  start: number
+  /** `1` for a lookahead, `-1` for a lookbehind, so that a distance inside the body is positive in both. */
+  direction: 1 | -1
+  /** Longest partial match of the body. */
+  body: Longest
+}
+
+function offer(longest: Longest, distance: number, unit: number, body?: Longest): void {
+  if (distance < longest.distance)
+    return
+  if (distance > longest.distance) {
+    longest.distance = distance
+    longest.units.clear()
+  }
+  let bodies = longest.units.get(unit)
+  if (!bodies) {
+    bodies = []
+    longest.units.set(unit, bodies)
+  }
+  if (body)
+    bodies.push(body)
+}
 
 /** The slots of a quantifier partition the iteration counts it allows, so every pass through it hits exactly one. */
 function quantifierSlot(min: number, max: number, count: number): number {
@@ -139,11 +185,29 @@ function consumes(node: AST.Element): boolean {
   }
 }
 
+function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass): boolean {
+  return node.parent.type === 'Alternative' || node.parent.type === 'Quantifier'
+}
+
+/**
+ * Whether the atom sits inside a negative lookaround, where a failing element is what lets the assertion hold. Such an element
+ * has no `rejected` slot.
+ */
+function inNegativeLookaround(atom: AST.Element): boolean {
+  for (let node: AST.Node | null = atom.parent; node; node = node.parent) {
+    if (node.type === 'Assertion' && (node.kind === 'lookahead' || node.kind === 'lookbehind') && node.negate)
+      return true
+  }
+  return false
+}
+
 /**
  * Whether the atom can fail anywhere other than the very start of an iteration its quantifier does not require.
  * Only such failures count as rejections, so an atom that cannot produce one has no `rejected` slot.
  */
 function rejectable(atom: AST.Element): boolean {
+  if (inNegativeLookaround(atom))
+    return false
   let backward = false
   for (let node: AST.Node | null = atom.parent; node; node = node.parent) {
     if (node.type === 'Assertion' && (node.kind === 'lookahead' || node.kind === 'lookbehind')) {
@@ -175,7 +239,7 @@ function rejectable(atom: AST.Element): boolean {
 }
 
 export function createCoverage(program: Program): Coverage {
-  const { parsed } = program
+  const { parsed, sets } = program
   const { nodes, ids } = parsed
   const searches = parsed.flags.global && !parsed.flags.sticky
 
@@ -201,24 +265,49 @@ export function createCoverage(program: Program): Coverage {
   const passes = new Uint32Array(nodes.length * quantifierSlots.length)
   const hitStamp = new Uint32Array(nodes.length)
   const passStamp = new Uint32Array(passes.length)
+  /** One `reference` slot per pair of a backreference and a candidate group; a name can be referenced more than once. */
+  const referenceBase = new Map<number, number>()
+  /** Capture numbers of each backreference's candidates, in slot order: a `ref` event carries the number, not the index. */
+  const referenceNumbers = new Map<number, Int32Array>()
+  const captureNumbers = new Map<AST.CapturingGroup, number>()
+  parsed.groups.forEach((group, index) => captureNumbers.set(group, index + 1))
+  let referenceSlots = 0
+  for (const node of nodes) {
+    if (node.type !== 'Backreference' || !node.ambiguous)
+      continue
+    referenceBase.set(ids.get(node)!, referenceSlots)
+    referenceNumbers.set(ids.get(node)!, Int32Array.from(node.resolved, group => captureNumbers.get(group)!))
+    referenceSlots += node.resolved.length
+  }
+  const references = new Uint32Array(referenceSlots)
+  const referenceStamp = new Uint32Array(referenceSlots)
   let stamp = 0
 
   let path = new Int32Array(256 * PATH)
   let pathLength = 0
+  let input = ''
+  /** Member node ids that a negated class rejected, credited when the call finishes so that an aborted call leaves them uncredited. */
+  const excluded = new Set<number>()
+  /** Body of every negative lookaround that matched, kept as events because the body is folded when the call finishes. */
+  const matchedBodies: Int32Array[] = []
+  /** Lookarounds whose body is being matched, innermost last. */
+  const runs: LookRun[] = []
+  /** The longest partial match of the call over all attempts. */
+  const callLongest = longest()
   let attemptStart = 0
-  let furthest = -1
-  let furthestNodes: number[] = []
   let countsRejection = true
 
-  function onPath(index: number, node: number, aux: number) {
+  function onPath(index: number, kind: number, node: number, pos: number, aux: number) {
     if (pathLength === path.length) {
       const grown = new Int32Array(pathLength * 2)
       grown.set(path)
       path = grown
     }
     path[pathLength] = index
-    path[pathLength + 1] = node
-    path[pathLength + 2] = aux
+    path[pathLength + 1] = kind
+    path[pathLength + 2] = node
+    path[pathLength + 3] = pos
+    path[pathLength + 4] = aux
     pathLength += PATH
   }
 
@@ -229,15 +318,59 @@ export function createCoverage(program: Program): Coverage {
     }
   }
 
-  function fold() {
-    for (let i = 0; i < pathLength; i += PATH) {
-      const id = path[i + 1]!
+  function reference(slot: number) {
+    if (referenceStamp[slot] !== stamp) {
+      referenceStamp[slot] = stamp
+      references[slot]!++
+    }
+  }
+
+  function attribute(pos: number, unit: number, body?: Longest) {
+    const run = runs[runs.length - 1]
+    if (run)
+      offer(run.body, (pos - run.start) * run.direction, unit, body)
+    else
+      offer(callLongest, pos - attemptStart, unit, body)
+  }
+
+  /** `credited` is the units this call has rejected already: one unit can end the longest partial match of several body runs. */
+  function credit(context: Longest, credited: Set<number>) {
+    for (const [unit, bodies] of context.units) {
+      if (!credited.has(unit)) {
+        credited.add(unit)
+        rejections[unit]!++
+      }
+      for (const body of bodies)
+        credit(body, credited)
+    }
+  }
+
+  function fold(events: Int32Array) {
+    for (let i = 0; i < events.length; i += PATH) {
+      const kind = events[i + 1]!
+      const id = events[i + 2]!
+      const aux = events[i + 4]!
       const node = nodes[id]!
-      if (node.type === 'Quantifier') {
-        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, path[i + 2]!)
+      if (kind === EventKind.ref) {
+        if (aux === 0)
+          continue
+        if ((node as AST.Backreference).ambiguous)
+          reference(referenceBase.get(id)! + referenceNumbers.get(id)!.indexOf(aux))
+        else
+          hit(id)
+      }
+      else if (node.type === 'Quantifier') {
+        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, aux)
         if (passStamp[slot] !== stamp) {
           passStamp[slot] = stamp
           passes[slot]!++
+        }
+      }
+      else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
+        const unit = input.charCodeAt(Math.min(events[i + 3]!, aux))
+        for (const member of sets[id]!.members) {
+          if (member.has(unit))
+            hit(member.node)
         }
       }
       else {
@@ -246,42 +379,96 @@ export function createCoverage(program: Program): Coverage {
     }
   }
 
+  function foldBodies() {
+    for (const body of matchedBodies)
+      fold(body)
+    matchedBodies.length = 0
+  }
+
+  function commitExcluded() {
+    for (const node of excluded)
+      hit(node)
+    excluded.clear()
+  }
+
   const sink: EventSink = (index, kind, node, pos, aux) => {
     switch (kind) {
       case EventKind.attempt:
         attemptStart = pos
         pathLength = 0
+        runs.length = 0
         break
-      case EventKind.match:
+      case EventKind.match: {
+        const run = runs[runs.length - 1]
+        if (run?.node === node)
+          runs.pop()
+        // A backreference is credited by its `ref` event: the `matched` slot needs the referenced group to be set.
+        if (nodes[node]!.type !== 'Backreference')
+          onPath(index, kind, node, pos, aux)
+        break
+      }
+      case EventKind.look:
+        runs.push({
+          node,
+          at: pathLength,
+          start: pos,
+          direction: (nodes[node] as AST.Assertion).kind === 'lookbehind'
+            ? -1
+            : 1,
+          body: longest(),
+        })
+        onPath(index, kind, node, pos, aux)
+        break
       case EventKind.alt:
       case EventKind.exit:
-        onPath(index, node, aux)
+      case EventKind.ref:
+        onPath(index, kind, node, pos, aux)
         break
-      case EventKind.fail:
-        if (aux & FAIL_OPTIONAL || (aux & 3) === FailReason.empty)
+      case EventKind.fail: {
+        const atom = nodes[node]!
+        const run = runs[runs.length - 1]
+        if (atom.type === 'CharacterClass' && atom.negate && isUnit(atom)) {
+          const at = run?.direction === -1
+            ? pos - 1
+            : pos
+          if (at >= 0 && at < input.length) {
+            const unit = input.charCodeAt(at)
+            for (const member of sets[node]!.members) {
+              if (member.has(unit))
+                excluded.add(member.node)
+            }
+          }
+        }
+        const reason = aux & 3
+        let body: Longest | undefined
+        if (run?.node === node) {
+          runs.pop()
+          if (reason === FailReason.negated)
+            matchedBodies.push(path.slice(run.at + PATH, pathLength))
+          else
+            body = run.body
+        }
+        if (aux & FAIL_OPTIONAL || reason === FailReason.empty)
           break
-        if (pos - attemptStart > furthest) {
-          furthest = pos - attemptStart
-          furthestNodes = [unitOf[node]!]
-        }
-        else if (pos - attemptStart === furthest && !furthestNodes.includes(unitOf[node]!)) {
-          furthestNodes.push(unitOf[node]!)
-        }
+        attribute(pos, unitOf[node]!, body)
         break
+      }
       case EventKind.backtrack:
         while (pathLength > 0 && path[pathLength - PATH]! > aux)
           pathLength -= PATH
         break
       case EventKind.accept:
         execs.matched++
-        fold()
+        fold(path.subarray(0, pathLength))
+        foldBodies()
+        commitExcluded()
         break
       case EventKind.end:
         execs.failed++
-        if (countsRejection) {
-          for (const unit of furthestNodes)
-            rejections[unit]!++
-        }
+        if (countsRejection)
+          credit(callLongest, new Set())
+        foldBodies()
+        commitExcluded()
         break
       case EventKind.abort:
         execs.aborted++
@@ -289,10 +476,13 @@ export function createCoverage(program: Program): Coverage {
     }
   }
 
-  function begin(lastIndex: number) {
+  function begin(text: string, lastIndex: number) {
     stamp++
-    furthest = -1
-    furthestNodes = []
+    input = text
+    callLongest.distance = -1
+    callLongest.units.clear()
+    matchedBodies.length = 0
+    excluded.clear()
     countsRejection = !(searches && lastIndex > 0)
   }
 
@@ -305,14 +495,14 @@ export function createCoverage(program: Program): Coverage {
   }
 
   return {
-    exec(input, options = {}) {
-      begin(toStartIndex(options.lastIndex ?? 0))
-      return exec(program, input, { ...options, sink })
+    exec(text, options = {}) {
+      begin(text, toStartIndex(options.lastIndex ?? 0))
+      return exec(program, text, { ...options, sink })
     },
     add(trace) {
       if (trace.truncated)
         throw new Error('Coverage needs a complete trace')
-      begin(trace.lastIndex)
+      begin(trace.input, trace.lastIndex)
       replay(trace, sink)
     },
     report() {
@@ -348,7 +538,7 @@ export function createCoverage(program: Program): Coverage {
             slots,
           })
         }
-        if (node.type === 'Character' && unitOf[id] === id && (node.parent.type === 'Alternative' || node.parent.type === 'Quantifier')) {
+        if (node.type === 'Character' && unitOf[id] === id && isUnit(node)) {
           let end = node.end
           let rejects = rejectable(node)
           for (let next = id + 1; next < nodes.length && unitOf[next] === id; next++) {
@@ -362,6 +552,71 @@ export function createCoverage(program: Program): Coverage {
           if (rejects)
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'literal', ...at, slots })
+        }
+        if (node.type === 'CharacterSet' && isUnit(node)) {
+          const at = span(node)
+          const slots: CoverageSlot[] = [
+            { kind: 'matched', ...at, hits: hits[id]! },
+          ]
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'set', ...at, slots })
+        }
+        if (node.type === 'CharacterClass' && isUnit(node)) {
+          const at = span(node)
+          const slots: CoverageSlot[] = []
+          if (node.negate)
+            slots.push({ kind: 'matched', ...at, hits: hits[id]! })
+          for (const element of node.elements) {
+            slots.push({
+              kind: node.negate
+                ? 'excluded'
+                : 'member',
+              ...span(element),
+              hits: hits[ids.get(element)!]!,
+            })
+          }
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'class', ...at, slots })
+        }
+        if (node.type === 'Assertion' && (node.kind === 'lookahead' || node.kind === 'lookbehind')) {
+          const at = span(node)
+          const slots: CoverageSlot[] = [
+            { kind: 'matched', ...at, hits: hits[id]! },
+          ]
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'lookaround', ...at, slots })
+        }
+        if (node.type === 'Assertion' && node.kind !== 'lookahead' && node.kind !== 'lookbehind') {
+          const at = span(node)
+          const slots: CoverageSlot[] = [
+            { kind: 'matched', ...at, hits: hits[id]! },
+          ]
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'assertion', ...at, slots })
+        }
+        if (node.type === 'Backreference') {
+          const at = span(node)
+          const slots: CoverageSlot[] = []
+          if (node.ambiguous) {
+            const base = referenceBase.get(id)!
+            for (let index = 0; index < node.resolved.length; index++) {
+              slots.push({
+                kind: 'reference',
+                ...span(node.resolved[index]!),
+                hits: references[base + index]!,
+              })
+            }
+          }
+          else {
+            slots.push({ kind: 'matched', ...at, hits: hits[id]! })
+          }
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'backreference', ...at, slots })
         }
       }
 

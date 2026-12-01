@@ -9,6 +9,18 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'group',
   'quantifier',
   'lazy',
+  'capture',
+  'named-capture',
+  'duplicate-named-capture',
+  'backreference',
+  'named-backreference',
+  'dot',
+  'class-escape',
+  'class',
+  'anchor',
+  'word-boundary',
+  'lookahead',
+  'lookbehind',
   'flag-d',
   'flag-g',
   'flag-m',
@@ -26,38 +38,102 @@ export class UnsupportedError extends Error {
 /**
  * Instructions are variable-length runs of `Int32` words, opcode first. Operands, in order:
  *
- * - `char node value scope`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost enclosing
- *   quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked optional
+ * - `char node value scope direction`: match one UTF-16 code unit. `scope` is the offset of the `repHead` of the innermost
+ *   enclosing quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked
+ *   optional
+ * - `set node scope direction`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
+ * - `assert node test scope`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is checked without
+ *   consuming input, in either direction
+ * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
+ *   then match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
+ * - `open reg`: remember the position the current capturing group opened at
+ * - `close node group reg`: emit `capture`, then write the group's start and end from the `open` register and `pos`
  * - `repInit reg`: zero the iteration counter
  * - `repHead node reg min max greedy exit scope`: iterate, leave, or create a choice point between the two
- * - `iter node reg`: emit `iter` and remember where the iteration started in `reg + 1`
+ * - `iter node reg first last`: emit `iter`, remember where the iteration started in `reg + 1`, and unset the captures of
+ *   groups `first` to `last - 1`, the ones that start and end inside the quantified element
  * - `repTail node reg min head`: fail an empty optional iteration, else count it and return to `head`
  * - `exit node reg`: emit `exit`
+ * - `look node negate target scope`: emit `look` and enter the body of the lookaround `node`. The choice point taken while the
+ *   body runs is owned by `node` and resumes at `target`, where the body has run out of alternatives. `scope` is the scope a
+ *   failure of the assertion is marked optional by
+ * - `lookEnd node negate`: the body of the lookaround `node` matched. A positive lookaround drops the choice points its body
+ *   made and keeps its captures, a negative one drops both and fails with reason `negated`
  * - `accept`
+ *
+ * `direction` is a `Direction`: a `forward` atom reads the unit at `pos` and moves right, a `backward` one reads the unit at
+ * `pos - 1` and moves left, which is how the body of a lookbehind is matched.
  */
 export const Op = {
   char: 0,
   split: 1,
   jump: 2,
   alt: 3,
-  repInit: 4,
-  repHead: 5,
-  iter: 6,
-  repTail: 7,
-  exit: 8,
-  accept: 9,
+  open: 4,
+  close: 5,
+  repInit: 6,
+  repHead: 7,
+  iter: 8,
+  repTail: 9,
+  exit: 10,
+  accept: 11,
+  set: 12,
+  backref: 13,
+  look: 14,
+  lookEnd: 15,
+  assert: 16,
+} as const
+
+/** The position test of an `assert` instruction. */
+export const Assert = {
+  start: 0,
+  end: 1,
+  word: 2,
+  notWord: 3,
+} as const
+
+/** The direction an atom matches in, which is `backward` for everything in the body of a lookbehind. */
+export const Direction = {
+  forward: 0,
+  backward: 1,
 } as const
 
 /** Counts at or above this are treated as unbounded. No input is long enough to tell the difference. */
 export const UNBOUNDED = 0x7FFFFFFF
 
+/** One direct member of a bracketed class: a character, a range or a class escape. */
+export interface SetMember {
+  /** Node id of the member. */
+  node: number
+  /** Whether the code unit belongs to the member. */
+  has: (unit: number) => boolean
+}
+
+/**
+ * Membership of one set atom. A code unit either belongs or it does not; the answer comes from the host `RegExp` for that atom
+ * rather than from character tables in this package.
+ */
+export interface SetMatcher {
+  has: (unit: number) => boolean
+  /** Direct members of a bracketed class, in source order, so that coverage can credit each one separately. Empty for `.` and class escapes. */
+  members: readonly SetMember[]
+}
+
 export interface Program {
   parsed: ParsedRegExp
   code: Int32Array
-  /** Number of registers the code uses. Each quantifier owns two: iteration count and iteration start. */
+  /** How to test membership for the set atom at each node id. `undefined` for every other node. */
+  sets: readonly (SetMatcher | undefined)[]
+  /** Whether a code unit is a word character, as `\w` and `\b` decide it under the pattern's flags. */
+  isWord: (unit: number) => boolean
+  /**
+   * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
+   * offsets it spans and `-1` while it has not matched. Register pair `0` is the whole match, written when the call succeeds.
+   * Each capturing group owns one more (the position it opened at) and each quantifier two (iteration count and start).
+   */
   registers: number
 }
 
@@ -70,9 +146,80 @@ export function compile(parsed: ParsedRegExp): Program {
     throw new UnsupportedError(unsupported.sort())
 
   const code: number[] = []
+  const sets: (SetMatcher | undefined)[] = Array.from({ length: parsed.nodes.length })
+  const leafFlags = parsed.flags.dotAll
+    ? 's'
+    : ''
   let scope = -1
-  let registers = 0
+  let backward = false
+  let registers = 2 * (parsed.groups.length + 1)
   const id = (node: AST.Node) => parsed.ids.get(node)!
+  const captureNumber = new Map<AST.CapturingGroup, number>()
+  parsed.groups.forEach((group, index) => captureNumber.set(group, index + 1))
+
+  /** Capture numbers of the groups that start and end inside `node`, as `[first, end)` with both `0` when there are none. */
+  function capturesWithin(node: AST.Node): [number, number] {
+    let first = 0
+    let end = 0
+    for (let index = 0; index < parsed.groups.length; index++) {
+      const group = parsed.groups[index]!
+      if (group.start < node.start || group.end > node.end)
+        continue
+      if (first === 0)
+        first = index + 1
+      end = index + 2
+    }
+    return [first, end]
+  }
+
+  function leafTest(source: string): (unit: number) => boolean {
+    const regexp = new RegExp(`^(?:${source})$`, leafFlags)
+    const cache = new Map<number, boolean>()
+    return (unit) => {
+      let accepted = cache.get(unit)
+      if (accepted === undefined)
+        cache.set(unit, accepted = regexp.test(String.fromCharCode(unit)))
+      return accepted
+    }
+  }
+
+  function setMember(node: AST.CharacterClassElement): SetMember {
+    const nodeId = id(node)
+    switch (node.type) {
+      case 'Character':
+        return {
+          node: nodeId,
+          has: unit => unit === node.value,
+        }
+      case 'CharacterClassRange':
+        return {
+          node: nodeId,
+          has: unit => unit >= node.min.value && unit <= node.max.value,
+        }
+      case 'CharacterSet':
+        return {
+          node: nodeId,
+          has: leafTest(node.raw),
+        }
+      default:
+        throw new Error(`No set member for ${node.type}`)
+    }
+  }
+
+  function compileSet(node: AST.CharacterSet | AST.CharacterClass) {
+    if (node.type === 'CharacterSet') {
+      sets[id(node)] = {
+        has: leafTest(node.raw),
+        members: [],
+      }
+      return
+    }
+    const members = node.elements.map(element => setMember(element))
+    sets[id(node)] = {
+      has: unit => members.some(member => member.has(unit)) !== node.negate,
+      members,
+    }
+  }
 
   function disjunction(owner: AST.Node, alternatives: readonly AST.Alternative[]) {
     if (alternatives.length === 1)
@@ -98,18 +245,74 @@ export function compile(parsed: ParsedRegExp): Program {
   }
 
   function sequence(alternative: AST.Alternative) {
-    for (const element of alternative.elements)
+    const elements = backward
+      ? [...alternative.elements].reverse()
+      : alternative.elements
+    for (const element of elements)
       term(element)
   }
 
   function term(node: AST.Element) {
+    const direction = backward
+      ? Direction.backward
+      : Direction.forward
     switch (node.type) {
       case 'Character':
-        code.push(Op.char, id(node), node.value, scope)
+        code.push(Op.char, id(node), node.value, scope, direction)
         break
+      case 'CharacterSet':
+      case 'CharacterClass':
+        compileSet(node)
+        code.push(Op.set, id(node), scope, direction)
+        break
+      case 'Backreference': {
+        const candidates = node.ambiguous
+          ? node.resolved
+          : [node.resolved]
+        code.push(
+          Op.backref,
+          id(node),
+          scope,
+          direction,
+          candidates.length,
+          ...candidates.map(group => captureNumber.get(group)!),
+        )
+        break
+      }
+      case 'Assertion': {
+        if (node.kind !== 'lookahead' && node.kind !== 'lookbehind') {
+          let test: number = Assert.start
+          if (node.kind === 'word')
+            test = node.negate ? Assert.notWord : Assert.word
+          else if (node.kind === 'end')
+            test = Assert.end
+          code.push(Op.assert, id(node), test, scope)
+          break
+        }
+        const negate = node.negate ? 1 : 0
+        code.push(Op.look, id(node), negate, 0, scope)
+        const target = code.length - 2
+        const outerBackward = backward
+        const outerScope = scope
+        backward = node.kind === 'lookbehind'
+        scope = -1
+        disjunction(node, node.alternatives)
+        backward = outerBackward
+        scope = outerScope
+        code.push(Op.lookEnd, id(node), negate)
+        code[target] = code.length
+        break
+      }
       case 'Group':
         disjunction(node, node.alternatives)
         break
+      case 'CapturingGroup': {
+        const temp = registers++
+        code.push(Op.open, temp)
+        disjunction(node, node.alternatives)
+        code.push(Op.close, id(node), captureNumber.get(node)!, temp)
+        break
+      }
       case 'Quantifier': {
         const reg = registers
         registers += 2
@@ -119,7 +322,7 @@ export function compile(parsed: ParsedRegExp): Program {
         const head = code.length
         code.push(Op.repHead, id(node), reg, min, max, node.greedy ? 1 : 0, 0, scope)
         const exit = code.length - 2
-        code.push(Op.iter, id(node), reg)
+        code.push(Op.iter, id(node), reg, ...capturesWithin(node.element))
         const outer = scope
         scope = head
         term(node.element)
@@ -140,5 +343,7 @@ export function compile(parsed: ParsedRegExp): Program {
     parsed,
     code: Int32Array.from(code),
     registers,
+    sets,
+    isWord: leafTest('\\w'),
   }
 }
