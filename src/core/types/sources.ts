@@ -16,10 +16,7 @@ export interface InputState<out V extends string = string, out G extends Group[]
 
 export interface AnyInput {
   /** @internal */
-  readonly [KIND]: InputKind
-  /** @internal */
   readonly [STATE]: InputState
-  toString: () => string
 }
 
 /**

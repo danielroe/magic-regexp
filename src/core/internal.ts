@@ -297,7 +297,7 @@ export function kindOf(input: InputArgument): InputKind {
 }
 
 /** Builds an input without static types, for callers that declare their own return type. */
-export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any {
+export function buildInput(s: string | InputArgument, kind: InputKind = 'other'): any {
   const rewritable = kind !== 'other'
 
   const unwrapped = () => rewritable
@@ -363,7 +363,7 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
 
 export function createInput<I extends AnyInput>(input: I): I
 export function createInput<Value extends string, Kind extends InputKind = 'other'>(value: Value, kind?: Kind): Input<Value, [], [string], Kind>
-export function createInput(s: string | AnyInput, kind?: InputKind) {
+export function createInput(s: string | InputArgument, kind?: InputKind) {
   return typeof s === 'string'
     ? buildInput(s, kind)
     : s
