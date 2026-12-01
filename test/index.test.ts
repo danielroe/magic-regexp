@@ -1,6 +1,6 @@
 /* eslint-disable ts/no-unused-expressions */
 
-import type { MagicRegExp, MagicRegExpMatchArray } from '../src'
+import type { Input, MagicRegExp, MagicRegExpMatchArray } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 
@@ -35,6 +35,13 @@ describe('magic-regexp', () => {
 describe('inputs', () => {
   it('createInput serializes to string', () => {
     expect(`${createInput('\\s')}`).toEqual('\\s')
+  })
+  it('createInput keeps the kind of the input it is given', () => {
+    const optional = createInput(digit).optionally()
+    expect(optional.toString()).toMatchInlineSnapshot(`"\\d?"`)
+    expectTypeOf(optional).toEqualTypeOf<Input<'\\d?', [], [string], 'quantified'>>()
+
+    expect(createInput('ab').optionally().toString()).toMatchInlineSnapshot(`"(?:ab)?"`)
   })
   it('type infer group names when nesting createInput', () => {
     expectTypeOf(createRegExp(createInput(exactly('\\s').groupedAs('groupName')))).toEqualTypeOf<

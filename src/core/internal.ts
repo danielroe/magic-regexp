@@ -222,7 +222,10 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
   }
 }
 
-export const createInput: {
-  <I extends AnyInput>(input: I): I
-  <Value extends string, Kind extends InputKind = 'other'>(value: Value, kind?: Kind): Input<Value, [], [string], Kind>
-} = buildInput
+export function createInput<I extends AnyInput>(input: I): I
+export function createInput<Value extends string, Kind extends InputKind = 'other'>(value: Value, kind?: Kind): Input<Value, [], [string], Kind>
+export function createInput(s: string | AnyInput, kind?: InputKind) {
+  return typeof s === 'string'
+    ? buildInput(s, kind)
+    : buildInput(s, kind ?? s[KIND])
+}
