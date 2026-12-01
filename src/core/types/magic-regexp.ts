@@ -45,10 +45,12 @@ interface OutOfRange {
   readonly [index: number]: never
 }
 
-export type MagicRegExpMatchArray<R extends AnyMagicRegExp>
-  = readonly [string, ...Captures<R[typeof MAGIC]['groups']>]
-    & MatchProperties<R[typeof MAGIC]['groups']>
-    & (number extends R[typeof MAGIC]['groups']['length'] ? unknown : OutOfRange)
+type Match<Groups extends Group[]>
+  = readonly [string, ...Captures<Groups>]
+    & MatchProperties<Groups>
+    & (number extends Groups['length'] ? unknown : OutOfRange)
+
+export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups']>
 
 export type MatchResult<R extends AnyMagicRegExp>
   = R[typeof MAGIC]['flags'] extends Exclude<Flag, 'g'>

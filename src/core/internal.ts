@@ -60,6 +60,16 @@ type Capture<V extends string> = V extends `(?:${infer S}` ? `(${S}` : `(${V})`
 /** The value of an alternation, from alternatives that are each prefixed with `|`. */
 export type Alternation<Value extends string> = Value extends `|${infer V}` ? `(?:${V})` : '(?:)'
 
+type NotAfter<V extends string, G extends Group[], T extends TextPart[], LV extends string, LG extends Group[]>
+  = LG extends []
+    ? Input<`(?<!${LV})${V}`, G, T, 'other'>
+    : Input<`(?<!${LV})${V}`, [...UnmatchedGroups<LG>, ...G], T, 'other'>
+
+type NotBefore<V extends string, G extends Group[], T extends TextPart[], LV extends string, LG extends Group[]>
+  = LG extends []
+    ? Input<`${V}(?!${LV})`, G, T, 'other'>
+    : Input<`${V}(?!${LV})`, [...G, ...UnmatchedGroups<LG>], T, 'other'>
+
 interface And<V extends string, G extends Group[], T extends TextPart[]> {
   <I extends InputSource[]>(...inputs: I): Input<`${V}${Sequenced<I>['value']}`, [...G, ...Sequenced<I>['groups']], [...T, ...Sequenced<I>['text']], 'other'>
   /** this adds a new pattern to the current input, with the pattern reference to a named group. */
@@ -127,14 +137,14 @@ export interface Input<
    * exactly('foo').notAfter('bar', maybe('baz')) // => /(?<!bar(?:baz)?)foo/
    * @argument inputs - arbitrary number of `string` or `Input`, where `string` will be escaped
    */
-  notAfter: <I extends InputSource[]>(...inputs: I) => Input<`(?<!${Sequenced<I>['value']})${V}`, [...UnmatchedGroups<Sequenced<I>['groups']>, ...G], T, 'other'>
+  notAfter: <I extends InputSource[]>(...inputs: I) => NotAfter<V, G, T, Sequenced<I>['value'], Sequenced<I>['groups']>
   /**
    * this takes a variable number of inputs and activate a negative lookahead
    * @example
    * exactly('foo').notBefore('bar', maybe('baz')) // => /foo(?!bar(?:baz)?)/
    * @argument inputs - arbitrary number of `string` or `Input`, where `string` will be escaped
    */
-  notBefore: <I extends InputSource[]>(...inputs: I) => Input<`${V}(?!${Sequenced<I>['value']})`, [...G, ...UnmatchedGroups<Sequenced<I>['groups']>], T, 'other'>
+  notBefore: <I extends InputSource[]>(...inputs: I) => NotBefore<V, G, T, Sequenced<I>['value'], Sequenced<I>['groups']>
   /** repeat the previous pattern an exact number of times */
   times: Times<V, G, K>
   /** this defines the entire input so far as a named capture group. You will get type safety when using the resulting RegExp with `String.match()`. Alias for `groupedAs` */

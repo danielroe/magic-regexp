@@ -1,7 +1,8 @@
 import type { Flag } from './core/flags'
-import type { WideGroups } from './core/types/groups'
+import type { Group, WideGroups } from './core/types/groups'
 import type { AnyMagicRegExp, MagicRegExp, MagicRegExpMatchArray, MatchResult, NonGlobalMagicRegExp, Replacer } from './core/types/magic-regexp'
-import type { InputSource, Sequence, Sequenced } from './core/types/sources'
+import type { InputSource, Sequenced } from './core/types/sources'
+import type { TextPart } from './core/types/text'
 
 import { exactly } from './core/inputs'
 
@@ -10,16 +11,16 @@ type FlagString<Flags extends Flag>
   = `${'d' extends Flags ? 'd' : ''}${'g' extends Flags ? 'g' : ''}${'i' extends Flags ? 'i' : ''}${'m' extends Flags ? 'm' : ''}${'s' extends Flags ? 's' : ''}${'u' extends Flags ? 'u' : ''}${'y' extends Flags ? 'y' : ''}`
 
 /** Ignoring case leaves no literal text to rely on, so every group widens to `string`. */
-type CreatedWithFlags<S extends Sequence, Flags extends Flag> = 'i' extends Flags
-  ? MagicRegExp<`/${S['value']}/${FlagString<Flags>}`, WideGroups<S['groups']>, Flags, [string]>
-  : MagicRegExp<`/${S['value']}/${FlagString<Flags>}`, S['groups'], Flags, S['text']>
+type CreatedWithFlags<V extends string, G extends Group[], T extends TextPart[], Flags extends Flag> = 'i' extends Flags
+  ? MagicRegExp<`/${V}/${FlagString<Flags>}`, WideGroups<G>, Flags, [string]>
+  : MagicRegExp<`/${V}/${FlagString<Flags>}`, G, Flags, T>
 
 export const createRegExp: {
   /** Create Magic RegExp from Input helpers and string (string will be sanitized) */
   <Inputs extends InputSource[]>(...inputs: Inputs): MagicRegExp<`/${Sequenced<Inputs>['value']}/`, Sequenced<Inputs>['groups'], never, Sequenced<Inputs>['text']>
   <Inputs extends InputSource[], Flags extends Flag>(
     ...inputs: [...Inputs, readonly Flags[] | Set<Flags>]
-  ): CreatedWithFlags<Sequenced<Inputs>, Flags>
+  ): CreatedWithFlags<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], Sequenced<Inputs>['text'], Flags>
 } = (...inputs: any[]) => {
   const flags
     = inputs.length > 1
