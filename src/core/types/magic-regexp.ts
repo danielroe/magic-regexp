@@ -55,6 +55,11 @@ type Match<Groups extends Group[]>
     & MatchProperties<Groups>
     & (number extends Groups['length'] ? unknown : OutOfRange)
 
+/**
+ * The result of a match with a `MagicRegExp`. When the pattern is typed as a
+ * union of patterns, `groups` is typed for each member of the union. A capture
+ * read by index is typed from the members that have a group at that index.
+ */
 export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups']>
 
 export type MatchResult<R extends AnyMagicRegExp>

@@ -147,9 +147,15 @@ export interface Input<
   notBefore: <I extends InputSource[]>(...inputs: I) => NotBefore<V, G, T, Sequenced<I>['value'], Sequenced<I>['groups']>
   /** repeat the previous pattern an exact number of times */
   times: Times<V, G, K>
-  /** this defines the entire input so far as a named capture group. You will get type safety when using the resulting RegExp with `String.match()`. Alias for `groupedAs` */
+  /**
+   * this defines the entire input so far as a named capture group. You will get type safety when using the resulting RegExp with `String.match()`. Alias for `groupedAs`
+   * @argument key - the name of the group, typed as a single string literal. A union of names is not supported
+   */
   as: <Name extends string>(key: Name) => Named<V, G, T, K, Name>
-  /** this defines the entire input so far as a named capture group. You will get type safety when using the resulting RegExp with `String.match()` */
+  /**
+   * this defines the entire input so far as a named capture group. You will get type safety when using the resulting RegExp with `String.match()`
+   * @argument key - the name of the group, typed as a single string literal. A union of names is not supported
+   */
   groupedAs: <Name extends string>(key: Name) => Named<V, G, T, K, Name>
   /** this capture the entire input so far as an anonymous group */
   grouped: () => Captured<V, G, T, K>
