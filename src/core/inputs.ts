@@ -81,6 +81,16 @@ export function anyOf<Inputs extends InputSource[]>(...inputs: Inputs): Input<Al
 }
 
 export const char = createInput('.', 'atom')
+
+/**
+ * This matches any character, including a line break, without needing the `s` flag. `char` is `.`,
+ * which also matches a line break once the `s` flag is set. The result is a character class member,
+ * so `charIn(anyChar, '_')` is `[\s\S_]`.
+ * @example
+ * anyChar.times.any() // => [\s\S]*
+ */
+export const anyChar: Input<'[\\s\\S]', [], [string], 'atom'> & CharSet<'\\s\\S'> = classInput('[\\s\\S]', '\\s\\S')
+
 export const word = createInput('\\b\\w+\\b')
 export const wordChar = classInput('\\w', '\\w')
 export const wordBoundary: Input<'\\b', [], [], 'other'> = buildInput('\\b')

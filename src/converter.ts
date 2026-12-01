@@ -207,9 +207,27 @@ function buildClassMember(node: CharacterClassElement): string {
   return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
 }
 
+function matchesAnyCharacter(node: CharacterClass): boolean {
+  if (node.negate)
+    return node.elements.length === 0
+
+  if (node.elements.length !== 2)
+    return false
+
+  const [first, second] = node.elements
+  return first.type === 'CharacterSet'
+    && second.type === 'CharacterSet'
+    && first.kind !== 'property'
+    && first.kind === second.kind
+    && first.negate !== second.negate
+}
+
 function buildCharacterClass(node: CharacterClass): string {
   for (const element of node.elements)
     assertSupportedClassElement(element)
+
+  if (matchesAnyCharacter(node))
+    return 'anyChar'
 
   const exprs = combineContinuousSimpleChars(node.elements)
 

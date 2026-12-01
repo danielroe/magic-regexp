@@ -160,6 +160,11 @@
       "types": 2101,
       "symbols": 8389
     },
+    "a7-any-char.ts": {
+      "instantiations": 6586,
+      "types": 3034,
+      "symbols": 5306
+    },
     "c4-grouped-quantified.ts": {
       "instantiations": 23025,
       "types": 7967,
@@ -215,9 +220,6 @@
     },
     "a5-raw.ts": {
       "instantiations": 16700
-    },
-    "a7-any-char.ts": {
-      "instantiations": 8300
     },
     "a8-stateful-test.ts": {
       "instantiations": 2200

@@ -106,6 +106,24 @@ describe('basic', () => {
     )
   })
 
+  it('anyChar', () => {
+    /* eslint-disable regexp/match-any, regexp/no-dupe-characters-character-class, regexp/no-empty-character-class -- these class spellings are what is under test */
+    expect(convert(/[\s\S]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\S\s]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\d\D]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\w\W]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[^]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\s\S]*/)).toMatchInlineSnapshot(`"anyChar.times.any()"`)
+    expect(convert(/([\s\S])/)).toMatchInlineSnapshot(`"anyChar.grouped()"`)
+    expect(convert(/[\s\Sabc]/)).toMatchInlineSnapshot(`"charIn(whitespace, not.whitespace, 'abc')"`)
+    expect(convert(/[^\s\S]/)).toMatchInlineSnapshot(`"charNotIn(whitespace, not.whitespace)"`)
+    expect(convert(/[\d\S]/)).toMatchInlineSnapshot(`"charIn(digit, not.whitespace)"`)
+    expect(convert(/[\d\d]/)).toMatchInlineSnapshot(`"charIn(digit, digit)"`)
+    expect(convert(/[\p{Letter}\P{Letter}]/u)).toMatchInlineSnapshot(`"charIn(unicodeProperty('Letter'), not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/./s)).toMatchInlineSnapshot(`"char, [dotAll]"`)
+    /* eslint-enable regexp/match-any, regexp/no-dupe-characters-character-class, regexp/no-empty-character-class */
+  })
+
   it('char', () => {
     expect(convert(/\x3B/)).toMatchInlineSnapshot(`"';'"`)
     // built at runtime so static analysis doesn't read \42 as a back reference

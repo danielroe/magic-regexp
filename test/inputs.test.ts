@@ -3,7 +3,7 @@ import type { MagicRegExp } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 import { createRegExp } from '../src'
-import { anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
+import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
 describe('inputs', () => {
@@ -133,6 +133,32 @@ describe('inputs', () => {
     const input = char
     expect(new RegExp(input as any)).toMatchInlineSnapshot('/\\./')
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'.'>()
+  })
+  it('anyChar', () => {
+    const input = anyChar
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[\\\\s\\\\S\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[\\s\\S]'>()
+    expectTypeOf(extractRegExp(anyChar.times.any())).toEqualTypeOf<'[\\s\\S]*'>()
+    const anchored = new RegExp(`^(?:${input})$`)
+    expect(anchored.test('a')).toBe(true)
+    expect(anchored.test('\n')).toBe(true)
+    expect(new RegExp(`^(?:${char})$`).test('\n')).toBe(false)
+  })
+  it('anyChar in a quantifier and a group', () => {
+    const input = createRegExp('<script>', anyChar.times.any.fewest().groupedAs('code'), '</script>')
+    expect(input).toMatchInlineSnapshot(`/<script>\\(\\?<code>\\[\\\\s\\\\S\\]\\*\\?\\)<\\\\/script>/`)
+    expect(input.exec('<script>foo\nbar</script>')?.groups).toEqual({ code: 'foo\nbar' })
+    expect(input.test('<script></script>')).toBe(true)
+  })
+  it('anyChar as a character class member', () => {
+    const input = charIn(anyChar, '_')
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[\\\\s\\\\S_\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[\\s\\S_]'>()
+
+    const negated = charNotIn(anyChar)
+    expect(new RegExp(negated as any)).toMatchInlineSnapshot(`/\\[\\^\\\\s\\\\S\\]/`)
+    expectTypeOf(extractRegExp(negated)).toEqualTypeOf<'[^\\s\\S]'>()
+    expect(new RegExp(`^(?:${negated})$`).test('a')).toBe(false)
   })
   it('maybe', () => {
     const input = maybe('foo')

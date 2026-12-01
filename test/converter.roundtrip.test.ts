@@ -151,6 +151,8 @@ describe('round trip check', () => {
       ['a(?=b)c', 'd'],
       ['(a|b){2}', 'g'],
       ['((?:ab)+)', ''],
+      ['[\\s\\S]', ''],
+      ['[^]', ''],
     ])
       expect(checkRoundTrip(source, flags), `/${source}/${flags}`).toEqual({ kind: 'equivalent' })
   })
