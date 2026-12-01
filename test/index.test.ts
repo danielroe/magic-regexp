@@ -213,6 +213,16 @@ describe('inputs', () => {
     expect(match?.groups.value).toBe('ab')
     expectTypeOf(regExp.exec('ab')!.groups.value).toEqualTypeOf<`a${string}`>()
   })
+  it('types the groups of each pattern in a union of patterns', () => {
+    const plain = exactly('x')
+    const named = exactly('x').groupedAs('token')
+    const patterns: (typeof plain | typeof named)[] = [plain, named]
+    const [first, second] = patterns.map(pattern => createRegExp(pattern).exec('x')!)
+
+    expect(first!.groups).toBeUndefined()
+    expect(second!.groups).toEqual({ token: 'x' })
+    expectTypeOf(first!.groups).toEqualTypeOf<{ token: 'x' } | undefined>()
+  })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(
       exactly('foo|?').grouped(),

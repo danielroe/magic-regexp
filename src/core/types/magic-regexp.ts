@@ -37,8 +37,13 @@ export interface MagicRegExp<
 interface MatchProperties<Groups extends Group[]> {
   index: number
   input: string
-  groups: [GroupNames<Groups>] extends [never] ? undefined : { [E in Groups[number] as E[0] & string]: E[1] }
+  groups: NamedCaptures<Groups>
 }
+
+/** The named groups of a match, worked out for each member when `Groups` is a union. */
+type NamedCaptures<Groups extends Group[]> = Groups extends unknown
+  ? [GroupNames<Groups>] extends [never] ? undefined : { [E in Groups[number] as E[0] & string]: E[1] }
+  : never
 
 /** Reading past the last capture group of a pattern whose groups are all known is `never`. */
 interface OutOfRange {
