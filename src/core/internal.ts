@@ -57,13 +57,13 @@ type NotBefore<V extends string, G extends Group[], T extends TextPart[], LV ext
     ? Input<`${V}(?!${LV})`, G, T, 'other'>
     : Input<`${V}(?!${LV})`, [...G, ...UnmatchedGroups<LG>], T, 'other'>
 
-interface And<V extends string, G extends Group[], T extends TextPart[]> {
+interface And<out V extends string, out G extends Group[], out T extends TextPart[]> {
   <I extends InputSource[]>(...inputs: I): Input<`${V}${Sequenced<I>['value']}`, [...G, ...Sequenced<I>['groups']], [...T, ...Sequenced<I>['text']], 'other'>
   /** this adds a new pattern to the current input, with the pattern reference to a named group. */
   referenceTo: <N extends GroupNames<G>>(groupName: N) => Input<`${V}\\k<${N}>`, G, [...T, string], 'other'>
 }
 
-interface Times<V extends string, G extends Group[], K extends Shape> {
+interface Times<out V extends string, out G extends Group[], out K extends Shape> {
   <N extends number>(number: N): 0 extends N ? Optional<V, G, K, `{${N}}`> : Repeated<V, G, K, `{${N}}`>
   any: {
     /** specify that the expression can repeat any number of times, _including none_ */
@@ -91,7 +91,7 @@ interface Times<V extends string, G extends Group[], K extends Shape> {
   }
 }
 
-interface At<V extends string, G extends Group[], T extends TextPart[]> {
+interface At<out V extends string, out G extends Group[], out T extends TextPart[]> {
   lineStart: () => Input<`^${V}`, G, T, 'other'>
   lineEnd: () => Input<`${V}$`, G, T, 'other'>
 }
@@ -201,7 +201,7 @@ export interface Input<
 export const SET: unique symbol = Symbol('magic-regexp.set')
 
 /** An input that can be a member of a character class, and the class content it contributes. */
-export interface CharSet<Content extends string = string> {
+export interface CharSet<out Content extends string = string> {
   readonly [SET]: Content
 }
 
