@@ -83,6 +83,29 @@ describe('basic', () => {
     expect(convert(/\W+/)).toMatchInlineSnapshot(`"oneOrMore(not.wordChar)"`)
   })
 
+  it('unicode properties', () => {
+    // sources the linter would rewrite to `\P{Letter}` and `\p{Letter}`
+    // eslint-disable-next-line regexp/negation
+    const negatedClass = '[^\\p{Letter}]'
+    // eslint-disable-next-line regexp/negation
+    const negatedProperty = '[^\\P{Letter}]'
+    expect(convert(/\p{Letter}/u)).toMatchInlineSnapshot(`"unicodeProperty('Letter'), [unicode]"`)
+    expect(convert(/\p{General_Category=Letter}/u)).toMatchInlineSnapshot(`"unicodeProperty('General_Category', 'Letter'), [unicode]"`)
+    expect(convert(/\P{Letter}/u)).toMatchInlineSnapshot(`"not.unicodeProperty('Letter'), [unicode]"`)
+    expect(convert(/\p{Script=Greek}/u)).toMatchInlineSnapshot(`"unicodeProperty('Script', 'Greek'), [unicode]"`)
+    expect(convert(/\p{scx=Latn}/u)).toMatchInlineSnapshot(`"unicodeProperty('scx', 'Latn'), [unicode]"`)
+    expect(convert(/\p{gc=Lu}/u)).toMatchInlineSnapshot(`"unicodeProperty('gc', 'Lu'), [unicode]"`)
+    expect(convert(/\p{Emoji}/u)).toMatchInlineSnapshot(`"unicodeProperty('Emoji'), [unicode]"`)
+    expect(convert(/\p{Letter}+/u)).toMatchInlineSnapshot(`"oneOrMore(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[\p{Letter}]/u)).toMatchInlineSnapshot(`"charIn(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(new RegExp(negatedClass, 'u'))).toMatchInlineSnapshot(`"charNotIn(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[\P{Letter}]/u)).toMatchInlineSnapshot(`"charIn(not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(new RegExp(negatedProperty, 'u'))).toMatchInlineSnapshot(`"charNotIn(not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[_\p{Letter}\d]/u)).toMatchInlineSnapshot(
+      `"charIn('_', unicodeProperty('Letter'), digit), [unicode]"`,
+    )
+  })
+
   it('char', () => {
     expect(convert(/\x3B/)).toMatchInlineSnapshot(`"';'"`)
     // built at runtime so static analysis doesn't read \42 as a back reference

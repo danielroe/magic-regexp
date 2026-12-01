@@ -13,7 +13,6 @@ export const CONSTRUCT_EXAMPLES: Record<UnsupportedConstruct, UnsupportedExample
   'complex-character-class': { source: '[\\b]' },
   'meta-character-escape': { source: '\\cA' },
   'modifier': { source: '(?i:a)' },
-  'unicode-property': { source: '\\p{Letter}', flags: 'u' },
   'unicode-property-of-strings': { source: '\\p{RGI_Emoji}', flags: 'v' },
 }
 

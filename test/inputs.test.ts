@@ -3,7 +3,7 @@ import type { MagicRegExp } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 import { createRegExp } from '../src'
-import { anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
+import { anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
 describe('inputs', () => {
@@ -294,6 +294,49 @@ describe('inputs', () => {
     expectTypeOf(extractRegExp(not.linefeed)).toEqualTypeOf<'[^\\n]'>()
     expect(not.carriageReturn.toString()).toMatchInlineSnapshot(`"[^\\r]"`)
     expectTypeOf(extractRegExp(not.carriageReturn)).toEqualTypeOf<'[^\\r]'>()
+  })
+  it('unicodeProperty', () => {
+    const input = unicodeProperty('Letter')
+    expect(new RegExp(input as any, 'u')).toMatchInlineSnapshot(`/\\\\p\\{Letter\\}/u`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'\\p{Letter}'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'u')
+    expect(anchored.test('A')).toBe(true)
+    expect(anchored.test('1')).toBe(false)
+
+    const script = unicodeProperty('Script', 'Greek')
+    expect(new RegExp(script as any, 'u')).toMatchInlineSnapshot(`/\\\\p\\{Script=Greek\\}/u`)
+    expectTypeOf(extractRegExp(script)).toEqualTypeOf<'\\p{Script=Greek}'>()
+    expect(new RegExp(`^(?:${script})$`, 'u').test('\u03BB')).toBe(true)
+
+    const property = unicodeProperty('Emoji')
+    expect(new RegExp(property as any, 'u')).toMatchInlineSnapshot(`/\\\\p\\{Emoji\\}/u`)
+    expectTypeOf(extractRegExp(property)).toEqualTypeOf<'\\p{Emoji}'>()
+  })
+  it('not.unicodeProperty', () => {
+    const input = not.unicodeProperty('Letter')
+    expect(new RegExp(input as any, 'u')).toMatchInlineSnapshot(`/\\\\P\\{Letter\\}/u`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'\\P{Letter}'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'u')
+    expect(anchored.test('1')).toBe(true)
+    expect(anchored.test('A')).toBe(false)
+
+    const script = not.unicodeProperty('Script_Extensions', 'Latin')
+    expect(new RegExp(script as any, 'u')).toMatchInlineSnapshot(`/\\\\P\\{Script_Extensions=Latin\\}/u`)
+    expectTypeOf(extractRegExp(script)).toEqualTypeOf<'\\P{Script_Extensions=Latin}'>()
+  })
+  it('unicodeProperty as a character class member', () => {
+    const input = charIn(unicodeProperty('Letter'), '_')
+    expect(new RegExp(input as any, 'u')).toMatchInlineSnapshot(`/\\[\\\\p\\{Letter\\}_\\]/u`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[\\p{Letter}_]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'u')
+    expect(anchored.test('_')).toBe(true)
+    expect(anchored.test('A')).toBe(true)
+    expect(anchored.test('1')).toBe(false)
+
+    const negated = charNotIn(not.unicodeProperty('Letter'))
+    expect(new RegExp(negated as any, 'u')).toMatchInlineSnapshot(`/\\[\\^\\\\P\\{Letter\\}\\]/u`)
+    expectTypeOf(extractRegExp(negated)).toEqualTypeOf<'[^\\P{Letter}]'>()
+    expect(new RegExp(`^(?:${negated})$`, 'u').test('1')).toBe(false)
   })
   it('no extra wrap by ()', () => {
     const input = oneOrMore(

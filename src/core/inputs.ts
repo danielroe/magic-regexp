@@ -1,4 +1,4 @@
-import type { Alternation, CharInput, CharMember, CharSet, Input, Members, Optional, Repeated, STATE } from './internal'
+import type { Alternation, CharInput, CharMember, CharSet, Input, Members, Optional, Repeated, STATE, UnicodeProperty } from './internal'
 import type { EscapeChar } from './types/escape'
 import type { Alternated, AlternativeText, AnyInput, InputSource, Sequenced } from './types/sources'
 import type { Alternatives } from './types/text'
@@ -94,6 +94,25 @@ export const tab: Input<'\\t', [], ['\t'], 'atom'> & CharSet<'\\t'> = Object.ass
 export const linefeed: Input<'\\n', [], ['\n'], 'atom'> & CharSet<'\\n'> = Object.assign(buildInput('\\n', 'atom'), { [SET]: '\\n' })
 export const carriageReturn: Input<'\\r', [], ['\r'], 'atom'> & CharSet<'\\r'> = Object.assign(buildInput('\\r', 'atom'), { [SET]: '\\r' })
 
+function createProperty(escape: 'p' | 'P', property: string, value?: string) {
+  const name = value === undefined
+    ? property
+    : `${property}=${value}`
+  const content = `\\${escape}{${name}}`
+  return classInput(content, content)
+}
+
+/**
+ * This matches a Unicode property: a general category or binary property name, or a script value
+ * with its property key. The `u` flag is needed, or `v` for a property of strings.
+ * @example
+ * unicodeProperty('Letter') // => /\p{Letter}/u
+ * unicodeProperty('Script', 'Greek') // => /\p{Script=Greek}/u
+ * @argument property - a general category or binary property name, or the property key when a value is given
+ * @argument value - the property value, for the `General_Category`, `Script` and `Script_Extensions` properties
+ */
+export const unicodeProperty = ((property: string, value?: string) => createProperty('p', property, value)) as UnicodeProperty<'p'>
+
 export const not = {
   word: createInput('\\W+'),
   wordChar: classInput('\\W', '\\W'),
@@ -107,6 +126,8 @@ export const not = {
   tab: classInput('[^\\t]', '[^\\t]'),
   linefeed: classInput('[^\\n]', '[^\\n]'),
   carriageReturn: classInput('[^\\r]', '[^\\r]'),
+  /** The negated form of {@link unicodeProperty}. */
+  unicodeProperty: ((property: string, value?: string) => createProperty('P', property, value)) as UnicodeProperty<'P'>,
 }
 
 /**

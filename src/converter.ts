@@ -19,7 +19,6 @@ export type UnsupportedConstruct
     | 'meta-character-escape'
     | 'modifier'
     | 'assertion-placement'
-    | 'unicode-property'
     | 'unicode-property-of-strings'
 
 class UnsupportedConstructError extends Error {
@@ -130,10 +129,20 @@ function buildChar(node: Character): string {
   unsupported('meta-character-escape', `Unsupported Meta Char: ${node.raw}`)
 }
 
-function unsupportedProperty(node: UnicodeProperty): never {
+function unsupportedPropertyOfStrings(node: UnicodeProperty): never {
+  unsupported('unicode-property-of-strings', `Unsupported Unicode property of strings: ${node.raw}`)
+}
+
+function buildProperty(node: UnicodeProperty): string {
   if (node.strings)
-    unsupported('unicode-property-of-strings', `Unsupported Unicode property of strings: ${node.raw}`)
-  unsupported('unicode-property', `Unsupported Unicode property: ${node.raw}`)
+    unsupportedPropertyOfStrings(node)
+
+  const property = node.raw.includes('=')
+    ? `unicodeProperty('${node.key}', '${node.value}')`
+    : `unicodeProperty('${node.value ?? node.key}')`
+  if (node.negate)
+    return `not.${property}`
+  return property
 }
 
 function assertSupportedClassElement(element: CharacterClassElement): void {
@@ -145,8 +154,8 @@ function assertSupportedClassElement(element: CharacterClassElement): void {
     unsupported('class-string-disjunction', `Unsupported string disjunction in character class: ${element.raw}`)
   if (element.type === 'ExpressionCharacterClass')
     unsupported('class-set-operation', `Unsupported set operation in character class: ${element.raw}`)
-  if (element.type === 'CharacterSet' && element.kind === 'property')
-    unsupportedProperty(element)
+  if (element.type === 'CharacterSet' && element.kind === 'property' && element.strings)
+    unsupportedPropertyOfStrings(element)
 }
 
 function buildCharacterSet(node: CharacterSet): string {
@@ -164,7 +173,7 @@ function buildCharacterSet(node: CharacterSet): string {
       return node.negate ? 'not.wordChar' : 'wordChar'
 
     case 'property':
-      unsupportedProperty(node)
+      return buildProperty(node)
   }
 }
 

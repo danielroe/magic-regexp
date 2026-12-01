@@ -150,6 +150,11 @@
       "types": 7725,
       "symbols": 16846
     },
+    "a2-unicode-properties.ts": {
+      "instantiations": 5531,
+      "types": 4973,
+      "symbols": 6837
+    },
     "a6-character-classes.ts": {
       "instantiations": 6223,
       "types": 2101,
@@ -202,9 +207,6 @@
     }
   },
   "pending": {
-    "a2-unicode-properties.ts": {
-      "instantiations": 13000
-    },
     "a3-set-operations.ts": {
       "instantiations": 8200
     },
