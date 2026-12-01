@@ -9,6 +9,8 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'group',
   'quantifier',
   'lazy',
+  'capture',
+  'named-capture',
   'flag-d',
   'flag-g',
   'flag-m',
@@ -31,9 +33,12 @@ export class UnsupportedError extends Error {
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
+ * - `open reg`: remember the position the current capturing group opened at
+ * - `close node group reg`: emit `capture`, then write the group's start and end from the `open` register and `pos`
  * - `repInit reg`: zero the iteration counter
  * - `repHead node reg min max greedy exit scope`: iterate, leave, or create a choice point between the two
- * - `iter node reg`: emit `iter` and remember where the iteration started in `reg + 1`
+ * - `iter node reg first last`: emit `iter`, remember where the iteration started in `reg + 1`, and unset the captures of
+ *   groups `first` to `last - 1`, the ones that start and end inside the quantified element
  * - `repTail node reg min head`: fail an empty optional iteration, else count it and return to `head`
  * - `exit node reg`: emit `exit`
  * - `accept`
@@ -43,12 +48,14 @@ export const Op = {
   split: 1,
   jump: 2,
   alt: 3,
-  repInit: 4,
-  repHead: 5,
-  iter: 6,
-  repTail: 7,
-  exit: 8,
-  accept: 9,
+  open: 4,
+  close: 5,
+  repInit: 6,
+  repHead: 7,
+  iter: 8,
+  repTail: 9,
+  exit: 10,
+  accept: 11,
 } as const
 
 /** Counts at or above this are treated as unbounded. No input is long enough to tell the difference. */
@@ -57,7 +64,11 @@ export const UNBOUNDED = 0x7FFFFFFF
 export interface Program {
   parsed: ParsedRegExp
   code: Int32Array
-  /** Number of registers the code uses. Each quantifier owns two: iteration count and iteration start. */
+  /**
+   * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
+   * offsets it spans and `-1` while it has not matched. Register pair `0` is the whole match, written when the call succeeds.
+   * Each capturing group owns one more (the position it opened at) and each quantifier two (iteration count and start).
+   */
   registers: number
 }
 
@@ -71,8 +82,25 @@ export function compile(parsed: ParsedRegExp): Program {
 
   const code: number[] = []
   let scope = -1
-  let registers = 0
+  let registers = 2 * (parsed.groups.length + 1)
   const id = (node: AST.Node) => parsed.ids.get(node)!
+  const captureNumber = new Map<AST.CapturingGroup, number>()
+  parsed.groups.forEach((group, index) => captureNumber.set(group, index + 1))
+
+  /** Capture numbers of the groups that start and end inside `node`, as `[first, end)` with both `0` when there are none. */
+  function capturesWithin(node: AST.Node): [number, number] {
+    let first = 0
+    let end = 0
+    for (let index = 0; index < parsed.groups.length; index++) {
+      const group = parsed.groups[index]!
+      if (group.start < node.start || group.end > node.end)
+        continue
+      if (first === 0)
+        first = index + 1
+      end = index + 2
+    }
+    return [first, end]
+  }
 
   function disjunction(owner: AST.Node, alternatives: readonly AST.Alternative[]) {
     if (alternatives.length === 1)
@@ -110,6 +138,13 @@ export function compile(parsed: ParsedRegExp): Program {
       case 'Group':
         disjunction(node, node.alternatives)
         break
+      case 'CapturingGroup': {
+        const temp = registers++
+        code.push(Op.open, temp)
+        disjunction(node, node.alternatives)
+        code.push(Op.close, id(node), captureNumber.get(node)!, temp)
+        break
+      }
       case 'Quantifier': {
         const reg = registers
         registers += 2
@@ -119,7 +154,7 @@ export function compile(parsed: ParsedRegExp): Program {
         const head = code.length
         code.push(Op.repHead, id(node), reg, min, max, node.greedy ? 1 : 0, 0, scope)
         const exit = code.length - 2
-        code.push(Op.iter, id(node), reg)
+        code.push(Op.iter, id(node), reg, ...capturesWithin(node.element))
         const outer = scope
         scope = head
         term(node.element)

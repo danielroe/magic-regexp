@@ -40,6 +40,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   if (!(maxSteps >= 0))
     throw new RangeError(`maxSteps must not be negative, got ${maxSteps}`)
   const length = input.length
+  const captureWords = 2 * (parsed.groups.length + 1)
 
   const regs = new Int32Array(program.registers)
   let stack = new Int32Array(64 * FRAME)
@@ -99,6 +100,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     tp = 0
     pc = 0
     pos = start
+    regs.fill(-1, 0, captureWords)
     emit(EventKind.attempt, 0, start, 0)
 
     for (;;) {
@@ -126,6 +128,19 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           emit(EventKind.alt, code[pc + 1]!, pos, 0)
           pc += 2
           break
+        case Op.open:
+          set(code[pc + 1]!, pos)
+          pc += 2
+          break
+        case Op.close: {
+          const group = code[pc + 2]!
+          const start = regs[code[pc + 3]!]!
+          set(2 * group, start)
+          set(2 * group + 1, pos)
+          emit(EventKind.capture, code[pc + 1]!, pos, start)
+          pc += 4
+          break
+        }
         case Op.repInit:
           set(code[pc + 1]!, 0)
           pc += 2
@@ -154,7 +169,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const reg = code[pc + 2]!
           emit(EventKind.iter, code[pc + 1]!, pos, regs[reg]! + 1)
           set(reg + 1, pos)
-          pc += 3
+          for (let group = code[pc + 3]!; group < code[pc + 4]!; group++) {
+            if (regs[2 * group] === -1)
+              continue
+            set(2 * group, -1)
+            set(2 * group + 1, -1)
+          }
+          pc += 5
           break
         }
         case Op.repTail: {
@@ -212,9 +233,12 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     }
     for (;;) {
       if (attempt(start)) {
+        const captures = regs.slice(0, captureWords)
+        captures[0] = start
+        captures[1] = pos
         return {
           status: 'match',
-          captures: Int32Array.of(start, pos),
+          captures,
           lastIndex: tracksLastIndex ? pos : requested,
           steps,
         }
