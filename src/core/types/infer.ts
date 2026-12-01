@@ -1,4 +1,5 @@
 import type { Input, STATE } from '../internal'
+import type { NamedGroups } from './groups'
 import type { AnyMagicRegExp, MAGIC, MagicRegExp } from './magic-regexp'
 import type { AnyInput } from './sources'
 import type { TextPart } from './text'
@@ -6,9 +7,8 @@ import type { TextPart } from './text'
 /**
  * Joins `Part` after `Text`. A template literal type gives the first of two
  * adjacent placeholders exactly one character, so a part that starts with a
- * placeholder (`string`, or `${string}px`) can only join text that does not
- * already end with one. Joining the two would add nothing, because the
- * placeholder already covers whatever the part matches.
+ * placeholder cannot follow text that already ends with one: the text is kept
+ * as it is, and its trailing placeholder covers what the part adds.
  */
 type Append<Text extends string, Part extends string> = `\0${Part}` extends Part
   ? Text extends unknown
@@ -17,9 +17,9 @@ type Append<Text extends string, Part extends string> = `\0${Part}` extends Part
   : `${Text}${Part}`
 
 /**
- * The text of a list of parts in full. Literal parts are kept wherever they are
- * known, a later alternation widens to `string`, and a part that is not a string
- * type at all (`TextPart[]` itself) leaves nothing to say.
+ * The text of a list of parts in full: literal parts are kept wherever they are
+ * known, a later alternation widens to `string`, and a list that is not a tuple
+ * of parts gives `string`.
  */
 type Fold<Parts extends TextPart[], Text extends string = '', Widened extends boolean = false>
   = Parts extends [infer Part, ...infer Rest extends TextPart[]]
@@ -45,3 +45,16 @@ export type InferString<Source extends Input | MagicRegExp>
   = Source extends AnyInput
     ? Fold<Source[typeof STATE]['text']>
     : Source extends AnyMagicRegExp ? Fold<Source[typeof MAGIC]['text']> : never
+
+/**
+ * The named groups a pattern captures, as an object type, and `{}` when it has
+ * no named group.
+ *
+ * @example
+ * const version = createRegExp(exactly(oneOrMore(digit).groupedAs('major'), '.', oneOrMore(digit).groupedAs('minor')))
+ * type Groups = InferGroups<typeof version> // { major: string, minor: string }
+ */
+export type InferGroups<Source extends Input | MagicRegExp>
+  = Source extends AnyInput
+    ? NamedGroups<Source[typeof STATE]['groups']>
+    : Source extends AnyMagicRegExp ? NamedGroups<Source[typeof MAGIC]['groups']> : never

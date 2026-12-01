@@ -23,4 +23,7 @@ export type WideGroups<G extends Group[]> = {
 
 export type GroupNames<G extends Group[]> = G[number][0] & string
 
+/** The named groups of a group map, as an object type. */
+export type NamedGroups<G extends Group[]> = { [E in G[number] as E[0] & string]: E[1] }
+
 export type Captures<G extends Group[]> = { [I in keyof G]: G[I][1] }

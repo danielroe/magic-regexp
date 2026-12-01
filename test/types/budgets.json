@@ -239,11 +239,12 @@
       "instantiations": 12301,
       "types": 4694,
       "symbols": 10101
+    },
+    "x2-infer-groups.ts": {
+      "instantiations": 5604,
+      "types": 2880,
+      "symbols": 5927
     }
   },
-  "pending": {
-    "x2-infer-groups.ts": {
-      "instantiations": 7000
-    }
-  }
+  "pending": {}
 }

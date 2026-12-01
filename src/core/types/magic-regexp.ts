@@ -1,5 +1,5 @@
 import type { Flag } from '../flags'
-import type { Captures, Group, GroupNames } from './groups'
+import type { Captures, Group, GroupNames, NamedGroups } from './groups'
 import type { TextPart } from './text'
 
 /** Keys the type-only state of a `MagicRegExp`. No regular expression has this property at runtime. */
@@ -50,7 +50,7 @@ interface MatchProperties<Groups extends Group[]> {
 
 /** The named groups of a match, worked out for each member when `Groups` is a union. */
 type NamedCaptures<Groups extends Group[]> = Groups extends unknown
-  ? [GroupNames<Groups>] extends [never] ? undefined : { [E in Groups[number] as E[0] & string]: E[1] }
+  ? [GroupNames<Groups>] extends [never] ? undefined : NamedGroups<Groups>
   : never
 
 /** Reading past the last capture group of a pattern whose groups are all known is `never`. */

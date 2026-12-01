@@ -1,6 +1,6 @@
 /* eslint-disable ts/no-unused-expressions */
 
-import type { Input, MagicRegExp, MagicRegExpMatchArray } from '../src'
+import type { InferGroups, InferString, Input, MagicRegExp, MagicRegExpMatchArray } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 
@@ -300,5 +300,21 @@ describe('inputs', () => {
     expectTypeOf(match[5]).toEqualTypeOf<string | undefined>()
     expectTypeOf(match[6]).toEqualTypeOf<string | undefined>()
     expectTypeOf(match[7]).toEqualTypeOf<never>()
+  })
+  it('infers the text and the groups of each pattern in a union', () => {
+    const texts = [
+      exactly('a', oneOrMore(digit)),
+      exactly('b'),
+    ] as const
+    expect(texts.map(text => createRegExp(text).source)).toEqual(['a\\d+', 'b'])
+    expectTypeOf<InferString<(typeof texts)[number]>>().toEqualTypeOf<`a${string}` | 'b'>()
+
+    const patterns = [
+      exactly('a', oneOrMore(digit)),
+      exactly('a', oneOrMore(digit)).groupedAs('token'),
+    ] as const
+    expect(patterns.map(pattern => createRegExp(pattern).source)).toEqual(['a\\d+', '(?<token>a\\d+)'])
+    // eslint-disable-next-line ts/no-empty-object-type
+    expectTypeOf<InferGroups<(typeof patterns)[number]>>().toEqualTypeOf<{} | { token: `a${string}` }>()
   })
 })
