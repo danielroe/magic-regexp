@@ -22,7 +22,19 @@ export interface AnyInput {
   toString: () => string
 }
 
-export type InputSource = string | AnyInput
+/**
+ * An input as an argument. Its state is `unknown`, so that a generic call nested
+ * in an argument list has nothing to infer from it.
+ */
+export interface InputArgument {
+  /** @internal */
+  readonly [KIND]: InputKind
+  /** @internal */
+  readonly [STATE]: unknown
+  toString: () => string
+}
+
+export type InputSource = string | InputArgument
 
 type Join<Inputs extends unknown[], V extends string, G extends Group[], T extends TextPart[]>
   = Inputs extends [infer First, ...infer Rest]

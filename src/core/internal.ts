@@ -1,6 +1,6 @@
 import type { EscapeChar } from './types/escape'
 import type { Group, GroupNames, OptionalGroups, UnmatchedGroups, WideGroups } from './types/groups'
-import type { Alternated, AlternativeText, AnyInput, InputSource, InputState, Sequenced } from './types/sources'
+import type { Alternated, AlternativeText, AnyInput, InputArgument, InputSource, InputState, Sequenced } from './types/sources'
 import type { Alternatives, TextOf, TextPart } from './types/text'
 import type { UnicodeBinaryProperty, UnicodeGeneralCategory, UnicodeScript, UnicodeStringProperty } from './types/unicode'
 import type { InputKind, Shape } from './wrap'
@@ -292,7 +292,7 @@ function modifierFlags(flags: string[]) {
   return modifier
 }
 
-export function kindOf(input: AnyInput): InputKind {
+export function kindOf(input: InputArgument): InputKind {
   return input[KIND]
 }
 
