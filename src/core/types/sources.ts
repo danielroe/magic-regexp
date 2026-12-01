@@ -23,15 +23,12 @@ export interface AnyInput {
 }
 
 /**
- * An input as an argument. Its state is `unknown`, so that a generic call nested
- * in an argument list has nothing to infer from it.
+ * An input as an argument. It has the kind of an input only, so that a generic call
+ * nested in an argument list has nothing to infer from it.
  */
 export interface InputArgument {
   /** @internal */
   readonly [KIND]: InputKind
-  /** @internal */
-  readonly [STATE]: unknown
-  toString: () => string
 }
 
 export type InputSource = string | InputArgument
