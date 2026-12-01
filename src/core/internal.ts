@@ -30,9 +30,6 @@ export type Optional<V extends string, G extends Group[], K extends Shape, Quant
       ? Input<`${V}${Quantifier}`, OptionalGroups<G>, [string], 'optional'>
       : Input<`(?:${V})${Quantifier}`, OptionalGroups<G>, [string], 'optional'>
 
-type Repeat<V extends string, G extends Group[], K extends Shape, Quantifier extends string, Min extends number>
-  = 0 extends Min ? Optional<V, G, K, Quantifier> : Repeated<V, G, K, Quantifier>
-
 /** A named group replaces the non-capturing group that already encloses the whole value. */
 type Named<V extends string, G extends Group[], T extends TextPart[], K extends Shape, Name extends string>
   = K extends 'group'
@@ -67,7 +64,7 @@ interface And<V extends string, G extends Group[], T extends TextPart[]> {
 }
 
 interface Times<V extends string, G extends Group[], K extends Shape> {
-  <N extends number>(number: N): Repeat<V, G, K, `{${N}}`, N>
+  <N extends number>(number: N): 0 extends N ? Optional<V, G, K, `{${N}}`> : Repeated<V, G, K, `{${N}}`>
   any: {
     /** specify that the expression can repeat any number of times, _including none_ */
     (): Optional<V, G, K, '*'>
@@ -76,9 +73,9 @@ interface Times<V extends string, G extends Group[], K extends Shape> {
   }
   atLeast: {
     /** specify that the expression must occur at least `N` times */
-    <N extends number>(number: N): Repeat<V, G, K, `{${N},}`, N>
+    <N extends number>(number: N): 0 extends N ? Optional<V, G, K, `{${N},}`> : Repeated<V, G, K, `{${N},}`>
     /** match as few times as possible */
-    fewest: <N extends number>(number: N) => Repeat<V, G, K, `{${N},}?`, N>
+    fewest: <N extends number>(number: N) => 0 extends N ? Optional<V, G, K, `{${N},}?`> : Repeated<V, G, K, `{${N},}?`>
   }
   atMost: {
     /** specify that the expression must occur at most `N` times */
@@ -88,9 +85,9 @@ interface Times<V extends string, G extends Group[], K extends Shape> {
   }
   between: {
     /** specify a range of times to repeat the previous pattern */
-    <Min extends number, Max extends number>(min: Min, max: Max): Repeat<V, G, K, `{${Min},${Max}}`, Min>
+    <Min extends number, Max extends number>(min: Min, max: Max): 0 extends Min ? Optional<V, G, K, `{${Min},${Max}}`> : Repeated<V, G, K, `{${Min},${Max}}`>
     /** match as few times as possible */
-    fewest: <Min extends number, Max extends number>(min: Min, max: Max) => Repeat<V, G, K, `{${Min},${Max}}?`, Min>
+    fewest: <Min extends number, Max extends number>(min: Min, max: Max) => 0 extends Min ? Optional<V, G, K, `{${Min},${Max}}?`> : Repeated<V, G, K, `{${Min},${Max}}?`>
   }
 }
 
