@@ -383,8 +383,9 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
     )).map(source => piece(source))
   }
 
-  function quantifiableAtom(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
-    return memo(`atom:${depth}:${captures}:${allowUnbounded}:${refs.join('')}`, () => ofWeighted([
+  /** Atoms that hold no quantifier, so quantifying one cannot nest repetition. */
+  function leafAtom(depth: number): fc.Arbitrary<Piece> | undefined {
+    return memo(`leaf:${depth}`, () => ofWeighted([
       { weight: 6, arbitrary: literalAtom },
       { weight: 2, arbitrary: classEscapeAtom },
       { weight: 1, arbitrary: dotAtom },
@@ -396,6 +397,15 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
           ? characterClass(depth - 1, 'sometimes', true)
           : undefined,
       },
+    ]))
+  }
+
+  function quantifiableAtom(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
+    return memo(`atom:${depth}:${captures}:${allowUnbounded}:${refs.join('')}`, () => ofWeighted([
+      {
+        weight: 13,
+        arbitrary: leafAtom(depth),
+      },
       {
         weight: 1,
         arbitrary: depth > 0
@@ -405,15 +415,48 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
     ]))
   }
 
+  /** What a quantifier may sit on: anything, unless `safe` rules out repetition inside repetition. */
+  function quantifiedTarget(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
+    if (!options.safe)
+      return quantifiableAtom(depth, refs, captures, allowUnbounded)
+
+    return ofAvailable([
+      leafAtom(depth),
+      repetitionFreeGroup(depth, captures),
+    ])
+  }
+
+  /** A body of atoms only, so a quantifier around it never encloses another one. */
+  function repetitionFreeBody(depth: number): fc.Arbitrary<string> | undefined {
+    const atom = leafAtom(depth)
+    if (atom === undefined)
+      return undefined
+
+    return fc.array(atom, { minLength: 1, maxLength: MAX_SEQUENCE })
+      .map(parts => parts.map(part => part.source).join(''))
+  }
+
+  function repetitionFreeGroup(depth: number, captures: boolean): fc.Arbitrary<Piece> | undefined {
+    const openers = groupOpeners(captures)
+    const body = depth > 0
+      ? repetitionFreeBody(depth - 1)
+      : undefined
+    if (openers.length === 0 || body === undefined)
+      return undefined
+
+    return fc.tuple(fc.oneof(...openers), body)
+      .map(([opener, inner]) => piece(`${opener}${inner})`))
+  }
+
   function quantifiedAtom(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
     const bounded = boundedQuantifier()
     const unbounded = allowUnbounded
       ? unboundedQuantifier()
       : undefined
-    const raw = quantifiableAtom(depth, refs, captures, allowUnbounded)
+    const raw = quantifiedTarget(depth, refs, captures, allowUnbounded)
     const unboundedRaw = unbounded === undefined
       ? undefined
-      : quantifiableAtom(depth, refs, captures, false)
+      : quantifiedTarget(depth, refs, captures, false)
 
     return memo(`quantified:${depth}:${captures}:${allowUnbounded}:${refs.join('')}`, () => ofAvailable([
       combine(bounded, raw, (quantifier, atom) => fc.tuple(atom, quantifier)
@@ -464,8 +507,14 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
     if (quantifier === undefined)
       return undefined
 
-    return fc.tuple(fc.constantFrom('(?=', '(?!'), alternative(depth - 1, refs, captures, false), quantifier)
-      .map(([opener, inner, counts]) => piece(`${opener}${inner.source})${counts.source}`))
+    const body = options.safe
+      ? repetitionFreeBody(depth - 1)
+      : alternative(depth - 1, refs, captures, false).map(inner => inner.source)
+    if (body === undefined)
+      return undefined
+
+    return fc.tuple(fc.constantFrom('(?=', '(?!'), body, quantifier)
+      .map(([opener, inner, counts]) => piece(`${opener}${inner})${counts.source}`))
   }
 
   function assertion(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
@@ -551,7 +600,7 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
     })
   }
 
-  function group(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
+  function groupOpeners(captures: boolean): fc.Arbitrary<string>[] {
     const openers: fc.Arbitrary<string>[] = []
     if (can('group'))
       openers.push(fc.constant('(?:'))
@@ -559,6 +608,11 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
       openers.push(fc.constant('('))
     if (can('modifiers'))
       openers.push(modifierPrefix())
+    return openers
+  }
+
+  function group(depth: number, refs: readonly string[], captures: boolean, allowUnbounded: boolean): fc.Arbitrary<Piece> | undefined {
+    const openers = groupOpeners(captures)
     if (openers.length === 0)
       return undefined
 
@@ -705,7 +759,7 @@ export function createGrammar(mode: Mode, options: ResolvedOptions): fc.Arbitrar
         : '')
 
       const definitions = groups.map(([body, , optional], index) => {
-        const repeated = optional && can('quantifier') && options.maxRepeat >= 1
+        const repeated = optional && can('quantifier') && options.maxRepeat >= 1 && !options.safe
           ? '?'
           : ''
         return names[index] === ''

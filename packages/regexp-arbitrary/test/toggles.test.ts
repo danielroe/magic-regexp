@@ -150,6 +150,24 @@ describe('coarse options', () => {
     }), { numRuns: RUNS })
   })
 
+  it('safe: true never repeats something that repeats', () => {
+    fc.assert(fc.property(regexpArbitrary({ safe: true }), (pattern) => {
+      let open = 0
+      const nested: string[] = []
+      walk(pattern, {
+        onQuantifierEnter(node) {
+          open += 1
+          if (open > 1)
+            nested.push(node.raw)
+        },
+        onQuantifierLeave() {
+          open -= 1
+        },
+      })
+      expect(nested, label(pattern)).toEqual([])
+    }), { numRuns: RUNS })
+  })
+
   for (const maxRepeat of [0, 1, 2]) {
     it(`maxRepeat: ${maxRepeat} bounds every repetition count`, () => {
       fc.assert(fc.property(regexpArbitrary({ maxRepeat }), (pattern) => {

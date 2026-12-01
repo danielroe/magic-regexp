@@ -45,7 +45,7 @@ validation filter drops any pair that breaks one of those promises.
 | `properties` | `true` | allow `\p{...}` and `\P{...}` |
 | `annexB` | `true` | allow the legacy syntax that only exists outside unicode mode |
 | `regularSubset` | `false` | no backreferences and no lookaround, for tools that need a regular pattern |
-| `safe` | `false` | no `*`, `+` or `{n,}`, so running the pattern takes bounded time |
+| `safe` | `false` | no `*`, `+` or `{n,}`, and no repetition inside a repetition, so a match does work proportional to the input length |
 
 `features` is the fine-grained form of the toggles: pass the exact set of constructs a consumer
 understands, and anything a pattern's source holds beyond it is dropped. `FEATURES` lists the

@@ -60,8 +60,8 @@ export interface RegexpArbitraryOptions {
    */
   regularSubset?: boolean
   /**
-   * Only generate patterns whose running time is bounded: no `*`, `+` or `{n,}`, so every
-   * repetition count comes from `maxRepeat`. Defaults to `false`.
+   * Only generate patterns whose matching work stays proportional to the input: no `*`, `+` or
+   * `{n,}`, and nothing that repeats is repeated. Defaults to `false`.
    */
   safe?: boolean
 }
