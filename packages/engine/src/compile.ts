@@ -381,7 +381,8 @@ export function compile(parsed: ParsedRegExp): Program {
   }
 
   /**
-   * An upper bound in code units on the length of a text a set matches, or `Infinity` for a property of strings.
+   * An upper bound in code units on the length of a text a set matches, or `Infinity` for a property of strings, whose
+   * longest member is not known.
    */
   function maxTextLength(node: AST.Node): number {
     switch (node.type) {
@@ -416,16 +417,30 @@ export function compile(parsed: ParsedRegExp): Program {
     return text => regexp.test(text)
   }
 
+  /**
+   * The length in code units of the longest text a set matches at a position. A set whose longest member is not known is
+   * anchored at the end of the input, so one search finds the start of the match.
+   */
   function longestMatch(
     node: AST.CharacterSet | AST.CharacterClass | AST.ExpressionCharacterClass,
     hasText: (text: string) => boolean,
   ): (input: string, at: number, backward: boolean) => number {
-    const forward = new RegExp(`(?:${node.raw})`, `${textFlags(flagsAt(node))}y`)
+    const flags = textFlags(flagsAt(node))
+    const forward = new RegExp(`(?:${node.raw})`, `${flags}y`)
     const bound = maxTextLength(node)
+    const anchored = bound === Infinity
+      ? new RegExp(`(?:${node.raw})$`, flags)
+      : null
     return (input, at, backward) => {
       if (!backward) {
         forward.lastIndex = at
         const match = forward.exec(input)
+        return match
+          ? match[0].length
+          : 0
+      }
+      if (anchored) {
+        const match = anchored.exec(input.slice(0, at))
         return match
           ? match[0].length
           : 0
