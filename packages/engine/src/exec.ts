@@ -2,7 +2,7 @@ import type { Program } from './compile'
 import type { EventSink, ExecStatus, Trace } from './trace'
 
 import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from './budgets'
-import { Direction, Op, UNBOUNDED } from './compile'
+import { Assert, Direction, Op, UNBOUNDED } from './compile'
 import { createRecorder, EventKind, FAIL_OPTIONAL, FailReason } from './trace'
 
 export interface ExecOptions {
@@ -41,10 +41,16 @@ export function toStartIndex(lastIndex: number): number {
   return Math.max(Math.trunc(lastIndex) || 0, 0)
 }
 
+/** The four code units the `m` flag treats as line terminators. */
+function isLineTerminator(unit: number): boolean {
+  return unit === 10 || unit === 13 || unit === 0x2028 || unit === 0x2029
+}
+
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
-  const { code, parsed, sets } = program
+  const { code, parsed, sets, isWord } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
+  const multiline = parsed.flags.multiline
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
   const requested = options.lastIndex ?? 0
   if (!(maxSteps >= 0))
@@ -166,6 +172,31 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
+            failed = true
+          }
+          break
+        }
+        case Op.assert: {
+          const node = code[pc + 1]!
+          const test = code[pc + 2]!
+          let holds: boolean
+          if (test === Assert.start) {
+            holds = pos === 0 || (multiline && isLineTerminator(input.charCodeAt(pos - 1)))
+          }
+          else if (test === Assert.end) {
+            holds = pos === length || (multiline && isLineTerminator(input.charCodeAt(pos)))
+          }
+          else {
+            const before = pos > 0 && isWord(input.charCodeAt(pos - 1))
+            const after = pos < length && isWord(input.charCodeAt(pos))
+            holds = (before !== after) === (test === Assert.word)
+          }
+          if (holds) {
+            emit(EventKind.match, node, pos, pos)
+            pc += 4
+          }
+          else {
+            emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 3]!))
             failed = true
           }
           break

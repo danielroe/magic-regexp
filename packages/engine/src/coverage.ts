@@ -584,6 +584,15 @@ export function createCoverage(program: Program): Coverage {
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'lookaround', ...at, slots })
         }
+        if (node.type === 'Assertion' && node.kind !== 'lookahead' && node.kind !== 'lookbehind') {
+          const at = span(node)
+          const slots: CoverageSlot[] = [
+            { kind: 'matched', ...at, hits: hits[id]! },
+          ]
+          if (rejectable(node))
+            slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
+          units.push({ kind: 'assertion', ...at, slots })
+        }
         if (node.type === 'Backreference') {
           const at = span(node)
           const slots: CoverageSlot[] = []

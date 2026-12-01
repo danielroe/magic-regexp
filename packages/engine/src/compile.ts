@@ -17,6 +17,8 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'dot',
   'class-escape',
   'class',
+  'anchor',
+  'word-boundary',
   'lookahead',
   'lookbehind',
   'flag-d',
@@ -40,6 +42,8 @@ export class UnsupportedError extends Error {
  *   enclosing quantifier, or `-1`. A failure where an iteration beyond `min` of an enclosing quantifier began is marked
  *   optional
  * - `set node scope direction`: match one UTF-16 code unit that `sets[node]` accepts. Same operands and failure as `char`
+ * - `assert node test scope`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is checked without
+ *   consuming input, in either direction
  * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
  *   then match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
@@ -80,6 +84,15 @@ export const Op = {
   backref: 13,
   look: 14,
   lookEnd: 15,
+  assert: 16,
+} as const
+
+/** The position test of an `assert` instruction. */
+export const Assert = {
+  start: 0,
+  end: 1,
+  word: 2,
+  notWord: 3,
 } as const
 
 /** The direction an atom matches in, which is `backward` for everything in the body of a lookbehind. */
@@ -114,6 +127,8 @@ export interface Program {
   code: Int32Array
   /** How to test membership for the set atom at each node id. `undefined` for every other node. */
   sets: readonly (SetMatcher | undefined)[]
+  /** Whether a code unit is a word character, as `\w` and `\b` decide it under the pattern's flags. */
+  isWord: (unit: number) => boolean
   /**
    * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
    * offsets it spans and `-1` while it has not matched. Register pair `0` is the whole match, written when the call succeeds.
@@ -265,8 +280,15 @@ export function compile(parsed: ParsedRegExp): Program {
         break
       }
       case 'Assertion': {
-        if (node.kind !== 'lookahead' && node.kind !== 'lookbehind')
-          throw new Error(`No compiler for ${node.kind} assertions`)
+        if (node.kind !== 'lookahead' && node.kind !== 'lookbehind') {
+          let test: number = Assert.start
+          if (node.kind === 'word')
+            test = node.negate ? Assert.notWord : Assert.word
+          else if (node.kind === 'end')
+            test = Assert.end
+          code.push(Op.assert, id(node), test, scope)
+          break
+        }
         const negate = node.negate ? 1 : 0
         code.push(Op.look, id(node), negate, 0, scope)
         const target = code.length - 2
@@ -322,5 +344,6 @@ export function compile(parsed: ParsedRegExp): Program {
     code: Int32Array.from(code),
     registers,
     sets,
+    isWord: leafTest('\\w'),
   }
 }
