@@ -17,14 +17,13 @@ export interface ParsedRegExp {
   features: ReadonlySet<Feature>
 }
 
-const parser = new RegExpParser({ ecmaVersion: 2025 })
-
 /**
  * Parse ES2025 regular expression source (Annex B included) and annotate the AST with node ids, capture numbers and the features in use.
  *
  * @throws {import('@eslint-community/regexpp').RegExpSyntaxError} when the pattern or flags are invalid.
  */
 export function parse(source: string, flags = ''): ParsedRegExp {
+  const parser = new RegExpParser({ ecmaVersion: 2025 })
   const parsedFlags = parser.parseFlags(flags)
   const pattern = parser.parsePattern(source, 0, source.length, {
     unicode: parsedFlags.unicode,
