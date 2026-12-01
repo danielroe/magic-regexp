@@ -434,7 +434,7 @@ if (budgets.guards.hovers) {
   }
 }
 
-if (rebaseline || flags.has('--ratchet') || flags.has('--record')) {
+if (rebaseline || ((flags.has('--ratchet') || flags.has('--record')) && budgets.typescript === ts.version)) {
   budgets.typescript = ts.version
   writeJSON(paths.budgets, {
     ...budgets,
