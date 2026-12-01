@@ -325,6 +325,12 @@ describe('coverage report', () => {
     expect(slotHits(report('(?:a|b)*', ['abab', 'abab']))).toMatchObject({ 'alternative@3-4': 2, 'alternative@5-6': 2, 'many@0-8': 2 })
   })
 
+  it('credits the candidate group a duplicated name matched', () => {
+    const source = '()(?:(?<q>a)|(?<q>b))\\k<q>'
+    expect(slotHits(report(source, ['aa']))).toMatchObject({ 'reference@5-12': 1, 'reference@13-20': 0 })
+    expect(slotHits(report(source, ['bb']))).toMatchObject({ 'reference@5-12': 0, 'reference@13-20': 1 })
+  })
+
   it('leaves an aborted call out of everything but the tally of calls', () => {
     const coverage = createCoverage(compile(parse('(?:a|a)*b')))
     coverage.exec('a'.repeat(30), { maxSteps: 1000 })

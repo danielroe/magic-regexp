@@ -267,11 +267,16 @@ export function createCoverage(program: Program): Coverage {
   const passStamp = new Uint32Array(passes.length)
   /** One `reference` slot per pair of a backreference and a candidate group; a name can be referenced more than once. */
   const referenceBase = new Map<number, number>()
+  /** Capture numbers of each backreference's candidates, in slot order: a `ref` event carries the number, not the index. */
+  const referenceNumbers = new Map<number, Int32Array>()
+  const captureNumbers = new Map<AST.CapturingGroup, number>()
+  parsed.groups.forEach((group, index) => captureNumbers.set(group, index + 1))
   let referenceSlots = 0
   for (const node of nodes) {
     if (node.type !== 'Backreference' || !node.ambiguous)
       continue
     referenceBase.set(ids.get(node)!, referenceSlots)
+    referenceNumbers.set(ids.get(node)!, Int32Array.from(node.resolved, group => captureNumbers.get(group)!))
     referenceSlots += node.resolved.length
   }
   const references = new Uint32Array(referenceSlots)
@@ -350,7 +355,7 @@ export function createCoverage(program: Program): Coverage {
         if (aux === 0)
           continue
         if ((node as AST.Backreference).ambiguous)
-          reference(referenceBase.get(id)! + aux - 1)
+          reference(referenceBase.get(id)! + referenceNumbers.get(id)!.indexOf(aux))
         else
           hit(id)
       }
