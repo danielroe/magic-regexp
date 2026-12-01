@@ -12,8 +12,10 @@ function constructOf(regex: RegExp): string {
 }
 
 const cases: Array<{ source: string, flags?: string, construct: string }> = [
-  { source: '[abc\\d]', construct: 'complex-character-class' },
   { source: '[\\b]', construct: 'complex-character-class' },
+  { source: '[\\t-z]', construct: 'complex-character-class' },
+  { source: '[a\\t-z]', construct: 'complex-character-class' },
+  { source: '[[a]]', flags: 'v', construct: 'complex-character-class' },
   { source: '(a)\\1', construct: 'backreference-number' },
   { source: '(a)|\\1', construct: 'backreference-number' },
   { source: '\\p{Letter}', flags: 'u', construct: 'unicode-property' },

@@ -7,22 +7,21 @@ const convert = (regex: RegExp) => _convert(regex, { argsOnly: true })
 describe('basic', () => {
   it('charIn', () => {
     expect(convert(/[abc]/)).toMatchInlineSnapshot(`"charIn('abc')"`)
-    expect(() => convert(/[abc\d]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
-    expect(() => convert(/[0-9]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
+    expect(convert(/[abc\d]/)).toMatchInlineSnapshot(`"charIn('abc', digit)"`)
+    expect(convert(/[0-9]/)).toMatchInlineSnapshot(`"charIn.from('0', '9')"`)
+    expect(convert(/[\w-]/)).toMatchInlineSnapshot(`"charIn(wordChar, '-')"`)
+    expect(convert(/[\t\d]/)).toMatchInlineSnapshot(`"charIn(tab, digit)"`)
+    expect(convert(/[\t\n\r]/)).toMatchInlineSnapshot(`"charIn(tab, linefeed, carriageReturn)"`)
+    expect(convert(/[\sA-Z]/)).toMatchInlineSnapshot(
+      `"charIn(whitespace, charIn.from('A', 'Z'))"`,
     )
   })
 
   it('charNotIn', () => {
     expect(convert(/[^abc]/)).toMatchInlineSnapshot(`"charNotIn('abc')"`)
-    expect(() => convert(/[^abc\d]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
-    expect(() => convert(/[^0-9]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
+    expect(convert(/[^abc\d]/)).toMatchInlineSnapshot(`"charNotIn('abc', digit)"`)
+    expect(convert(/[^0-9]/)).toMatchInlineSnapshot(`"charNotIn.from('0', '9')"`)
+    expect(convert(/[^\s\-]/)).toMatchInlineSnapshot(`"charNotIn(whitespace, '-')"`)
   })
 
   it('or', () => {

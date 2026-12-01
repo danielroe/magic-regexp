@@ -10,7 +10,7 @@ export const CONSTRUCT_EXAMPLES: Record<UnsupportedConstruct, UnsupportedExample
   'backreference-number': { source: '(a)\\1' },
   'class-set-operation': { source: '[a&&b]', flags: 'v' },
   'class-string-disjunction': { source: '[\\q{ab|cd}]', flags: 'v' },
-  'complex-character-class': { source: '[a\\d]' },
+  'complex-character-class': { source: '[\\b]' },
   'meta-character-escape': { source: '\\cA' },
   'modifier': { source: '(?i:a)' },
   'unicode-property': { source: '\\p{Letter}', flags: 'u' },

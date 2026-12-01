@@ -168,6 +168,36 @@ function buildCharacterSet(node: CharacterSet): string {
   }
 }
 
+function buildClassMember(node: CharacterClassElement): string {
+  if (node.type === 'Character') {
+    switch (node.raw) {
+      case '\\t':
+        return 'tab'
+
+      case '\\n':
+        return 'linefeed'
+
+      case '\\r':
+        return 'carriageReturn'
+    }
+
+    return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+  }
+
+  if (node.type === 'CharacterClassRange') {
+    const from = getSimpleChar(node.min)
+    const to = getSimpleChar(node.max)
+    if (from === null || to === null)
+      return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+    return `charIn.from('${from}', '${to}')`
+  }
+
+  if (node.type === 'CharacterSet')
+    return buildCharacterSet(node)
+
+  return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+}
+
 function buildCharacterClass(node: CharacterClass): string {
   for (const element of node.elements)
     assertSupportedClassElement(element)
@@ -202,6 +232,15 @@ function buildCharacterClass(node: CharacterClass): string {
           ? `not.letter.lowercase`
           : `letter.lowercase`
       }
+      else if (first.type === 'CharacterClassRange') {
+        const min = getSimpleChar(first.min)
+        const max = getSimpleChar(first.max)
+        if (min !== null && max !== null) {
+          return node.negate
+            ? `charNotIn.from('${min}', '${max}')`
+            : `charIn.from('${min}', '${max}')`
+        }
+      }
     }
   }
   else if (exprs.length === 2) {
@@ -216,7 +255,11 @@ function buildCharacterClass(node: CharacterClass): string {
     }
   }
 
-  unsupported('complex-character-class', 'Unsupported for Complex charactor class')
+  const members = exprs.map(expr => (typeof expr === 'string'
+    ? expr
+    : buildClassMember(expr)))
+  const helper = node.negate ? 'charNotIn' : 'charIn'
+  return `${helper}(${members.join(', ')})`
 }
 
 function buildQuantifier(node: Quantifier): string {

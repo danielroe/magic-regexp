@@ -179,8 +179,32 @@ export interface Input<
   toString: () => string
 }
 
-export interface CharInput<out T extends string> extends Input<`[${T}]`, [], [string], 'atom'> {
-  orChar: (<Or extends string>(chars: Or) => CharInput<`${T}${EscapeChar<Or>}`>) & CharInput<T>
+/** Keys the content an input contributes when it is a member of a character class. */
+export const SET: unique symbol = Symbol('magic-regexp.set')
+
+/** An input that can be a member of a character class, and the class content it contributes. */
+export interface CharSet<Content extends string = string> {
+  readonly [SET]: Content
+}
+
+export type CharMember = string | CharSet
+
+/** The nested form of a class: a negated class contributes the whole class, not just its body. */
+type Nested<Content extends string> = Content extends `^${infer Body}` ? `[^${Body}]` : Content
+
+/**
+ * The content that a list of class members contributes: strings are escaped, and inputs
+ * contribute the class content they already stand for.
+ */
+export type Members<M extends unknown[], Content extends string = ''>
+  = M extends [infer First, ...infer Rest]
+    ? First extends string
+      ? Members<Rest, `${Content}${EscapeChar<First>}`>
+      : First extends CharSet<infer Member> ? Members<Rest, `${Content}${Member}`> : never
+    : M extends [] ? Content : `${Content}${string}`
+
+export interface CharInput<out T extends string> extends Input<`[${T}]`, [], [string], 'atom'>, CharSet<Nested<T>> {
+  orChar: (<M extends CharMember[]>(...members: M) => CharInput<`${T}${Members<M>}`>) & CharInput<T>
   from: <From extends string, To extends string>(charFrom: From, charTo: To) => CharInput<`${T}${EscapeChar<From>}-${EscapeChar<To>}`>
 }
 

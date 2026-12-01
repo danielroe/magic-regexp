@@ -150,6 +150,11 @@
       "types": 7725,
       "symbols": 16846
     },
+    "a6-character-classes.ts": {
+      "instantiations": 6223,
+      "types": 2101,
+      "symbols": 8389
+    },
     "c4-grouped-quantified.ts": {
       "instantiations": 23025,
       "types": 7967,
@@ -208,9 +213,6 @@
     },
     "a5-raw.ts": {
       "instantiations": 16700
-    },
-    "a6-character-classes.ts": {
-      "instantiations": 13600
     },
     "a7-any-char.ts": {
       "instantiations": 8300

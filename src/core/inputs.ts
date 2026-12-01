@@ -1,11 +1,11 @@
-import type { Alternation, CharInput, Input, Optional, Repeated, STATE } from './internal'
+import type { Alternation, CharInput, CharMember, CharSet, Input, Members, Optional, Repeated, STATE } from './internal'
 import type { EscapeChar } from './types/escape'
 import type { Alternated, AlternativeText, AnyInput, InputSource, Sequenced } from './types/sources'
 import type { Alternatives } from './types/text'
 import type { IsSingleChar } from './wrap'
 
 import { joinSources } from './escape'
-import { buildInput, createInput, kindOf } from './internal'
+import { buildInput, createInput, kindOf, SET } from './internal'
 import { isSingleChar, wrap } from './wrap'
 
 export type { Input }
@@ -21,26 +21,54 @@ function quantify(inputs: InputSource[], quantifier: string) {
   return `${wrap(`${joined}`, kindOf(joined))}${quantifier}`
 }
 
-function createCharInput<T extends string>(raw: T): CharInput<T> {
+function createCharInput(raw: string): CharInput<string> {
   const input = buildInput(`[${raw}]`, 'atom')
+  const nested = raw.startsWith('^')
+    ? `[${raw}]`
+    : raw
   const from = (charFrom: string, charTo: string) => createCharInput(`${raw}${escapeCharInput(charFrom)}-${escapeCharInput(charTo)}`)
-  const orChar = Object.assign((chars: string) => createCharInput(`${raw}${escapeCharInput(chars)}`), { from })
-  return Object.assign(input, { orChar, from })
+  const orChar = Object.assign((...members: CharMember[]) => createCharInput(`${raw}${escapeChars(members)}`), { from })
+  return Object.assign(input, { [SET]: nested, orChar, from })
+}
+
+/** An atom that is a character class, and the content it contributes as a member of another class. */
+function classInput<V extends string, C extends string>(value: V, content: C): Input<V, [], [string], 'atom'> & CharSet<C> {
+  return Object.assign(buildInput(value, 'atom'), { [SET]: content })
 }
 
 function escapeCharInput<T extends string>(raw: T) {
   return raw.replace(/[-\\^\]]/g, '\\$&') as EscapeChar<T>
 }
 
-/** This matches any character in the string provided */
-export const charIn = Object.assign(<T extends string>(chars: T) => {
-  return createCharInput(escapeCharInput(chars))
-}, createCharInput(''))
+function escapeChars(members: CharMember[]) {
+  return members.map((member) => {
+    return typeof member === 'string'
+      ? escapeCharInput(member)
+      : member[SET]
+  }).join('')
+}
 
-/** This matches any character that is not in the string provided */
-export const charNotIn = Object.assign(<T extends string>(chars: T) => {
-  return createCharInput(`^${escapeCharInput(chars)}`)
-}, createCharInput('^'))
+/**
+ * This matches any character in the strings and character classes provided
+ * @example
+ * charIn('-_', whitespace) // => /[\-_\s]/
+ * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
+ */
+export const charIn = Object.assign(
+  (...members: CharMember[]) => createCharInput(escapeChars(members)),
+  createCharInput(''),
+) as (<M extends CharMember[]>(...members: M) => CharInput<Members<M>>) & CharInput<''>
+
+/**
+ * This matches any character that is not in the strings and character classes provided
+ * @example
+ * charNotIn(whitespace, '-') // => /[^\s\-]/
+ * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
+ */
+export const charNotIn = Object.assign(
+  (...members: CharMember[]) => createCharInput(`^${escapeChars(members)}`),
+  createCharInput('^'),
+) as (<M extends CharMember[]>(...members: M) => CharInput<`^${Members<M>}`>) & CharInput<'^'>
 
 /**
  * This takes a variable number of inputs and matches any of them
@@ -54,31 +82,31 @@ export function anyOf<Inputs extends InputSource[]>(...inputs: Inputs): Input<Al
 
 export const char = createInput('.', 'atom')
 export const word = createInput('\\b\\w+\\b')
-export const wordChar = createInput('\\w', 'atom')
+export const wordChar = classInput('\\w', '\\w')
 export const wordBoundary: Input<'\\b', [], [], 'other'> = buildInput('\\b')
-export const digit = createInput('\\d', 'atom')
-export const whitespace = createInput('\\s', 'atom')
-export const letter = Object.assign(createInput('[a-zA-Z]', 'atom'), {
-  lowercase: createInput('[a-z]', 'atom'),
-  uppercase: createInput('[A-Z]', 'atom'),
+export const digit = classInput('\\d', '\\d')
+export const whitespace = classInput('\\s', '\\s')
+export const letter = Object.assign(classInput('[a-zA-Z]', 'a-zA-Z'), {
+  lowercase: classInput('[a-z]', 'a-z'),
+  uppercase: classInput('[A-Z]', 'A-Z'),
 })
-export const tab: Input<'\\t', [], ['\t'], 'atom'> = buildInput('\\t', 'atom')
-export const linefeed: Input<'\\n', [], ['\n'], 'atom'> = buildInput('\\n', 'atom')
-export const carriageReturn: Input<'\\r', [], ['\r'], 'atom'> = buildInput('\\r', 'atom')
+export const tab: Input<'\\t', [], ['\t'], 'atom'> & CharSet<'\\t'> = Object.assign(buildInput('\\t', 'atom'), { [SET]: '\\t' })
+export const linefeed: Input<'\\n', [], ['\n'], 'atom'> & CharSet<'\\n'> = Object.assign(buildInput('\\n', 'atom'), { [SET]: '\\n' })
+export const carriageReturn: Input<'\\r', [], ['\r'], 'atom'> & CharSet<'\\r'> = Object.assign(buildInput('\\r', 'atom'), { [SET]: '\\r' })
 
 export const not = {
   word: createInput('\\W+'),
-  wordChar: createInput('\\W', 'atom'),
+  wordChar: classInput('\\W', '\\W'),
   wordBoundary: buildInput('\\B') as Input<'\\B', [], [], 'other'>,
-  digit: createInput('\\D', 'atom'),
-  whitespace: createInput('\\S', 'atom'),
-  letter: Object.assign(createInput('[^a-zA-Z]', 'atom'), {
-    lowercase: createInput('[^a-z]', 'atom'),
-    uppercase: createInput('[^A-Z]', 'atom'),
+  digit: classInput('\\D', '\\D'),
+  whitespace: classInput('\\S', '\\S'),
+  letter: Object.assign(classInput('[^a-zA-Z]', '[^a-zA-Z]'), {
+    lowercase: classInput('[^a-z]', '[^a-z]'),
+    uppercase: classInput('[^A-Z]', '[^A-Z]'),
   }),
-  tab: createInput('[^\\t]', 'atom'),
-  linefeed: createInput('[^\\n]', 'atom'),
-  carriageReturn: createInput('[^\\r]', 'atom'),
+  tab: classInput('[^\\t]', '[^\\t]'),
+  linefeed: classInput('[^\\n]', '[^\\n]'),
+  carriageReturn: classInput('[^\\r]', '[^\\r]'),
 }
 
 /**

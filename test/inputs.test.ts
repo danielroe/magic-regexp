@@ -47,6 +47,71 @@ describe('inputs', () => {
     expect(new RegExp(input as any)).toMatchInlineSnapshot('/\\[\\^a-b\\]/')
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[^a-b]'>()
   })
+  it('charIn with a character class as a member', () => {
+    const input = charIn(digit, letter)
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[\\\\da-zA-Z\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[\\da-zA-Z]'>()
+
+    const anchored = new RegExp(`^(?:${input})$`)
+    expect(anchored.test('1')).toBe(true)
+    expect(anchored.test('a')).toBe(true)
+    expect(anchored.test('-')).toBe(false)
+  })
+  it('charIn mixes strings, ranges and classes', () => {
+    const input = charIn('_', charIn.from('a', 'f'), digit)
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[_a-f\\\\d\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[_a-f\\d]'>()
+  })
+  it('charIn keeps a hyphen in a string a literal character', () => {
+    const input = charIn('1-9')
+    const anchored = new RegExp(`^(?:${input})$`)
+    expect(anchored.test('-')).toBe(true)
+    expect(anchored.test('5')).toBe(false)
+  })
+  it('charIn widens the class when the members are typed as string', () => {
+    const members: string[] = ['a', 'bc']
+    const input = charIn(...members)
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[abc\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[${string}]`>()
+  })
+  it('charIn inlines a positive class and nests a negated one', () => {
+    const inlined = charIn(letter, '_')
+    expect(new RegExp(inlined as any)).toMatchInlineSnapshot(`/\\[a-zA-Z_\\]/`)
+    expectTypeOf(extractRegExp(inlined)).toEqualTypeOf<'[a-zA-Z_]'>()
+
+    const nested = charIn(not.tab)
+    expect(new RegExp(nested as any, 'v')).toMatchInlineSnapshot(`/\\[\\[\\^\\\\t\\]\\]/v`)
+    expectTypeOf(extractRegExp(nested)).toEqualTypeOf<'[[^\\t]]'>()
+    const anchored = new RegExp(`^(?:${nested})$`, 'v')
+    expect(anchored.test('\t')).toBe(false)
+    expect(anchored.test('a')).toBe(true)
+
+    const nestedCharNotIn = charIn('_', charNotIn('a'))
+    expect(new RegExp(nestedCharNotIn as any, 'v')).toMatchInlineSnapshot(`/\\[_\\[\\^a\\]\\]/v`)
+    expectTypeOf(extractRegExp(nestedCharNotIn)).toEqualTypeOf<'[_[^a]]'>()
+  })
+  it('charNotIn with a character class as a member', () => {
+    const input = charNotIn(whitespace, '-')
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[\\^\\\\s\\\\-\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[^\\s\\-]'>()
+
+    const anchored = new RegExp(`^(?:${input})$`)
+    expect(anchored.test(' ')).toBe(false)
+    expect(anchored.test('-')).toBe(false)
+    expect(anchored.test('a')).toBe(true)
+  })
+  it('orChar with class members', () => {
+    const input = charIn('a').orChar('b', whitespace)
+    expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[ab\\\\s\\]/`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[ab\\s]'>()
+
+    const negated = charNotIn('a').orChar(digit)
+    expect(new RegExp(negated as any)).toMatchInlineSnapshot(`/\\[\\^a\\\\d\\]/`)
+    expectTypeOf(extractRegExp(negated)).toEqualTypeOf<'[^a\\d]'>()
+    const anchored = new RegExp(`^(?:${negated})$`)
+    expect(anchored.test('5')).toBe(false)
+    expect(anchored.test('b')).toBe(true)
+  })
   it('anyOf', () => {
     const values = [
       'fo/o',
