@@ -675,6 +675,16 @@ describe('chained inputs', () => {
       extractRegExp(multi),
     ).toEqualTypeOf<'(?:ab|foo|(?<groupName>\\?)|(?:bar|test\\.js))'>()
   })
+  it('or with no alternatives keeps the pattern it was given', () => {
+    const lonely = input.or()
+    expect(lonely.toString()).toMatchInlineSnapshot(`"(?:\\?)"`)
+    expectTypeOf(extractRegExp(lonely)).toEqualTypeOf<'(?:\\?)'>()
+    expect(createRegExp(lonely).test('')).toBe(false)
+    expect(createRegExp(lonely).test('?')).toBe(true)
+
+    expect(multichar.groupedAs('groupName').or().toString()).toMatchInlineSnapshot(`"(?:(?<groupName>ab))"`)
+    expect(exactly('x').or(...[]).toString()).toMatchInlineSnapshot(`"(?:x)"`)
+  })
   it('after', () => {
     const val = input.after('test.js')
     const regexp = new RegExp(val as any)

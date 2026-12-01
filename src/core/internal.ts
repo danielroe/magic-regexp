@@ -315,7 +315,12 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
     and: Object.assign((...inputs: InputSource[]) => buildInput(`${s}${joinSources(inputs)}`), {
       referenceTo: (groupName: string) => buildInput(`${s}\\k<${groupName}>`),
     }),
-    or: (...inputs: InputSource[]) => buildInput(`(?:${s}|${inputs.map(v => joinSources([v])).join('|')})`, 'atom'),
+    or: (...inputs: InputSource[]) => buildInput(
+      inputs.length
+        ? `(?:${s}|${inputs.map(v => joinSources([v])).join('|')})`
+        : `(?:${s})`,
+      'atom',
+    ),
     after: (...input: InputSource[]) => buildInput(`(?<=${joinSources(input)})${s}`),
     before: (...input: InputSource[]) => buildInput(`${s}(?=${joinSources(input)})`),
     notAfter: (...input: InputSource[]) => buildInput(`(?<!${joinSources(input)})${s}`),
