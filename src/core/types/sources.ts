@@ -151,14 +151,15 @@ type WordAlternates<V extends string, G extends Group[]> = V extends unknown ? A
 
 /**
  * The value (each alternative prefixed with `|`) and groups of a list of
- * alternatives. Every group is optional, because a match takes one alternative only.
+ * alternatives. Every group is optional, because a match takes one alternative only. A list
+ * with an `any` in it is walked, because it also matches `string[]`.
  */
 export type Alternated<Inputs extends unknown[], V extends string, G extends Group[]> = Inputs extends []
   ? Alternates<V, OptionalGroups<G>>
   : number extends Inputs['length']
     ? AlternatedList<Inputs, V, G>
     : Inputs extends string[]
-      ? WordAlternates<`${V}${Worded<Inputs>}`, G>
+      ? unknown extends Inputs[number] ? AlternatedList<Inputs, V, G> : WordAlternates<`${V}${Worded<Inputs>}`, G>
       : Inputs['length'] extends 1 | 2 | 3
         ? AlternatedList<Inputs, V, G>
         : Alternates<`${V}${Chosen<Inputs>['value']}`, OptionalGroups<[...G, ...Chosen<Inputs>['groups']]>>
