@@ -1,5 +1,6 @@
 import type { Alternation, CharInput, CharMember, CharSet, CharSetInput, Input, Members, Optional, Repeated, STATE, UnicodeProperty } from './internal'
 import type { EscapeChar } from './types/escape'
+import type { Group, RawGroups } from './types/groups'
 import type { Alternated, AlternativeText, AnyInput, InputSource, Sequenced } from './types/sources'
 import type { Alternatives } from './types/text'
 import type { IsSingleChar } from './wrap'
@@ -220,6 +221,26 @@ export function exactly<Inputs extends InputSource[]>(...inputs: Inputs): Input<
       : 'other'
   return buildInput(value, kind)
 }
+
+/**
+ * This inserts a pattern exactly as written, without escaping it, for syntax the other helpers do not
+ * cover. The types cannot count the capture groups inside a pattern, so a literal that may contain
+ * one widens every positional capture after it to `string | undefined`. The flags of a `RegExp` are
+ * ignored: only its source is used
+ * @example
+ * raw('[1-9]') // => /[1-9]/
+ * raw(/[1-9]/g) // => /[1-9]/
+ * @argument pattern - a pattern string, or a `RegExp` whose source is used
+ */
+export const raw: {
+  <Pattern extends string>(pattern: Pattern): Input<Pattern, RawGroups<Pattern>, [string], 'other'>
+  (pattern: RegExp): Input<string, Group[], [string], 'other'>
+} = (pattern: string | RegExp) => buildInput(
+  typeof pattern === 'string'
+    ? pattern
+    : pattern.source,
+  'other',
+)
 
 /**
  * Equivalent to `+` - this takes a variable number of inputs and marks them as repeatable, any number of times but at least once

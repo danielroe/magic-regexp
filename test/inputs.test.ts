@@ -3,7 +3,7 @@ import type { MagicRegExp } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 import { caseInsensitive, createRegExp, dotAll, multiline, unicodeSets } from '../src'
-import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
+import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, raw, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
 describe('inputs', () => {
@@ -972,5 +972,45 @@ describe('chained inputs', () => {
     const regexp = new RegExp(val as any)
     expect(regexp).toMatchInlineSnapshot('/\\\\\\?\\$/')
     expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\?$'>()
+  })
+})
+
+describe('raw', () => {
+  it('inserts a pattern as written', () => {
+    const input = raw('[1-9]')
+    expect(input.toString()).toMatchInlineSnapshot(`"[1-9]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[1-9]'>()
+    expect(createRegExp(input).test('5')).toBe(true)
+    expect(createRegExp(input).test('a')).toBe(false)
+  })
+  it('takes the source of a RegExp and ignores its flags', () => {
+    const input = raw(/[1-9]/g)
+    expect(input.toString()).toMatchInlineSnapshot(`"[1-9]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<string>()
+    expect(createRegExp(raw(/a/i)).test('A')).toBe(false)
+  })
+  it('wraps the pattern in a non-capturing group when it is quantified', () => {
+    const optional = raw('\\d\\w').optionally()
+    expect(optional.toString()).toMatchInlineSnapshot(`"(?:\\d\\w)?"`)
+    expectTypeOf(extractRegExp(optional)).toEqualTypeOf<'(?:\\d\\w)?'>()
+    expect(createRegExp(optional).exec('42')?.[0]).toBe('42')
+    expect(createRegExp(optional).exec('4')?.[0]).toBe('')
+  })
+  it('can be grouped and named', () => {
+    const named = exactly('a', raw('\\d+').groupedAs('n'))
+    expect(named.toString()).toMatchInlineSnapshot(`"a(?<n>\\d+)"`)
+    expectTypeOf(extractRegExp(named)).toEqualTypeOf<'a(?<n>\\d+)'>()
+    expect(createRegExp(named).exec('a42')?.groups).toEqual({ n: '42' })
+
+    const grouped = raw('[1-9]').grouped()
+    expect(grouped.toString()).toMatchInlineSnapshot(`"([1-9])"`)
+    expectTypeOf(extractRegExp(grouped)).toEqualTypeOf<'([1-9])'>()
+    expect(createRegExp(grouped).exec('7')?.[1]).toBe('7')
+  })
+  it('keeps the capture groups of the pattern', () => {
+    const regexp = createRegExp(raw('(a)(?<b>c)'))
+    const match = regexp.exec('ac')!
+    expect(match[1]).toBe('a')
+    expect(match.groups).toEqual({ b: 'c' })
   })
 })

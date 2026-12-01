@@ -4,6 +4,15 @@
  */
 export type Group = [name: string | null, text: string | undefined]
 
+/**
+ * The groups a `raw` pattern contributes. The types cannot count the capture groups inside a
+ * pattern, so a literal that may contain one contributes `Group[]`, "some groups, unknown".
+ */
+export type RawGroups<Pattern extends string>
+  = string extends Pattern
+    ? Group[]
+    : Pattern extends `${string}(${string}` ? Group[] : []
+
 export type OptionalGroups<G extends Group[]> = { [I in keyof G]: [G[I][0], G[I][1] | undefined] }
 
 export type UnmatchedGroups<G extends Group[]> = { [I in keyof G]: [G[I][0], undefined] }
