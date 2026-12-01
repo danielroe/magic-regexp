@@ -25,7 +25,7 @@ pnpm test:budget
 - No expression in a benchmark file has the type `any` (the `any` guard).
 - The exports of the benchmark files print exactly as recorded in `hovers.json`, with union members sorted (the `hovers` guard). A type that widens, or that starts printing as an internal alias instead of `Input<...>` or `MagicRegExp<...>`, fails here.
 - A call resolves to a `@deprecated` signature exactly where the line above it is `// expect-deprecated`.
-- TypeScript is the version the budgets were measured with. Counts from two versions are not comparable.
+- TypeScript is the version the budgets and the baseline were measured with. Counts from two versions are not comparable.
 
 ## Landing a helper
 

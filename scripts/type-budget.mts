@@ -24,6 +24,7 @@ interface Budgets {
 
 interface Baseline {
   version: string
+  typescript: string
   bench: Record<string, Cost | { error: string }>
 }
 
@@ -234,7 +235,10 @@ const fixtureFiles = existsSync(join(directory, 'fixtures'))
   ? list('fixtures')
   : []
 const pending = new Set(readJSON<string[]>(paths.pending, []))
-const baseline = readJSON<Baseline | undefined>(paths.baseline, undefined)
+const recordedBaseline = readJSON<Baseline | undefined>(paths.baseline, undefined)
+const baseline = recordedBaseline?.typescript === ts.version
+  ? recordedBaseline
+  : undefined
 
 if (flags.has('--report')) {
   const rows = benchFiles.map((name) => {
@@ -277,6 +281,9 @@ const rows: Record<string, string | number>[] = []
 
 if (budgets.typescript !== ts.version && !rebaseline)
   failures.push(`budgets were measured with TypeScript ${budgets.typescript}, but this is ${ts.version}: counts are not comparable, so the budgets need a rebaseline`)
+
+if (recordedBaseline && !baseline)
+  failures.push(`baseline.json was measured with TypeScript ${recordedBaseline.typescript}, but this is ${ts.version}: counts are not comparable, so ${recordedBaseline.version} needs measuring again`)
 
 for (const name of pending) {
   if (!fixtureFiles.includes(name))
