@@ -1,6 +1,6 @@
 import type { AST } from '@eslint-community/regexpp'
 import type { Feature } from './features'
-import type { ParsedRegExp } from './parse'
+import type { EffectiveFlags, ParsedRegExp } from './parse'
 
 import { createCaseFolder } from './fold'
 
@@ -24,6 +24,7 @@ export const supportedFeatures: ReadonlySet<Feature> = new Set<Feature>([
   'lookahead',
   'lookbehind',
   'property',
+  'modifiers',
   'flag-d',
   'flag-g',
   'flag-i',
@@ -48,10 +49,12 @@ export class UnsupportedError extends Error {
  *   optional
  * - `set node scope direction`: match one character that `sets[node]` accepts. Same operands and failure as `char`. A literal
  *   the `i` flag folds is a `set` as well
- * - `assert node test scope`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is checked without
- *   consuming input, in either direction
- * - `backref node scope direction count group...`: emit `ref` for the first group in `group...` that is set, `0` when none is,
- *   then match the text that group holds. An unset group matches the empty string. Same operands and failure as `char`
+ * - `assert node test scope multiline fold`: emit `match` or `fail` for an assertion. `test` is an `Assert`: the position is
+ *   checked without consuming input, in either direction. `multiline` is the flag in effect for `^` and `$`, `fold` the one in
+ *   effect for `\b` and `\B`
+ * - `backref node scope direction fold count group...`: emit `ref` for the first group in `group...` that is set, `0` when none
+ *   is, then match the text that group holds, folding case when `fold` is 1. An unset group matches the empty string. Same
+ *   operands and failure as `char`
  * - `split node target`: create a choice point owned by `node` that resumes at `target`, then continue
  * - `jump target`
  * - `alt node`: emit `alt`
@@ -136,9 +139,9 @@ export interface Program {
   unicode: boolean
   /** How to test membership for the set atom at each node id, including literals the `i` flag folds. `undefined` for every other node. */
   sets: readonly (SetMatcher | undefined)[]
-  /** Whether a code unit is a word character, as `\w` and `\b` decide it under the pattern's flags. */
-  isWord: (unit: number) => boolean
-  /** Whether two characters are the same under the `i` flag. Equality without it. */
+  /** Whether a code unit is a word character, as `\w` and `\b` decide it with or without the `i` flag in effect. */
+  isWord: (unit: number, ignoreCase: boolean) => boolean
+  /** Whether two characters fold to the same one under the `i` flag, for the nodes that have it in effect. */
   sameCharacter: (a: number, b: number) => boolean
   /**
    * Number of registers the code uses. Group `g` of `parsed.groups` owns capture registers `2 * g` and `2 * g + 1`, holding the
@@ -157,19 +160,20 @@ export function compile(parsed: ParsedRegExp): Program {
     throw new UnsupportedError(unsupported.sort())
 
   const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
-  const ignoreCase = parsed.flags.ignoreCase
   const code: number[] = []
   const sets: (SetMatcher | undefined)[] = Array.from({ length: parsed.nodes.length })
-  const leafFlags = `${unicode ? 'u' : ''}${parsed.flags.dotAll ? 's' : ''}${ignoreCase ? 'i' : ''}`
-  const sameCharacter = ignoreCase
-    ? createCaseFolder(unicode)
-    : (a: number, b: number) => a === b
+  const sameCharacter = createCaseFolder(unicode)
   let scope = -1
   let backward = false
   let registers = 2 * (parsed.groups.length + 1)
   const id = (node: AST.Node) => parsed.ids.get(node)!
+  const flagsAt = (node: AST.Node) => parsed.flagsAt(node)
   const captureNumber = new Map<AST.CapturingGroup, number>()
   parsed.groups.forEach((group, index) => captureNumber.set(group, index + 1))
+
+  function leafFlags(flags: EffectiveFlags): string {
+    return `${unicode ? 'u' : ''}${flags.multiline ? 'm' : ''}${flags.dotAll ? 's' : ''}${flags.ignoreCase ? 'i' : ''}`
+  }
 
   /** Capture numbers of the groups that start and end inside `node`, as `[first, end)` with both `0` when there are none. */
   function capturesWithin(node: AST.Node): [number, number] {
@@ -186,8 +190,8 @@ export function compile(parsed: ParsedRegExp): Program {
     return [first, end]
   }
 
-  function leafTest(source: string): (codePoint: number) => boolean {
-    const regexp = new RegExp(`^(?:${source})$`, leafFlags)
+  function leafTest(source: string, flags: EffectiveFlags): (codePoint: number) => boolean {
+    const regexp = new RegExp(`^(?:${source})$`, leafFlags(flags))
     const cache = new Map<number, boolean>()
     return (codePoint) => {
       let accepted = cache.get(codePoint)
@@ -203,10 +207,14 @@ export function compile(parsed: ParsedRegExp): Program {
    * express.
    */
   function memberTest(node: AST.Character | AST.CharacterClassRange): (unit: number) => boolean {
-    if (node.type === 'Character')
-      return unit => sameCharacter(node.value, unit)
-    if (ignoreCase)
-      return leafTest(`[${node.raw}]`)
+    const flags = flagsAt(node)
+    if (node.type === 'Character') {
+      return flags.ignoreCase
+        ? unit => sameCharacter(node.value, unit)
+        : unit => unit === node.value
+    }
+    if (flags.ignoreCase)
+      return leafTest(`[${node.raw}]`, flags)
     return unit => unit >= node.min.value && unit <= node.max.value
   }
 
@@ -216,7 +224,7 @@ export function compile(parsed: ParsedRegExp): Program {
       case 'CharacterSet':
         return {
           node: nodeId,
-          has: leafTest(node.raw),
+          has: leafTest(node.raw, flagsAt(node)),
         }
       case 'Character':
       case 'CharacterClassRange':
@@ -232,7 +240,7 @@ export function compile(parsed: ParsedRegExp): Program {
   function compileSet(node: AST.CharacterSet | AST.CharacterClass) {
     if (node.type === 'CharacterSet') {
       sets[id(node)] = {
-        has: leafTest(node.raw),
+        has: leafTest(node.raw, flagsAt(node)),
         members: [],
       }
       return
@@ -281,7 +289,7 @@ export function compile(parsed: ParsedRegExp): Program {
       : Direction.forward
     switch (node.type) {
       case 'Character':
-        if (!ignoreCase) {
+        if (!flagsAt(node).ignoreCase) {
           code.push(Op.char, id(node), node.value, scope, direction)
           break
         }
@@ -300,11 +308,13 @@ export function compile(parsed: ParsedRegExp): Program {
         const candidates = node.ambiguous
           ? node.resolved
           : [node.resolved]
+        const flags = flagsAt(node)
         code.push(
           Op.backref,
           id(node),
           scope,
           direction,
+          flags.ignoreCase ? 1 : 0,
           candidates.length,
           ...candidates.map(group => captureNumber.get(group)!),
         )
@@ -312,12 +322,15 @@ export function compile(parsed: ParsedRegExp): Program {
       }
       case 'Assertion': {
         if (node.kind !== 'lookahead' && node.kind !== 'lookbehind') {
+          const flags = flagsAt(node)
+          const multiline = flags.multiline ? 1 : 0
+          const fold = flags.ignoreCase ? 1 : 0
           let test: number = Assert.start
           if (node.kind === 'word')
             test = node.negate ? Assert.notWord : Assert.word
           else if (node.kind === 'end')
             test = Assert.end
-          code.push(Op.assert, id(node), test, scope)
+          code.push(Op.assert, id(node), test, scope, multiline, fold)
           break
         }
         const negate = node.negate ? 1 : 0
@@ -370,13 +383,16 @@ export function compile(parsed: ParsedRegExp): Program {
 
   disjunction(parsed.pattern, parsed.pattern.alternatives)
   code.push(Op.accept)
+  const plain: EffectiveFlags = { ignoreCase: false, multiline: false, dotAll: false }
+  const word = leafTest('\\w', plain)
+  const foldedWord = leafTest('\\w', { ...plain, ignoreCase: true })
   return {
     parsed,
     code: Int32Array.from(code),
     unicode,
     registers,
     sets,
-    isWord: leafTest('\\w'),
+    isWord: (unit, ignoreCase) => (ignoreCase ? foldedWord : word)(unit),
     sameCharacter,
   }
 }

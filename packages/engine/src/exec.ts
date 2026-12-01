@@ -47,11 +47,15 @@ function isLineTerminator(unit: number): boolean {
   return unit === 10 || unit === 13 || unit === 0x2028 || unit === 0x2029
 }
 
+/** Equality of two characters, for a backreference that does not fold. */
+function sameUnit(a: number, b: number): boolean {
+  return a === b
+}
+
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
   const { code, parsed, sets, isWord, unicode, sameCharacter } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
-  const multiline = parsed.flags.multiline
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
   const requested = options.lastIndex ?? 0
   if (!(maxSteps >= 0))
@@ -98,14 +102,17 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   /**
    * Whether the text of a referenced group matches at `from`. Under `u` both sides compare character by character, so a
    * reference that would start between the two code units of a surrogate pair fails, and a group that captured half of a
-   * pair is not the pair at that position. Characters are compared under the `i` flag.
+   * pair is not the pair at that position. Characters fold when `fold` is set, which is the `i` flag in effect at the reference.
    */
-  function reference(text: string, from: number): boolean {
+  function reference(text: string, from: number, fold: boolean): boolean {
+    const same = fold
+      ? sameCharacter
+      : sameUnit
     if (from < 0 || from + text.length > length)
       return false
     if (!unicode) {
       for (let offset = 0; offset < text.length; offset++) {
-        if (!sameCharacter(input.charCodeAt(from + offset), text.charCodeAt(offset)))
+        if (!same(input.charCodeAt(from + offset), text.charCodeAt(offset)))
           return false
       }
       return true
@@ -116,7 +123,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
     for (const character of text) {
       const codePoint = character.codePointAt(0)!
       const other = charAt(position)
-      if (other === -1 || !sameCharacter(other, codePoint))
+      if (other === -1 || !same(other, codePoint))
         return false
       position += characterWidth(codePoint)
     }
@@ -233,6 +240,8 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         case Op.assert: {
           const node = code[pc + 1]!
           const test = code[pc + 2]!
+          const multiline = code[pc + 4] === 1
+          const fold = code[pc + 5] === 1
           let holds: boolean
           if (test === Assert.start) {
             holds = pos === 0 || (multiline && isLineTerminator(input.charCodeAt(pos - 1)))
@@ -241,13 +250,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
             holds = pos === length || (multiline && isLineTerminator(input.charCodeAt(pos)))
           }
           else {
-            const before = pos > 0 && isWord(input.charCodeAt(pos - 1))
-            const after = pos < length && isWord(input.charCodeAt(pos))
+            const before = pos > 0 && isWord(input.charCodeAt(pos - 1), fold)
+            const after = pos < length && isWord(input.charCodeAt(pos), fold)
             holds = (before !== after) === (test === Assert.word)
           }
           if (holds) {
             emit(EventKind.match, node, pos, pos)
-            pc += 4
+            pc += 6
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 3]!))
@@ -257,10 +266,10 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         }
         case Op.backref: {
           const node = code[pc + 1]!
-          const count = code[pc + 4]!
+          const count = code[pc + 5]!
           let group = 0
           for (let index = 0; index < count; index++) {
-            const candidate = code[pc + 5 + index]!
+            const candidate = code[pc + 6 + index]!
             if (regs[2 * candidate] !== -1) {
               group = candidate
               break
@@ -274,13 +283,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const from = backward
             ? pos - text.length
             : pos
-          if (reference(text, from)) {
+          if (reference(text, from, code[pc + 4] === 1)) {
             const next = backward
               ? from
               : from + text.length
             emit(EventKind.match, node, pos, next)
             pos = next
-            pc += 5 + count
+            pc += 6 + count
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))

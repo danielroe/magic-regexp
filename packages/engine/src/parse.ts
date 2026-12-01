@@ -4,6 +4,16 @@ import type { Feature } from './features'
 import { RegExpParser } from '@eslint-community/regexpp'
 import { detectFeatures } from './features'
 
+/** The modifier flags a `(?ims-ims:...)` group can change, as they stand at one node. */
+export interface EffectiveFlags {
+  /** Whether literals, classes, `\w`, `\b` and backreferences fold case. */
+  ignoreCase: boolean
+  /** Whether `^` and `$` also match beside a line terminator. */
+  multiline: boolean
+  /** Whether `.` matches a line terminator. */
+  dotAll: boolean
+}
+
 export interface ParsedRegExp {
   /** The pattern text. `start`/`end` of every node are UTF-16 offsets into this string. */
   source: string
@@ -15,6 +25,8 @@ export interface ParsedRegExp {
   /** Capturing groups in source order of their opening parenthesis. Capture number is index + 1. */
   groups: readonly AST.CapturingGroup[]
   features: ReadonlySet<Feature>
+  /** The `i`, `m` and `s` flags in effect at `node`: the pattern's flags with the modifiers of every enclosing group applied, innermost last. */
+  flagsAt: (node: AST.Node) => EffectiveFlags
 }
 
 /**
@@ -45,6 +57,37 @@ export function parse(source: string, flags = ''): ParsedRegExp {
       stack.push(children[i]!)
   }
 
+  const effective = new Map<AST.Node, EffectiveFlags>()
+
+  function flagsAt(node: AST.Node): EffectiveFlags {
+    const known = effective.get(node)
+    if (known)
+      return known
+    const enclosing: AST.Modifiers[] = []
+    let current: AST.Node | null = node
+    while (current && current.type !== 'Pattern') {
+      if (current.type === 'Group' && current.modifiers)
+        enclosing.push(current.modifiers)
+      current = current.parent
+    }
+    const flags: EffectiveFlags = {
+      ignoreCase: parsedFlags.ignoreCase,
+      multiline: parsedFlags.multiline,
+      dotAll: parsedFlags.dotAll,
+    }
+    for (let index = enclosing.length - 1; index >= 0; index--) {
+      const { add, remove } = enclosing[index]!
+      if (add.ignoreCase || remove?.ignoreCase)
+        flags.ignoreCase = add.ignoreCase
+      if (add.multiline || remove?.multiline)
+        flags.multiline = add.multiline
+      if (add.dotAll || remove?.dotAll)
+        flags.dotAll = add.dotAll
+    }
+    effective.set(node, flags)
+    return flags
+  }
+
   return {
     source,
     flags: parsedFlags,
@@ -53,6 +96,7 @@ export function parse(source: string, flags = ''): ParsedRegExp {
     ids,
     groups,
     features: detectFeatures(nodes, parsedFlags),
+    flagsAt,
   }
 }
 
