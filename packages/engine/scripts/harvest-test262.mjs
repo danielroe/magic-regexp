@@ -2,7 +2,7 @@
 //
 //   node scripts/harvest-test262.mjs [path/to/test262]
 //
-// Without a path, the pinned commit is downloaded from GitHub into the system temp directory.
+// Without a path, the pinned commit is downloaded from GitHub into a temporary directory that is removed afterwards.
 // Every test file in `directories` runs in a fresh realm whose RegExp records each exec call and each constructor call.
 // The tests' own assertions are ignored: the fixture stores inputs only, not expected results.
 //
@@ -11,7 +11,7 @@
 // `exec` lists `[source, flags, input, lastIndex]` for the exec calls it makes.
 
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative } from 'node:path'
 import process from 'node:process'
@@ -42,29 +42,25 @@ const maxSourceLength = 512
 const maxExecsPerFile = 64
 const timeout = 5000
 
-async function checkout() {
-  if (process.argv[2])
-    return process.argv[2]
-  const root = join(tmpdir(), `test262-${commit}`)
-  if (!existsSync(join(root, 'harness'))) {
-    const response = await fetch(`https://codeload.github.com/tc39/test262/tar.gz/${commit}`)
-    if (!response.ok)
-      throw new Error(`Download failed: ${response.status}`)
-    const archive = join(tmpdir(), `test262-${commit}.tar.gz`)
-    writeFileSync(archive, new Uint8Array(await response.arrayBuffer()))
-    mkdirSync(root, { recursive: true })
-    const paths = ['harness', 'LICENSE', ...directories].map(path => `test262-${commit}/${path}`)
-    const result = spawnSync('tar', [
-      '-xzf',
-      archive,
-      '-C',
-      root,
-      '--strip-components=1',
-      ...paths,
-    ], { stdio: 'inherit' })
-    if (result.status !== 0)
-      throw new Error('tar failed')
-  }
+async function download() {
+  const response = await fetch(`https://codeload.github.com/tc39/test262/tar.gz/${commit}`)
+  if (!response.ok)
+    throw new Error(`Download failed: ${response.status}`)
+  const root = mkdtempSync(join(tmpdir(), 'test262-'))
+  const paths = ['harness', 'LICENSE', ...directories].map(path => `test262-${commit}/${path}`)
+  const result = spawnSync('tar', [
+    '-xzf',
+    '-',
+    '-C',
+    root,
+    '--strip-components=1',
+    ...paths,
+  ], {
+    input: new Uint8Array(await response.arrayBuffer()),
+    stdio: ['pipe', 'inherit', 'inherit'],
+  })
+  if (result.status !== 0)
+    throw new Error('tar failed')
   return root
 }
 
@@ -174,7 +170,7 @@ function run(root, path, record) {
   }
 }
 
-const root = await checkout()
+const root = process.argv[2] ?? await download()
 const execs = new Map()
 const syntax = new Map()
 const tally = {}
@@ -229,4 +225,6 @@ for (const file of [
 
 const fixture = fileURLToPath(new URL('../test/fixtures/test262.ndjson', import.meta.url))
 writeFileSync(fixture, `${lines.join('\n')}\n`)
+if (!process.argv[2])
+  rmSync(root, { recursive: true })
 console.warn(`${syntax.size} patterns and ${execs.size} exec calls from test262@${commit.slice(0, 7)}`, tally, `${dropped} over the size limits`)
