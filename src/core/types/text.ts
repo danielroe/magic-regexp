@@ -29,6 +29,8 @@ type Prefix<Parts extends TextPart[], Text extends string>
 
 interface Next { 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 }
 
+interface HeadNext { 0: 1, 1: 2, 2: 3, 3: 4 }
+
 type Skipped = [unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]
 
 /** `Prefix` for a tuple of known length. It reads the first eight parts by index, which leaves the tuple as it is. */
@@ -50,6 +52,26 @@ type Walk<Parts extends TextPart[], Text extends string, I extends number>
     : never
 
 /**
+ * The text of the first four parts of a longer tuple, or that text in a one-element tuple while
+ * it is still open after them. It depends on those four parts only, so every tuple that starts with
+ * them shares it.
+ */
+type Head<Parts extends unknown[], Text extends string, I extends number>
+  = Text extends unknown
+    ? `${Text}\0` extends Text
+      ? Text
+      : I extends keyof HeadNext
+        ? Parts[I] extends infer Part
+          ? Part extends string
+            ? Head<Parts, `${Text}${Part}`, HeadNext[I]>
+            : Part extends [infer Alternatives extends string] ? Open<Open<Text, Alternatives>, string> : never
+          : never
+        : [Text]
+    : never
+
+type Resumed<Head, Parts extends TextPart[]> = Head extends [infer Text extends string] ? Walk<Parts, Text, 4> : Head
+
+/**
  * The type of the strings that a list of parts matches. It keeps the text up
  * to the first part that is not one literal, and widens the rest to `string`.
  */
@@ -59,7 +81,9 @@ export type TextOf<Parts extends TextPart[]> = Parts extends [string]
     ? Parts[0][0]
     : Parts extends [unknown, unknown, unknown, unknown, ...unknown[]]
       ? Parts['length'] extends infer Length
-        ? number extends Length ? Prefix<Parts, ''> : Walk<Parts, '', 0>
+        ? number extends Length
+          ? Prefix<Parts, ''>
+          : Length extends keyof Next ? Walk<Parts, '', 0> : Resumed<Head<[Parts[0], Parts[1], Parts[2], Parts[3]], '', 0>, Parts>
         : never
       : Prefix<Parts, ''>
 
