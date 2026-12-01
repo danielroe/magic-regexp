@@ -313,6 +313,7 @@ describe('trace', () => {
   it('rejects an event index outside the stored events', () => {
     const recorded = record('a', 'a')
     expect(() => eventAt(recorded, recorded.length)).toThrow(RangeError)
+    expect(() => eventAt(recorded, 0.5)).toThrow(RangeError)
   })
 })
 

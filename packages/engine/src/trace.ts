@@ -152,7 +152,7 @@ export function replay(trace: Trace, sink: EventSink): void {
 
 /** Decode the event at `index`. */
 export function eventAt(trace: Trace, index: number): TraceEvent {
-  if (index < 0 || index >= trace.length)
+  if (!Number.isInteger(index) || index < 0 || index >= trace.length)
     throw new RangeError(`No event at index ${index}`)
   const word = trace.events[index * WORDS]!
   const node = word >> 4
