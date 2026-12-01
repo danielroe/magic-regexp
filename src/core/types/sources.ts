@@ -53,13 +53,13 @@ type Part<Source> = Source extends string
   ? Sequence<EscapeExact<Source>, [], [Source]>
   : Source extends AnyInput ? Source[typeof STATE] : never
 
-type Joined2<A extends Sequence, B extends Sequence> = Sequence<`${A['value']}${B['value']}`, [...A['groups'], ...B['groups']], [...A['text'], ...B['text']]>
-type Joined3<A extends Sequence, B extends Sequence, C extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}`, [...A['groups'], ...B['groups'], ...C['groups']], [...A['text'], ...B['text'], ...C['text']]>
-type Joined4<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text']]>
-type Joined5<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text']]>
-type Joined6<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text']]>
-type Joined7<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence, G extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text'], ...G['text']]>
-type Joined8<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence, G extends Sequence, H extends Sequence> = Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}${H['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups'], ...H['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text'], ...G['text'], ...H['text']]>
+type Joined2<A extends Sequence, B extends Sequence> = A extends unknown ? B extends unknown ? Sequence<`${A['value']}${B['value']}`, [...A['groups'], ...B['groups']], [...A['text'], ...B['text']]> : never : never
+type Joined3<A extends Sequence, B extends Sequence, C extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}`, [...A['groups'], ...B['groups'], ...C['groups']], [...A['text'], ...B['text'], ...C['text']]> : never : never : never
+type Joined4<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text']]> : never : never : never : never
+type Joined5<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text']]> : never : never : never : never : never
+type Joined6<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text']]> : never : never : never : never : never : never
+type Joined7<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence, G extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? G extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text'], ...G['text']]> : never : never : never : never : never : never : never
+type Joined8<A extends Sequence, B extends Sequence, C extends Sequence, D extends Sequence, E extends Sequence, F extends Sequence, G extends Sequence, H extends Sequence> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? G extends unknown ? H extends unknown ? Sequence<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}${H['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups'], ...H['groups']], [...A['text'], ...B['text'], ...C['text'], ...D['text'], ...E['text'], ...F['text'], ...G['text'], ...H['text']]> : never : never : never : never : never : never : never : never
 
 interface Sequences<I extends unknown[]> {
   0: Sequence<'', [], []>
@@ -86,27 +86,65 @@ export type Sequenced<Inputs extends InputSource[]> = Inputs extends [string]
           ? Joined2<Joined8<Part<A>, Part<B>, Part<C>, Part<D>, Part<E>, Part<F>, Part<G>, Part<H>>, Sequenced<Rest>>
           : never
 
-interface Alternates<out V extends string, out G extends Group[]> {
+interface Alternates<out V extends string = string, out G extends Group[] = Group[]> {
   value: V
   groups: G
 }
 
-/**
- * The value (each alternative prefixed with `|`) and groups of a list of
- * alternatives. Every group is optional, because a match takes one alternative only.
- */
-export type Alternated<Inputs extends unknown[], V extends string, G extends Group[]>
+type AlternatedList<Inputs extends unknown[], V extends string, G extends Group[]>
   = Inputs extends [infer First, ...infer Rest]
     ? First extends string
-      ? Alternated<Rest, `${V}|${EscapeExact<First>}`, G>
+      ? AlternatedList<Rest, `${V}|${EscapeExact<First>}`, G>
       : First extends AnyInput
-        ? Alternated<Rest, `${V}|${First[typeof STATE]['value']}`, [...G, ...First[typeof STATE]['groups']]>
+        ? AlternatedList<Rest, `${V}|${First[typeof STATE]['value']}`, [...G, ...First[typeof STATE]['groups']]>
         : never
     : Inputs extends []
       ? Alternates<V, OptionalGroups<G>>
       : Inputs extends string[]
         ? Alternates<`${V}|${string}`, OptionalGroups<G>>
         : Alternates<`${V}|${string}`, OptionalGroups<[...G, ...Group[]]>>
+
+type Choice<Source> = Source extends string
+  ? Alternates<`|${EscapeExact<Source>}`, []>
+  : Source extends AnyInput ? Alternates<`|${Source[typeof STATE]['value']}`, Source[typeof STATE]['groups']> : never
+
+type Merged2<A extends Alternates, B extends Alternates> = A extends unknown ? B extends unknown ? Alternates<`${A['value']}${B['value']}`, [...A['groups'], ...B['groups']]> : never : never
+type Merged3<A extends Alternates, B extends Alternates, C extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}`, [...A['groups'], ...B['groups'], ...C['groups']]> : never : never : never
+type Merged4<A extends Alternates, B extends Alternates, C extends Alternates, D extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}${D['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups']]> : never : never : never : never
+type Merged5<A extends Alternates, B extends Alternates, C extends Alternates, D extends Alternates, E extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups']]> : never : never : never : never : never
+type Merged6<A extends Alternates, B extends Alternates, C extends Alternates, D extends Alternates, E extends Alternates, F extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups']]> : never : never : never : never : never : never
+type Merged7<A extends Alternates, B extends Alternates, C extends Alternates, D extends Alternates, E extends Alternates, F extends Alternates, G extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? G extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups']]> : never : never : never : never : never : never : never
+type Merged8<A extends Alternates, B extends Alternates, C extends Alternates, D extends Alternates, E extends Alternates, F extends Alternates, G extends Alternates, H extends Alternates> = A extends unknown ? B extends unknown ? C extends unknown ? D extends unknown ? E extends unknown ? F extends unknown ? G extends unknown ? H extends unknown ? Alternates<`${A['value']}${B['value']}${C['value']}${D['value']}${E['value']}${F['value']}${G['value']}${H['value']}`, [...A['groups'], ...B['groups'], ...C['groups'], ...D['groups'], ...E['groups'], ...F['groups'], ...G['groups'], ...H['groups']]> : never : never : never : never : never : never : never : never
+
+interface Choices<I extends unknown[]> {
+  0: Alternates<'', []>
+  1: Choice<I[0]>
+  2: Merged2<Choice<I[0]>, Choice<I[1]>>
+  3: Merged3<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>>
+  4: Merged4<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>, Choice<I[3]>>
+  5: Merged5<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>, Choice<I[3]>, Choice<I[4]>>
+  6: Merged6<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>, Choice<I[3]>, Choice<I[4]>, Choice<I[5]>>
+  7: Merged7<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>, Choice<I[3]>, Choice<I[4]>, Choice<I[5]>, Choice<I[6]>>
+  8: Merged8<Choice<I[0]>, Choice<I[1]>, Choice<I[2]>, Choice<I[3]>, Choice<I[4]>, Choice<I[5]>, Choice<I[6]>, Choice<I[7]>>
+}
+
+type Chosen<Inputs extends unknown[]> = Inputs['length'] extends keyof Choices<Inputs>
+  ? Choices<Inputs>[Inputs['length']]
+  : Inputs extends [infer A, infer B, infer C, infer D, infer E, infer F, infer G, infer H, ...infer Rest]
+    ? Merged2<Merged8<Choice<A>, Choice<B>, Choice<C>, Choice<D>, Choice<E>, Choice<F>, Choice<G>, Choice<H>>, Chosen<Rest>>
+    : never
+
+/**
+ * The value (each alternative prefixed with `|`) and groups of a list of
+ * alternatives. Every group is optional, because a match takes one alternative only.
+ */
+export type Alternated<Inputs extends unknown[], V extends string, G extends Group[]> = Inputs extends []
+  ? Alternates<V, OptionalGroups<G>>
+  : number extends Inputs['length']
+    ? AlternatedList<Inputs, V, G>
+    : Inputs['length'] extends 1 | 2 | 3
+      ? AlternatedList<Inputs, V, G>
+      : Alternates<`${V}${Chosen<Inputs>['value']}`, OptionalGroups<[...G, ...Chosen<Inputs>['groups']]>>
 
 export type AlternativeText<Inputs extends InputSource[]> = Inputs extends string[]
   ? Inputs[number]
