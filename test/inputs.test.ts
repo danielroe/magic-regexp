@@ -62,6 +62,64 @@ describe('inputs', () => {
     expect(new RegExp(input as any)).toMatchInlineSnapshot(`/\\[_a-f\\\\d\\]/`)
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[_a-f\\d]'>()
   })
+  it('escapes a character that a character class reserves under both u and v', () => {
+    for (const character of [
+      '(',
+      ')',
+      '[',
+      ']',
+      '{',
+      '}',
+      '/',
+      '|',
+      '-',
+      '\\',
+      '^',
+    ]) {
+      const input = charIn(character)
+      for (const flags of ['u', 'v'] as const) {
+        const anchored = new RegExp(`^(?:${input})$`, flags)
+        expect(anchored.test(character), `${input} under ${flags}`).toBe(true)
+        expect(anchored.test('a'), `${input} under ${flags}`).toBe(false)
+      }
+    }
+    expectTypeOf(extractRegExp(charIn('()'))).toEqualTypeOf<'[\\(\\)]'>()
+  })
+  it('escapes a punctuator that v mode reserves when it appears twice', () => {
+    for (const doubled of [
+      '&&',
+      '!!',
+      '##',
+      '..',
+      '**',
+      '++',
+      '??',
+      '::',
+      '~~',
+      '@@',
+    ]) {
+      const input = charIn(doubled)
+      const anchored = new RegExp(`^(?:${input})$`, 'v')
+      for (const character of doubled) {
+        expect(anchored.test(character), `${input} under v`).toBe(true)
+        expect(anchored.test('a'), `${input} under v`).toBe(false)
+      }
+    }
+    expectTypeOf(extractRegExp(charIn('&&'))).toEqualTypeOf<'[\\x26&]'>()
+  })
+  it('escapes a punctuator that starts a class member', () => {
+    const input = charIn('a&', '&b')
+    expect(input.toString()).toMatchInlineSnapshot(`"[a&\\x26b]"`)
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    for (const character of ['a', '&', 'b'])
+      expect(anchored.test(character), `${input} matches ${character}`).toBe(true)
+    expect(anchored.test('c')).toBe(false)
+
+    const negated = charNotIn('&', charIn('&x'))
+    for (const character of ['&', 'x'])
+      expect(new RegExp(`^(?:${negated})$`, 'v').test(character), `${negated} matches ${character}`).toBe(false)
+    expect(new RegExp(`^(?:${negated})$`, 'v').test('y')).toBe(true)
+  })
   it('charIn keeps a hyphen in a string a literal character', () => {
     const input = charIn('1-9')
     const anchored = new RegExp(`^(?:${input})$`)
@@ -395,8 +453,8 @@ describe('inputs', () => {
     expectTypeOf(extractRegExp(escaped)).toEqualTypeOf<'(?:\\(a\\)b)?'>()
 
     const charClass = maybe(charIn('()'), 'b')
-    expect(charClass.toString()).toMatchInlineSnapshot(`"(?:[()]b)?"`)
-    expectTypeOf(extractRegExp(charClass)).toEqualTypeOf<'(?:[()]b)?'>()
+    expect(charClass.toString()).toMatchInlineSnapshot(`"(?:[\\(\\)]b)?"`)
+    expectTypeOf(extractRegExp(charClass)).toEqualTypeOf<'(?:[\\(\\)]b)?'>()
 
     expect(maybe(anyOf('a', 'b')).toString()).toMatchInlineSnapshot(`"(?:a|b)?"`)
     expectTypeOf(extractRegExp(maybe(anyOf('a', 'b')))).toEqualTypeOf<'(?:a|b)?'>()

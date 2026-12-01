@@ -12,31 +12,13 @@ import { checkRoundTrip, snapshot } from './utils/roundtrip'
 const RUNS = Number(process.env.FC_RUNS) || 1000
 
 /**
- * The two converter bugs that are neither fixed nor on the unsupported list. Each is pinned by a
- * test below, so fixing one makes its pin fail and points back here to delete both.
+ * The one converter bug that is neither fixed nor on the unsupported list. It is pinned by a test
+ * below, so fixing it makes that pin fail and points back here to delete both.
  */
-function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'lone-word-boundary' | undefined {
-  let classEscape = false
+function knownBug({ source, flags }: RegexpPattern): 'lone-word-boundary' | undefined {
   let loneWordBoundary = false
-  let classes = 0
 
   visitRegExpAST(parsePattern(source, flags), {
-    onCharacterClassEnter() {
-      classes += 1
-    },
-    onCharacterClassLeave() {
-      classes -= 1
-    },
-    onExpressionCharacterClassEnter() {
-      classes += 1
-    },
-    onExpressionCharacterClassLeave() {
-      classes -= 1
-    },
-    onCharacterEnter(node) {
-      if (flags.includes('v') && classes > 0 && (node.value === 0x5B || node.value === 0x2F))
-        classEscape = true
-    },
     onQuantifierEnter(node) {
       const { element } = node
       if (element.type !== 'Group' || element.modifiers !== null || element.alternatives.length !== 1)
@@ -48,11 +30,7 @@ function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'lone-word
     },
   })
 
-  if (classEscape)
-    return 'class-escape'
-  if (loneWordBoundary)
-    return 'lone-word-boundary'
-  return undefined
+  return loneWordBoundary ? 'lone-word-boundary' : undefined
 }
 
 /**
@@ -109,17 +87,6 @@ describe('converter round trip', () => {
     }), { numRuns: RUNS })
   })
 
-  it('does not yet escape a bracket or a slash inside a v-mode character class', () => {
-    expect(checkRoundTrip('[\\[]', 'v')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('charIn(\'[\')'),
-    })
-    expect(checkRoundTrip('[\\/]', 'v')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('charIn(\'/\')'),
-    })
-  })
-
   it('does not yet wrap a quantified word boundary', () => {
     expect(checkRoundTrip('(?:(?:)\\b){0}')).toMatchObject({
       kind: 'mismatch',
@@ -133,8 +100,6 @@ describe('converter round trip', () => {
 
   it('skips every pinned counterexample', () => {
     for (const [source, flags] of [
-      ['[\\[]', 'v'],
-      ['[\\/]', 'v'],
       ['(?:(?:)\\b){0}', ''],
       ['(?:(?:)\\B){0}', ''],
     ])
@@ -153,6 +118,9 @@ describe('round trip check', () => {
       ['((?:ab)+)', ''],
       ['[\\s\\S]', ''],
       ['[^]', ''],
+      ['[\\[]', 'v'],
+      ['[\\/]', 'v'],
+      ['[a&]', 'v'],
     ])
       expect(checkRoundTrip(source, flags), `/${source}/${flags}`).toEqual({ kind: 'equivalent' })
   })

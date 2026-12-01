@@ -21,6 +21,34 @@ function quantify(inputs: InputSource[], quantifier: string) {
   return `${wrap(`${joined}`, kindOf(joined))}${quantifier}`
 }
 
+const CLASS_ESCAPE_RE = /[\\^\]()[{}/|-]/g
+const LEADING_PUNCTUATOR_RE = /^[&!#$%*+,.:;<=>?@~`]/
+const DOUBLED_PUNCTUATOR_RE = /([&!#$%*+,.:;<=>?@~`])\1/g
+
+function hexEscape(char: string) {
+  return `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`
+}
+
+/** Escapes every character that `v` mode reserves inside a character class or a `\q{...}` string. */
+function escapeSyntax(raw: string) {
+  return raw.replace(CLASS_ESCAPE_RE, '\\$&')
+}
+
+/** Breaks up any reserved punctuator that appears twice in a row. */
+function escapeDoubled(raw: string) {
+  return raw.replace(DOUBLED_PUNCTUATOR_RE, (pair, punctuator: string) => `${punctuator}${hexEscape(pair[1])}`)
+}
+
+/**
+ * Escapes a string for a character class or a `\q{...}` string, with a backslash on a syntax
+ * character and a hex escape on a punctuator: both are valid under `u` and `v`. A punctuator is
+ * escaped at the start of the string as well, so that a member can follow another member of the
+ * class without the two forming an operator.
+ */
+function escapeCharInput<T extends string>(raw: T): EscapeChar<T> {
+  return escapeDoubled(escapeSyntax(raw).replace(LEADING_PUNCTUATOR_RE, hexEscape)) as EscapeChar<T>
+}
+
 function createCharInput(raw: string): CharInput<string> {
   const input = buildInput(`[${raw}]`, 'atom')
   const nested = raw.startsWith('^')
@@ -28,16 +56,16 @@ function createCharInput(raw: string): CharInput<string> {
     : raw
   const from = (charFrom: string, charTo: string) => createCharInput(`${raw}${escapeCharInput(charFrom)}-${escapeCharInput(charTo)}`)
   const orChar = Object.assign((...members: CharMember[]) => createCharInput(`${raw}${escapeChars(members)}`), { from })
-  return Object.assign(input, { [SET]: nested, orChar, from })
+  return Object.assign(input, {
+    [SET]: nested,
+    orChar,
+    from,
+  })
 }
 
 /** An atom that is a character class, and the content it contributes as a member of another class. */
 function classInput<V extends string, C extends string>(value: V, content: C): Input<V, [], [string], 'atom'> & CharSet<C> {
   return Object.assign(buildInput(value, 'atom'), { [SET]: content })
-}
-
-function escapeCharInput<T extends string>(raw: T) {
-  return raw.replace(/[-\\^\]]/g, '\\$&') as EscapeChar<T>
 }
 
 function escapeChars(members: CharMember[]) {
