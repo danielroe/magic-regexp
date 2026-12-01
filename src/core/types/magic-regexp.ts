@@ -58,17 +58,36 @@ interface OutOfRange {
   readonly [index: number]: never
 }
 
-type Match<Groups extends Group[]>
+/** A group that a match can leave unset has no range either. */
+type Range<Text> = undefined extends Text ? [number, number] | undefined : [number, number]
+
+type CaptureRanges<Groups extends Group[]> = { [I in keyof Groups]: Range<Groups[I][1]> }
+
+/** The named ranges of `indices`, worked out for each member when `Groups` is a union. */
+type NamedRanges<Groups extends Group[]> = Groups extends unknown
+  ? [GroupNames<Groups>] extends [never] ? undefined : { [E in Groups[number] as E[0] & string]: Range<E[1]> }
+  : never
+
+/** The `indices` of a match made with the `d` flag: the whole match, then one range per capture group. */
+interface MatchIndices<Groups extends Group[]> {
+  readonly indices: readonly [[number, number], ...CaptureRanges<Groups>] & { groups: NamedRanges<Groups> }
+}
+
+type Match<Groups extends Group[], Flags extends Flag>
   = readonly [string, ...Captures<Groups>]
     & MatchProperties<Groups>
+    // `indices` needs `d`, and a pattern typed without flags may have none.
+    & ('d' extends Flags ? Flag extends Flags ? unknown : MatchIndices<Groups> : unknown)
     & (number extends Groups['length'] ? unknown : OutOfRange)
 
 /**
  * The result of a match with a `MagicRegExp`. When the pattern is typed as a
  * union of patterns, `groups` is typed for each member of the union. A capture
  * read by index is typed from the members that have a group at that index.
+ * `indices` is there when the pattern is typed with the `d` flag, with one range
+ * per capture group, `undefined` where a match can leave the group unset.
  */
-export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups']>
+export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups'], R[typeof MAGIC]['flags']>
 
 export type MatchResult<R extends AnyMagicRegExp>
   = R[typeof MAGIC]['flags'] extends Exclude<Flag, 'g'>

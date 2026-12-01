@@ -4,7 +4,7 @@ import type { Input, MagicRegExp, MagicRegExpMatchArray } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 
-import { anyOf, caseInsensitive, char, charIn, createRegExp, digit, exactly, global, maybe, multiline, oneOrMore } from '../src'
+import { anyOf, caseInsensitive, char, charIn, createRegExp, digit, exactly, global, maybe, multiline, oneOrMore, withIndices } from '../src'
 import { createInput } from '../src/core/internal'
 
 describe('magic-regexp', () => {
@@ -236,6 +236,36 @@ describe('inputs', () => {
     expect(first!.groups).toBeUndefined()
     expect(second!.groups).toEqual({ token: 'x' })
     expectTypeOf(first!.groups).toEqualTypeOf<{ token: 'x' } | undefined>()
+  })
+  it('types the indices of a match made with the d flag', () => {
+    const pattern = [
+      exactly('a').groupedAs('first'),
+      maybe(exactly('b').grouped()),
+    ] as const
+    const indexed = createRegExp(...pattern, [withIndices])
+    const match = 'ab'.match(indexed)
+
+    if (!match)
+      return expect(match).toBeTruthy()
+    expect([...match.indices]).toEqual([
+      [0, 2],
+      [0, 1],
+      [1, 2],
+    ])
+    expect(match.indices.groups).toEqual({
+      first: [0, 1],
+    })
+    expectTypeOf(match.indices[1]).toEqualTypeOf<[number, number]>()
+    expectTypeOf(match.indices[2]).toEqualTypeOf<[number, number] | undefined>()
+    expectTypeOf(match.indices.groups.first).toEqualTypeOf<[number, number]>()
+
+    const partial = indexed.exec('a')!
+    expect([...partial.indices]).toEqual([
+      [0, 1],
+      [0, 1],
+      undefined,
+    ])
+    expectTypeOf(partial.indices[2]).toEqualTypeOf<[number, number] | undefined>()
   })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(

@@ -9,12 +9,12 @@
   },
   "bench": {
     "and-chain-5.ts": {
-      "instantiations": 789,
-      "types": 699,
+      "instantiations": 816,
+      "types": 738,
       "symbols": 1308
     },
     "and-chain-20.ts": {
-      "instantiations": 1593,
+      "instantiations": 1634,
       "types": 1481,
       "symbols": 2546
     },
@@ -225,6 +225,11 @@
       "types": 6350,
       "symbols": 12860
     },
+    "t4-match-indices.ts": {
+      "instantiations": 4907,
+      "types": 2827,
+      "symbols": 5265
+    },
     "wide.ts": {
       "instantiations": 12301,
       "types": 4694,
@@ -232,9 +237,6 @@
     }
   },
   "pending": {
-    "t4-match-indices.ts": {
-      "instantiations": 6200
-    },
     "t6-infer-string.ts": {
       "instantiations": 17200
     },

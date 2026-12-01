@@ -2,7 +2,7 @@
 
 export type Flag = 'd' | 'g' | 'i' | 'm' | 's' | 'u' | 'v' | 'y'
 
-/** Generate indices for substring matches */
+/** Generate indices for substring matches, typed from the pattern's capture groups */
 export const withIndices = 'd'
 
 /** Case-insensitive search */
