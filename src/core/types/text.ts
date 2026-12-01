@@ -27,6 +27,28 @@ type Prefix<Parts extends TextPart[], Text extends string>
         : Parts extends [] ? Text : string
     : never
 
+interface Next { 0: 1, 1: 2, 2: 3, 3: 4, 4: 5, 5: 6, 6: 7, 7: 8 }
+
+type Skipped = [unknown, unknown, unknown, unknown, unknown, unknown, unknown, unknown]
+
+/** `Prefix` for a tuple of known length. It reads the first eight parts by index, which leaves the tuple as it is. */
+type Walk<Parts extends TextPart[], Text extends string, I extends number>
+  = Text extends unknown
+    ? `${Text}\0` extends Text
+      ? Text
+      : Parts['length'] extends I
+        ? Text
+        : I extends keyof Next
+          ? Parts[I] extends infer Part
+            ? Part extends string
+              ? Walk<Parts, `${Text}${Part}`, Next[I]>
+              : Part extends [infer Alternatives extends string]
+                ? Parts['length'] extends Next[I] ? Open<Text, Alternatives> : Open<Open<Text, Alternatives>, string>
+                : never
+            : never
+          : Parts extends [...Skipped, ...infer Rest extends TextPart[]] ? Prefix<Rest, Text> : never
+    : never
+
 /**
  * The type of the strings that a list of parts matches. It keeps the text up
  * to the first part that is not one literal, and widens the rest to `string`.
@@ -35,7 +57,11 @@ export type TextOf<Parts extends TextPart[]> = Parts extends [string]
   ? Parts[0]
   : Parts extends [[string]]
     ? Parts[0][0]
-    : Prefix<Parts, ''>
+    : Parts extends [unknown, unknown, unknown, unknown, ...unknown[]]
+      ? Parts['length'] extends infer Length
+        ? number extends Length ? Prefix<Parts, ''> : Walk<Parts, '', 0>
+        : never
+      : Prefix<Parts, ''>
 
 /** The part for an alternation whose alternatives match `Text`. */
 export type Alternatives<Text extends string> = string extends Text ? [string] : [[Text]]
