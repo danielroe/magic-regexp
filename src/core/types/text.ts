@@ -13,15 +13,19 @@ type Open<Text extends string, Part extends string> = Text extends unknown
   ? [`${Text}\0`] extends [Text] ? Text : `${Text}${Part}`
   : never
 
-/** Joins literal parts, and stops with a placeholder at the first part that is not one literal. */
+/** Joins parts until the text ends with a placeholder, which already matches whatever follows. */
 type Prefix<Parts extends TextPart[], Text extends string>
-  = Parts extends [infer Part, ...infer Rest extends TextPart[]]
-    ? Part extends string
-      ? string extends Part ? Open<Text, string> : Prefix<Rest, `${Text}${Part}`>
-      : Part extends [infer Alternatives extends string]
-        ? Rest extends [] ? Open<Text, Alternatives> : Open<Open<Text, Alternatives>, string>
-        : never
-    : Parts extends [] ? Text : string
+  = Text extends unknown
+    ? `${Text}\0` extends Text
+      ? Text
+      : Parts extends [infer Part, ...infer Rest extends TextPart[]]
+        ? Part extends string
+          ? Prefix<Rest, `${Text}${Part}`>
+          : Part extends [infer Alternatives extends string]
+            ? Rest extends [] ? Open<Text, Alternatives> : Open<Open<Text, Alternatives>, string>
+            : never
+        : Parts extends [] ? Text : string
+    : never
 
 /**
  * The type of the strings that a list of parts matches. It keeps the text up

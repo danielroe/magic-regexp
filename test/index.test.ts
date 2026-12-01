@@ -204,6 +204,15 @@ describe('inputs', () => {
     expectTypeOf(match[2]).toEqualTypeOf<undefined>()
     expectTypeOf(match[3]).toEqualTypeOf<string>()
   })
+  it('stops the text of a group at a placeholder that can match the rest', () => {
+    const start = 'a' as `a${string}`
+    const end = 'b' as `${string}b`
+    const regExp = createRegExp(exactly(start, end).groupedAs('value'))
+    const match = 'ab'.match(regExp)
+
+    expect(match?.groups.value).toBe('ab')
+    expectTypeOf(regExp.exec('ab')!.groups.value).toEqualTypeOf<`a${string}`>()
+  })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(
       exactly('foo|?').grouped(),
