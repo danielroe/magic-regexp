@@ -214,6 +214,30 @@ describe('inputs', () => {
     expect(anchored.test('m')).toBe(true)
     expect(anchored.test('q')).toBe(false)
   })
+  it('adds characters around a set operation through charIn', () => {
+    const input = charIn(charIn.from('a', 'z').notChar('aeiou'), '1')
+    expect(input.toString()).toMatchInlineSnapshot(`"[[[a-z]--[aeiou]]1]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[[[a-z]--[aeiou]]1]'>()
+    const anchored = new RegExp(`^(?:${input})$`, 'v')
+    expect(anchored.test('b')).toBe(true)
+    expect(anchored.test('1')).toBe(true)
+    expect(anchored.test('a')).toBe(false)
+  })
+  it('offers only set operations on a set operation', () => {
+    const operation = charIn.from('a', 'z').notChar('aeiou')
+    const chained = operation.andChar('bcdfg')
+    expect(chained.toString()).toMatchInlineSnapshot(`"[[[a-z]--[aeiou]]&&[bcdfg]]"`)
+    expectTypeOf(extractRegExp(chained)).toEqualTypeOf<'[[[a-z]--[aeiou]]&&[bcdfg]]'>()
+
+    for (const setOperation of [operation, chained]) {
+      // @ts-expect-error a set operation cannot add characters
+      expect(() => setOperation.orChar('b')).toThrow(TypeError)
+      // @ts-expect-error a set operation cannot add a range
+      expect(() => setOperation.from('a', 'b')).toThrow(TypeError)
+      // @ts-expect-error a set operation cannot add whole strings
+      expect(() => setOperation.orString('ab')).toThrow(TypeError)
+    }
+  })
   it('orString adds whole strings to a class', () => {
     const input = charIn('xyz').orString('abc', 'def')
     expect(input.toString()).toMatchInlineSnapshot(`"[xyz\\q{abc|def}]"`)

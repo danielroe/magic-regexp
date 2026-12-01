@@ -1,4 +1,4 @@
-import type { Alternation, CharInput, CharMember, CharSet, Input, Members, Optional, Repeated, STATE, UnicodeProperty } from './internal'
+import type { Alternation, CharInput, CharMember, CharSet, CharSetInput, Input, Members, Optional, Repeated, STATE, UnicodeProperty } from './internal'
 import type { EscapeChar } from './types/escape'
 import type { Alternated, AlternativeText, AnyInput, InputSource, Sequenced } from './types/sources'
 import type { Alternatives } from './types/text'
@@ -47,18 +47,33 @@ function escapeCharInput<T extends string>(raw: T): EscapeChar<T> {
   return escapeDoubled(escapeSyntax(raw).replace(LEADING_PUNCTUATOR_RE, hexEscape)) as EscapeChar<T>
 }
 
-function createCharInput(raw: string): CharInput<string> {
-  const input = buildInput(`[${raw}]`, 'atom')
-  const nested = raw.startsWith('^') || raw.startsWith('[')
+/** The content a class contributes as a member of another class: a negated class and a set expression keep their brackets. */
+function nestedContent(raw: string) {
+  return raw.startsWith('^') || raw.startsWith('[')
     ? `[${raw}]`
     : raw
+}
+
+function createSetInput(raw: string): CharSetInput<string> {
+  const input = buildInput(`[${raw}]`, 'atom')
+  const andChar = (...members: CharMember[]) => createSetInput(`[${raw}]&&[${escapeChars(members)}]`)
+  const notChar = (...members: CharMember[]) => createSetInput(`[${raw}]--[${escapeChars(members)}]`)
+  return Object.assign(input, {
+    [SET]: nestedContent(raw),
+    andChar,
+    notChar,
+  })
+}
+
+function createCharInput(raw: string): CharInput<string> {
+  const input = buildInput(`[${raw}]`, 'atom')
   const from = (charFrom: string, charTo: string) => createCharInput(`${raw}${escapeCharInput(charFrom)}-${escapeCharInput(charTo)}`)
-  const andChar = (...members: CharMember[]) => createCharInput(`[${raw}]&&[${escapeChars(members)}]`)
-  const notChar = (...members: CharMember[]) => createCharInput(`[${raw}]--[${escapeChars(members)}]`)
+  const andChar = (...members: CharMember[]) => createSetInput(`[${raw}]&&[${escapeChars(members)}]`)
+  const notChar = (...members: CharMember[]) => createSetInput(`[${raw}]--[${escapeChars(members)}]`)
   const orString = (...strings: string[]) => createCharInput(`${raw}\\q{${strings.map(value => escapeCharInput(value)).join('|')}}`)
   const orChar = Object.assign((...members: CharMember[]) => createCharInput(`${raw}${escapeChars(members)}`), { from })
   return Object.assign(input, {
-    [SET]: nested,
+    [SET]: nestedContent(raw),
     orChar,
     from,
     andChar,
