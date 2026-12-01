@@ -2,7 +2,7 @@ import type { MagicRegExp } from '../src'
 
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
-import { caseInsensitive, createRegExp, dotAll, multiline, unicodeSets } from '../src'
+import { caseInsensitive, createRegExp, dotAll, multiline, unicode, unicodeSets } from '../src'
 import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, raw, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
@@ -585,6 +585,31 @@ describe('inputs', () => {
     expect(not.wordBoundary.times.any().toString()).toMatchInlineSnapshot(`"(?:\\B)*"`)
     expectTypeOf(extractRegExp(not.wordBoundary.times.any())).toEqualTypeOf<'(?:\\B)*'>()
     expect(() => new RegExp(not.wordBoundary.times.any().toString())).not.toThrow()
+  })
+  it('groups a word boundary joined with an empty part before quantifying it', () => {
+    const boundary = exactly(exactly(''), wordBoundary)
+    expect(boundary.toString()).toMatchInlineSnapshot(`"\\b"`)
+    expect(boundary.times(0).toString()).toMatchInlineSnapshot(`"(?:\\b){0}"`)
+    expectTypeOf(extractRegExp(boundary.times(0))).toEqualTypeOf<'(?:\\b){0}'>()
+    expect(() => createRegExp(boundary.times(0))).not.toThrow()
+    expect(() => createRegExp(boundary.times(0), [unicode])).not.toThrow()
+
+    const negated = maybe('', not.wordBoundary)
+    expect(negated.toString()).toMatchInlineSnapshot(`"(?:\\B)?"`)
+    expectTypeOf(extractRegExp(negated)).toEqualTypeOf<'(?:\\B)?'>()
+    expect(() => createRegExp(negated, [unicodeSets])).not.toThrow()
+  })
+  it('groups a line anchor joined with an empty part before quantifying it', () => {
+    const start = exactly('', exactly('').at.lineStart())
+    expect(start.toString()).toMatchInlineSnapshot(`"^"`)
+    expect(start.times(0).toString()).toMatchInlineSnapshot(`"(?:^){0}"`)
+    expectTypeOf(extractRegExp(start.times(0))).toEqualTypeOf<'(?:^){0}'>()
+    expect(() => createRegExp(start.times(0))).not.toThrow()
+
+    const end = exactly('', exactly('').at.lineEnd())
+    expect(end.optionally().toString()).toMatchInlineSnapshot(`"(?:$)?"`)
+    expectTypeOf(extractRegExp(end.optionally())).toEqualTypeOf<'(?:$)?'>()
+    expect(() => createRegExp(end.optionally(), [unicode])).not.toThrow()
   })
   it('groups sibling groups before naming them', () => {
     const siblings = exactly(anyOf('a', 'b'), anyOf('1', '2'))

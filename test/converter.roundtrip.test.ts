@@ -1,8 +1,4 @@
-import type { AST } from '@eslint-community/regexpp'
-import type { RegexpPattern } from '@magic-regexp/regexp-arbitrary'
-
-import { visitRegExpAST } from '@eslint-community/regexpp'
-import { parsePattern, regexpArbitrary } from '@magic-regexp/regexp-arbitrary'
+import { regexpArbitrary } from '@magic-regexp/regexp-arbitrary'
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 
@@ -11,60 +7,6 @@ import { checkRoundTrip, snapshot } from './utils/roundtrip'
 
 const RUNS = Number(process.env.FC_RUNS) || 1000
 
-/**
- * The one converter bug that is neither fixed nor on the unsupported list. It is pinned by a test
- * below, so fixing it makes that pin fail and points back here to delete both.
- */
-function knownBug({ source, flags }: RegexpPattern): 'lone-word-boundary' | undefined {
-  let loneWordBoundary = false
-
-  visitRegExpAST(parsePattern(source, flags), {
-    onQuantifierEnter(node) {
-      const { element } = node
-      if (element.type !== 'Group' || element.modifiers !== null || element.alternatives.length !== 1)
-        return
-
-      const elements = element.alternatives[0].elements
-      if (elements.length > 1 && isLoneWordBoundary(elements))
-        loneWordBoundary = true
-    },
-  })
-
-  return loneWordBoundary ? 'lone-word-boundary' : undefined
-}
-
-/**
- * Whether the elements serialise to nothing but a word boundary. The converter joins such a
- * sequence into one `exactly(...)`, which it then reads as an atom, so a quantifier lands on the
- * `\b` itself.
- */
-function isLoneWordBoundary(elements: AST.Element[]): boolean {
-  let boundaries = 0
-
-  for (const element of elements) {
-    if (element.type === 'Assertion') {
-      if (element.kind !== 'word')
-        return false
-      boundaries += 1
-      continue
-    }
-
-    if (element.type === 'Group' && element.modifiers === null && element.alternatives.length === 1) {
-      const inner = element.alternatives[0].elements
-      if (inner.length === 0)
-        continue
-      if (inner.length === 1 && isLoneWordBoundary(inner)) {
-        boundaries += 1
-        continue
-      }
-    }
-
-    return false
-  }
-
-  return boundaries === 1
-}
-
 describe('converter round trip', () => {
   it('reports a listed unsupported construct or rebuilds an equivalent pattern', () => {
     // `safe` keeps every repetition bounded, and both sides are compared on inputs of at most 64
@@ -72,9 +14,6 @@ describe('converter round trip', () => {
     const arbitrary = regexpArbitrary({ depth: 3, safe: true })
 
     fc.assert(fc.property(arbitrary, (pattern) => {
-      if (knownBug(pattern) !== undefined)
-        return
-
       const label = `/${pattern.source}/${pattern.flags}`
       const outcome = checkRoundTrip(pattern.source, pattern.flags)
 
@@ -85,25 +24,6 @@ describe('converter round trip', () => {
 
       expect(outcome, label).toEqual({ kind: 'equivalent' })
     }), { numRuns: RUNS })
-  })
-
-  it('does not yet wrap a quantified word boundary', () => {
-    expect(checkRoundTrip('(?:(?:)\\b){0}')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('exactly(exactly(\'\'), wordBoundary).times(0)'),
-    })
-    expect(checkRoundTrip('(?:(?:)\\B){0}')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('exactly(exactly(\'\'), not.wordBoundary).times(0)'),
-    })
-  })
-
-  it('skips every pinned counterexample', () => {
-    for (const [source, flags] of [
-      ['(?:(?:)\\b){0}', ''],
-      ['(?:(?:)\\B){0}', ''],
-    ])
-      expect(knownBug({ source, flags }), `/${source}/${flags}`).toBeDefined()
   })
 })
 

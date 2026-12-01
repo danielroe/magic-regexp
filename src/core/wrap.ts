@@ -14,17 +14,24 @@ export type InputKind = 'atom' | 'quantified' | 'other'
  */
 export type Shape = InputKind | 'group' | 'repeated' | 'optional'
 
-/** Whether `Value` is one character, optionally escaped. */
-export type IsSingleChar<Value extends string> = StripEscapes<Value> extends `${infer Head}${infer Tail}`
-  ? Tail extends ''
-    ? Head extends '' ? false : true
+/** A zero-width assertion, which a quantifier has to wrap in a group rather than follow directly. */
+type Assertion = '\\b' | '\\B' | '^' | '$'
+
+/** Whether `Value` is one character, optionally escaped, that a quantifier can follow directly. */
+export type IsSingleChar<Value extends string> = [Value] extends [Assertion]
+  ? false
+  : StripEscapes<Value> extends `${infer Head}${infer Tail}`
+    ? Tail extends ''
+      ? Head extends '' ? false : true
+      : false
     : false
-  : false
 
 const SINGLE_CHAR_RE = /^\\?.$/s
 
+const ASSERTION_RE = /^(?:\\b|[$^])$/i
+
 export function isSingleChar(value: string) {
-  return SINGLE_CHAR_RE.test(value)
+  return SINGLE_CHAR_RE.test(value) && !ASSERTION_RE.test(value)
 }
 
 export function wrap(value: string, kind: InputKind) {
