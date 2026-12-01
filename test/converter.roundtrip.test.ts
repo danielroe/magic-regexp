@@ -207,14 +207,6 @@ describe('round trip check', () => {
 })
 
 describe('unsupported constructs', () => {
-  it('are listed once each', () => {
-    expect(new Set(UNSUPPORTED_CONSTRUCTS).size).toBe(UNSUPPORTED_CONSTRUCTS.length)
-  })
-
-  it('are all named by an example', () => {
-    expect(Object.keys(CONSTRUCT_EXAMPLES).sort()).toEqual([...UNSUPPORTED_CONSTRUCTS].sort())
-  })
-
   for (const construct of UNSUPPORTED_CONSTRUCTS) {
     it(`still reports ${construct}`, () => {
       const example = CONSTRUCT_EXAMPLES[construct]

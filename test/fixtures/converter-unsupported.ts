@@ -5,20 +5,7 @@ export interface UnsupportedExample {
   flags?: string
 }
 
-export const UNSUPPORTED_CONSTRUCTS = [
-  'assertion-placement',
-  'backreference-number',
-  'class-set-operation',
-  'class-string-disjunction',
-  'complex-character-class',
-  'lazy-quantifier',
-  'meta-character-escape',
-  'modifier',
-  'unicode-property',
-  'unicode-property-of-strings',
-] as const satisfies readonly UnsupportedConstruct[]
-
-export const CONSTRUCT_EXAMPLES: Record<(typeof UNSUPPORTED_CONSTRUCTS)[number], UnsupportedExample> = {
+export const CONSTRUCT_EXAMPLES: Record<UnsupportedConstruct, UnsupportedExample> = {
   'assertion-placement': { source: 'a^' },
   'backreference-number': { source: '(a)\\1' },
   'class-set-operation': { source: '[a&&b]', flags: 'v' },
@@ -30,3 +17,5 @@ export const CONSTRUCT_EXAMPLES: Record<(typeof UNSUPPORTED_CONSTRUCTS)[number],
   'unicode-property': { source: '\\p{Letter}', flags: 'u' },
   'unicode-property-of-strings': { source: '\\p{RGI_Emoji}', flags: 'v' },
 }
+
+export const UNSUPPORTED_CONSTRUCTS: readonly UnsupportedConstruct[] = Object.keys(CONSTRUCT_EXAMPLES) as UnsupportedConstruct[]
