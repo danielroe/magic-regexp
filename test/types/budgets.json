@@ -1,0 +1,227 @@
+{
+  "typescript": "5.9.3",
+  "guards": {
+    "any": true,
+    "hovers": true
+  },
+  "target": {
+    "instantiations": 96600
+  },
+  "bench": {
+    "and-chain-5.ts": {
+      "instantiations": 789,
+      "types": 699,
+      "symbols": 1308
+    },
+    "and-chain-20.ts": {
+      "instantiations": 1593,
+      "types": 1481,
+      "symbols": 2546
+    },
+    "and-chain-40.ts": {
+      "instantiations": 2313,
+      "types": 3121,
+      "symbols": 4226
+    },
+    "any-of-5.ts": {
+      "instantiations": 2397,
+      "types": 2031,
+      "symbols": 4067
+    },
+    "any-of-20.ts": {
+      "instantiations": 4401,
+      "types": 2760,
+      "symbols": 7886
+    },
+    "any-of-40.ts": {
+      "instantiations": 7773,
+      "types": 4082,
+      "symbols": 14028
+    },
+    "any-of-100.ts": {
+      "instantiations": 22689,
+      "types": 10448,
+      "symbols": 39654
+    },
+    "example-date.ts": {
+      "instantiations": 3351,
+      "types": 2286,
+      "symbols": 4604
+    },
+    "example-docs.ts": {
+      "instantiations": 5506,
+      "types": 3315,
+      "symbols": 8887
+    },
+    "example-email.ts": {
+      "instantiations": 2400,
+      "types": 1726,
+      "symbols": 3947
+    },
+    "example-semver.ts": {
+      "instantiations": 2874,
+      "types": 1960,
+      "symbols": 4711
+    },
+    "example-time.ts": {
+      "instantiations": 4682,
+      "types": 2902,
+      "symbols": 6809
+    },
+    "example-url.ts": {
+      "instantiations": 7333,
+      "types": 3651,
+      "symbols": 13575
+    },
+    "flags.ts": {
+      "instantiations": 3812,
+      "types": 2823,
+      "symbols": 4508
+    },
+    "match-usage-5.ts": {
+      "instantiations": 1339,
+      "types": 1145,
+      "symbols": 2593
+    },
+    "match-usage-20.ts": {
+      "instantiations": 1417,
+      "types": 1190,
+      "symbols": 2629
+    },
+    "match-usage-40.ts": {
+      "instantiations": 1521,
+      "types": 1250,
+      "symbols": 2677
+    },
+    "named-groups-5.ts": {
+      "instantiations": 1707,
+      "types": 1204,
+      "symbols": 3505
+    },
+    "named-groups-20.ts": {
+      "instantiations": 3405,
+      "types": 1956,
+      "symbols": 7592
+    },
+    "named-groups-40.ts": {
+      "instantiations": 6019,
+      "types": 3475,
+      "symbols": 13902
+    },
+    "named-groups-100.ts": {
+      "instantiations": 16261,
+      "types": 11267,
+      "symbols": 38468
+    },
+    "nested-groups-5.ts": {
+      "instantiations": 1286,
+      "types": 956,
+      "symbols": 2908
+    },
+    "nested-groups-20.ts": {
+      "instantiations": 4228,
+      "types": 2072,
+      "symbols": 9742
+    },
+    "nested-groups-40.ts": {
+      "instantiations": 9109,
+      "types": 4221,
+      "symbols": 20090
+    },
+    "quantifier-nesting-5.ts": {
+      "instantiations": 1990,
+      "types": 1685,
+      "symbols": 3047
+    },
+    "quantifier-nesting-20.ts": {
+      "instantiations": 3232,
+      "types": 1921,
+      "symbols": 5053
+    },
+    "quantifier-nesting-40.ts": {
+      "instantiations": 4884,
+      "types": 2235,
+      "symbols": 7717
+    }
+  },
+  "fixtures": {
+    "groups.ts": {
+      "instantiations": 33315,
+      "types": 11788,
+      "symbols": 28830
+    },
+    "inputs.ts": {
+      "instantiations": 31549,
+      "types": 9745,
+      "symbols": 23108
+    },
+    "issue-25.ts": {
+      "instantiations": 8398,
+      "types": 3746,
+      "symbols": 8277
+    },
+    "issue-233.ts": {
+      "instantiations": 12520,
+      "types": 5208,
+      "symbols": 15262
+    },
+    "issue-235.ts": {
+      "instantiations": 20206,
+      "types": 6893,
+      "symbols": 23337
+    },
+    "lookarounds.ts": {
+      "instantiations": 16750,
+      "types": 6555,
+      "symbols": 13651
+    },
+    "match.ts": {
+      "instantiations": 17702,
+      "types": 6350,
+      "symbols": 12860
+    },
+    "wide.ts": {
+      "instantiations": 12301,
+      "types": 4694,
+      "symbols": 10101
+    }
+  },
+  "pending": {
+    "a1-lazy-quantifiers.ts": {
+      "instantiations": 26100
+    },
+    "a2-unicode-properties.ts": {
+      "instantiations": 13000
+    },
+    "a3-set-operations.ts": {
+      "instantiations": 8200
+    },
+    "a4-inline-modifiers.ts": {
+      "instantiations": 16400
+    },
+    "a5-raw.ts": {
+      "instantiations": 16700
+    },
+    "a6-character-classes.ts": {
+      "instantiations": 13600
+    },
+    "a7-any-char.ts": {
+      "instantiations": 8300
+    },
+    "a8-stateful-test.ts": {
+      "instantiations": 2200
+    },
+    "c4-grouped-quantified.ts": {
+      "instantiations": 28900
+    },
+    "t4-match-indices.ts": {
+      "instantiations": 6200
+    },
+    "t6-infer-string.ts": {
+      "instantiations": 17200
+    },
+    "x2-infer-groups.ts": {
+      "instantiations": 7000
+    }
+  }
+}

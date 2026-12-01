@@ -77,7 +77,7 @@ describe('inputs', () => {
 
     const nestedInputWithGroup = maybe(exactly('foo').groupedAs('groupName'))
     expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
-      MagicRegExp<'/(?<groupName>foo)?/', 'groupName', ['(?<groupName>foo)'], never>
+      MagicRegExp<'/(?<groupName>foo)?/', [['groupName', 'foo' | undefined]], never, [string]>
     >()
 
     const multi = maybe('foo', input.groupedAs('groupName'), 'bar')
@@ -95,7 +95,7 @@ describe('inputs', () => {
 
     const nestedInputWithGroup = oneOrMore(exactly('foo').groupedAs('groupName'))
     expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
-      MagicRegExp<'/(?<groupName>foo)+/', 'groupName', ['(?<groupName>foo)'], never>
+      MagicRegExp<'/(?<groupName>foo)+/', [['groupName', 'foo']], never, [string]>
     >()
 
     const multi = oneOrMore('foo', input.groupedAs('groupName'), 'bar')
@@ -116,9 +116,9 @@ describe('inputs', () => {
     expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
       MagicRegExp<
         '/(?<groupName>(foo)?bar)/',
-        'groupName',
-        ['(?<groupName>(foo)?bar)', '(foo)'],
-        never
+        [['groupName', string], [null, string | undefined]],
+        never,
+        [string, 'bar']
       >
     >()
 
@@ -331,7 +331,7 @@ describe('chained inputs', () => {
     )
     expectTypeOf(
       extractRegExp(multi),
-    ).toEqualTypeOf<'(?:ab|foo(?<groupName>\\?)(?:bar|test\\.js))'>()
+    ).toEqualTypeOf<'(?:ab|foo|(?<groupName>\\?)|(?:bar|test\\.js))'>()
   })
   it('after', () => {
     const val = input.after('test.js')

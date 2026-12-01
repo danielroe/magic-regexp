@@ -42,6 +42,7 @@
     "prepublishOnly": "pnpm lint && pnpm test",
     "release": "bumpp",
     "test": "vitest run",
+    "test:budget": "node scripts/type-budget.mts",
     "test:coverage": "vitest run --coverage",
     "test:types": "tsc --noEmit"
   },

@@ -1,0 +1,138 @@
+{
+  "version": "0.11.2",
+  "commit": "2671d33",
+  "typescript": "5.9.3",
+  "bench": {
+    "and-chain-5.ts": {
+      "instantiations": 6591,
+      "types": 2385,
+      "symbols": 3435
+    },
+    "and-chain-20.ts": {
+      "instantiations": 7757,
+      "types": 2629,
+      "symbols": 4195
+    },
+    "and-chain-40.ts": {
+      "instantiations": 8877,
+      "types": 2869,
+      "symbols": 4535
+    },
+    "any-of-5.ts": {
+      "instantiations": 7211,
+      "types": 2552,
+      "symbols": 4855
+    },
+    "any-of-20.ts": {
+      "instantiations": 9665,
+      "types": 3125,
+      "symbols": 8386
+    },
+    "any-of-40.ts": {
+      "instantiations": 13637,
+      "types": 4239,
+      "symbols": 14144
+    },
+    "any-of-100.ts": {
+      "error": "TS2589 TS2589"
+    },
+    "example-date.ts": {
+      "instantiations": 7198,
+      "types": 2664,
+      "symbols": 5180
+    },
+    "example-docs.ts": {
+      "instantiations": 10678,
+      "types": 3871,
+      "symbols": 9779
+    },
+    "example-email.ts": {
+      "instantiations": 7280,
+      "types": 2555,
+      "symbols": 5023
+    },
+    "example-semver.ts": {
+      "instantiations": 7567,
+      "types": 2777,
+      "symbols": 5642
+    },
+    "example-time.ts": {
+      "instantiations": 7996,
+      "types": 2710,
+      "symbols": 6244
+    },
+    "example-url.ts": {
+      "instantiations": 12343,
+      "types": 4230,
+      "symbols": 14352
+    },
+    "flags.ts": {
+      "instantiations": 10332,
+      "types": 4367,
+      "symbols": 8371
+    },
+    "match-usage-5.ts": {
+      "instantiations": 6871,
+      "types": 2827,
+      "symbols": 4835
+    },
+    "match-usage-20.ts": {
+      "instantiations": 6880,
+      "types": 2836,
+      "symbols": 4844
+    },
+    "match-usage-40.ts": {
+      "instantiations": 6892,
+      "types": 2848,
+      "symbols": 4856
+    },
+    "named-groups-5.ts": {
+      "instantiations": 7099,
+      "types": 2645,
+      "symbols": 4839
+    },
+    "named-groups-20.ts": {
+      "instantiations": 8554,
+      "types": 3350,
+      "symbols": 8649
+    },
+    "named-groups-40.ts": {
+      "instantiations": 10844,
+      "types": 4640,
+      "symbols": 14429
+    },
+    "named-groups-100.ts": {
+      "error": "TS2589"
+    },
+    "nested-groups-5.ts": {
+      "instantiations": 6441,
+      "types": 2442,
+      "symbols": 3513
+    },
+    "nested-groups-20.ts": {
+      "instantiations": 8153,
+      "types": 3335,
+      "symbols": 5045
+    },
+    "nested-groups-40.ts": {
+      "instantiations": 10246,
+      "types": 5193,
+      "symbols": 7264
+    },
+    "quantifier-nesting-5.ts": {
+      "instantiations": 6751,
+      "types": 2432,
+      "symbols": 4130
+    },
+    "quantifier-nesting-20.ts": {
+      "instantiations": 8356,
+      "types": 2714,
+      "symbols": 6101
+    },
+    "quantifier-nesting-40.ts": {
+      "instantiations": 10496,
+      "types": 3090,
+      "symbols": 8729
+    }
+  }
+}
