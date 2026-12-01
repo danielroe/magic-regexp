@@ -67,7 +67,7 @@ interface Sequences<I extends unknown[]> {
   8: Joined8<Part<I[0]>, Part<I[1]>, Part<I[2]>, Part<I[3]>, Part<I[4]>, Part<I[5]>, Part<I[6]>, Part<I[7]>>
 }
 
-/** Joins inputs into one sequence. A lone input needs no joining. */
+/** Joins inputs into one sequence. A lone input needs no joining, except one left over after the first eight, which is a part like the others. */
 export type Sequenced<Inputs extends InputSource[]> = Inputs extends [string]
   ? Sequence<EscapeExact<Inputs[0]>, [], Inputs>
   : Inputs extends [AnyInput]
@@ -77,7 +77,7 @@ export type Sequenced<Inputs extends InputSource[]> = Inputs extends [string]
       : Inputs['length'] extends keyof Sequences<Inputs>
         ? Sequences<Inputs>[Inputs['length']]
         : Inputs extends [infer A, infer B, infer C, infer D, infer E, infer F, infer G, infer H, ...infer Rest extends InputSource[]]
-          ? Joined2<Joined8<Part<A>, Part<B>, Part<C>, Part<D>, Part<E>, Part<F>, Part<G>, Part<H>>, Sequenced<Rest>>
+          ? Joined2<Joined8<Part<A>, Part<B>, Part<C>, Part<D>, Part<E>, Part<F>, Part<G>, Part<H>>, Rest extends [infer Last] ? Part<Last> : Sequenced<Rest>>
           : never
 
 interface Alternates<out V extends string = string, out G extends Group[] = Group[]> {
