@@ -160,9 +160,14 @@
       "types": 3435,
       "symbols": 8231
     },
+    "a4-inline-modifiers.ts": {
+      "instantiations": 13099,
+      "types": 4893,
+      "symbols": 11274
+    },
     "a6-character-classes.ts": {
-      "instantiations": 6223,
-      "types": 2101,
+      "instantiations": 6392,
+      "types": 2209,
       "symbols": 8389
     },
     "a7-any-char.ts": {
@@ -217,9 +222,6 @@
     }
   },
   "pending": {
-    "a4-inline-modifiers.ts": {
-      "instantiations": 16400
-    },
     "a5-raw.ts": {
       "instantiations": 16700
     },

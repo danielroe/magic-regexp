@@ -2,7 +2,7 @@ import type { MagicRegExp } from '../src'
 
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
-import { createRegExp, unicodeSets } from '../src'
+import { caseInsensitive, createRegExp, dotAll, multiline, unicodeSets } from '../src'
 import { anyChar, anyOf, carriageReturn, char, charIn, charNotIn, digit, exactly, letter, linefeed, maybe, not, oneOrMore, tab, unicodeProperty, whitespace, word, wordBoundary, wordChar } from '../src/core/inputs'
 import { extractRegExp } from './utils'
 
@@ -809,6 +809,68 @@ describe('chained inputs', () => {
   it('fewest matches as few times as possible', () => {
     const regexp = createRegExp('<', oneOrMore.fewest(char).groupedAs('tag'), '>')
     expect('<a><b>'.match(regexp)?.groups).toEqual({ tag: 'a' })
+  })
+  it('with', () => {
+    const val = exactly('foo').with('i')
+    expect(val.toString()).toMatchInlineSnapshot(`"(?i:foo)"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'(?i:foo)'>()
+    expect(createRegExp(val).test('FOO')).toBe(true)
+
+    const ordered = exactly('foo').with(dotAll, caseInsensitive, multiline)
+    expect(ordered.toString()).toMatchInlineSnapshot(`"(?ims:foo)"`)
+    expectTypeOf(extractRegExp(ordered)).toEqualTypeOf<'(?ims:foo)'>()
+
+    const dot = exactly('a').and(char).with(dotAll)
+    expect(createRegExp(dot).test('a\n')).toBe(true)
+  })
+  it('without', () => {
+    const val = exactly('a').without(caseInsensitive)
+    expect(val.toString()).toMatchInlineSnapshot(`"(?-i:a)"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'(?-i:a)'>()
+
+    const regexp = createRegExp(val, exactly('b'), [caseInsensitive])
+    expect(regexp.test('aB')).toBe(true)
+    expect(regexp.test('Ab')).toBe(false)
+  })
+  it('nests a modifier group inside another one', () => {
+    const val = exactly('foo').with('i').without('s')
+    expect(val.toString()).toMatchInlineSnapshot(`"(?-s:(?i:foo))"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'(?-s:(?i:foo))'>()
+    expect(createRegExp(val).test('FOO')).toBe(true)
+  })
+  it('keeps a modifier group when the input is grouped or quantified', () => {
+    const grouped = exactly('foo').with('i').grouped()
+    expect(grouped.toString()).toMatchInlineSnapshot(`"((?i:foo))"`)
+    expectTypeOf(extractRegExp(grouped)).toEqualTypeOf<'((?i:foo))'>()
+    expect(createRegExp(grouped).exec('FOO')?.[1]).toBe('FOO')
+
+    const named = exactly('foo').with('m').groupedAs('name')
+    expect(named.toString()).toMatchInlineSnapshot(`"(?<name>(?m:foo))"`)
+    expect(createRegExp(named).exec('foo')?.groups).toEqual({ name: 'foo' })
+
+    const optional = exactly('foo').with('i').optionally()
+    expect(optional.toString()).toMatchInlineSnapshot(`"(?i:foo)?"`)
+    expectTypeOf(extractRegExp(optional)).toEqualTypeOf<'(?i:foo)?'>()
+
+    const withoutOptional = exactly('foo').without('i').optionally()
+    expect(withoutOptional.toString()).toMatchInlineSnapshot(`"(?-i:foo)?"`)
+    expectTypeOf(extractRegExp(withoutOptional)).toEqualTypeOf<'(?-i:foo)?'>()
+  })
+  it('needs a flag to modify', () => {
+    // @ts-expect-error a modifier group needs at least one flag
+    expect(() => exactly('foo').with()).toThrow(TypeError)
+    // @ts-expect-error a modifier group needs at least one flag
+    expect(() => exactly('foo').without()).toThrow(TypeError)
+    // @ts-expect-error only `i`, `m` and `s` can change inside a pattern
+    expect(() => exactly('foo').with('g')).toThrow(TypeError)
+  })
+  it('widens the text of the input and its groups when i is turned on', () => {
+    const val = anyOf('a', 'b').groupedAs('letter').with(caseInsensitive)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'(?i:(?<letter>a|b))'>()
+
+    const match = createRegExp(val).exec('A')!
+    expect(match.groups).toEqual({ letter: 'A' })
+    expectTypeOf(match.groups.letter).toEqualTypeOf<string>()
   })
   it('as', () => {
     const val = input.as('test')

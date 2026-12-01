@@ -295,6 +295,22 @@ describe('basic', () => {
     // @ts-expect-error needs a capturing group name
     expect(convert(/(?<\u{03C0}>x)/u)).toMatchInlineSnapshot(`"exactly('x').as('π'), [unicode]"`)
   })
+
+  it('modifiers', () => {
+    expect(convert(/(?i:a)/)).toMatchInlineSnapshot(`"exactly('a').with('i')"`)
+    expect(convert(/(?-i:a)/)).toMatchInlineSnapshot(`"exactly('a').without('i')"`)
+    expect(convert(/(?i-:a)/)).toMatchInlineSnapshot(`"exactly('a').with('i')"`)
+    expect(convert(/(?im-s:ab)/)).toMatchInlineSnapshot(`"exactly('ab').with('i', 'm').without('s')"`)
+    expect(convert(/(?sim:ab)/)).toMatchInlineSnapshot(`"exactly('ab').with('i', 'm', 's')"`)
+    expect(convert(/(?i:)/)).toMatchInlineSnapshot(`"exactly('').with('i')"`)
+  })
+
+  it('modifiers around groups and quantifiers', () => {
+    expect(convert(/(?i:(a))/)).toMatchInlineSnapshot(`"exactly('a').grouped().with('i')"`)
+    expect(convert(/(?i:ab)+/)).toMatchInlineSnapshot(`"oneOrMore(exactly('ab').with('i'))"`)
+    expect(convert(/(?m:a(?-s:b))/)).toMatchInlineSnapshot(`"exactly('a', exactly('b').without('s')).with('m')"`)
+    expect(convert(/a(?i:b)c/)).toMatchInlineSnapshot(`"'a', exactly('b').with('i'), 'c'"`)
+  })
 })
 
 describe('generated code', () => {

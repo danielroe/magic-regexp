@@ -1,5 +1,5 @@
 import type { EscapeChar } from './types/escape'
-import type { Group, GroupNames, OptionalGroups, UnmatchedGroups } from './types/groups'
+import type { Group, GroupNames, OptionalGroups, UnmatchedGroups, WideGroups } from './types/groups'
 import type { Alternated, AlternativeText, AnyInput, InputSource, InputState, Sequenced } from './types/sources'
 import type { Alternatives, TextOf, TextPart } from './types/text'
 import type { UnicodeBinaryProperty, UnicodeGeneralCategory, UnicodeScript } from './types/unicode'
@@ -99,6 +99,10 @@ interface At<V extends string, G extends Group[], T extends TextPart[]> {
   lineEnd: () => Input<`${V}$`, G, T, 'other'>
 }
 
+type ModifierFlag = 'i' | 'm' | 's'
+
+type Modifiers<Flags extends ModifierFlag> = `${'i' extends Flags ? 'i' : ''}${'m' extends Flags ? 'm' : ''}${'s' extends Flags ? 's' : ''}`
+
 export interface Input<
   out V extends string = string,
   out G extends Group[] = Group[],
@@ -177,6 +181,22 @@ export interface Input<
     /** match as few times as possible */
     fewest: () => Optional<V, G, K, '??'>
   }
+  /**
+   * this turns flags on for the input so far, in a modifier group: `exactly('foo').with(caseInsensitive)` is `(?i:foo)`. Inline modifiers need an engine with ES2025 support. Turning `i` on widens the input and every group inside it to `string`
+   * @example
+   * exactly('foo').with(multiline, dotAll) // => /(?ms:foo)/
+   * @argument flags - `caseInsensitive`, `multiline` or `dotAll`, or their letters
+   */
+  with: <Flags extends [ModifierFlag, ...ModifierFlag[]]>(...flags: Flags) => 'i' extends Flags[number]
+    ? Input<`(?${Modifiers<Flags[number]>}:${V})`, WideGroups<G>, [string], 'atom'>
+    : Input<`(?${Modifiers<Flags[number]>}:${V})`, G, T, 'atom'>
+  /**
+   * this turns flags off for the input so far, in a modifier group: `exactly('foo').without(caseInsensitive)` is `(?-i:foo)`. Inline modifiers need an engine with ES2025 support
+   * @example
+   * exactly('foo').without(caseInsensitive) // => /(?-i:foo)/
+   * @argument flags - `caseInsensitive`, `multiline` or `dotAll`, or their letters
+   */
+  without: <Flags extends [ModifierFlag, ...ModifierFlag[]]>(...flags: Flags) => Input<`(?-${Modifiers<Flags[number]>}:${V})`, G, T, 'atom'>
   toString: () => string
 }
 
@@ -265,6 +285,13 @@ export interface UnicodeProperty<out Escape extends 'p' | 'P'> {
   <Key extends 'General_Category' | 'gc', Value extends UnicodeGeneralCategory>(key: Key, value: Value): Input<`\\${Escape}{${Key}=${Value}}`, [], [string], 'atom'> & CharSet<`\\${Escape}{${Key}=${Value}}`>
 }
 
+function modifierFlags(flags: string[]) {
+  const modifier = [...'ims'].filter(flag => flags.includes(flag)).join('')
+  if (!modifier)
+    throw new TypeError('a modifier group needs one of the flags `i`, `m` or `s`')
+  return modifier
+}
+
 export function kindOf(input: AnyInput): InputKind {
   return input[KIND]
 }
@@ -324,6 +351,8 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
       lineStart: () => buildInput(`^${s}`),
       lineEnd: () => buildInput(`${s}$`),
     },
+    with: (...flags: string[]) => buildInput(`(?${modifierFlags(flags)}:${s})`, 'atom'),
+    without: (...flags: string[]) => buildInput(`(?-${modifierFlags(flags)}:${s})`, 'atom'),
   }
 }
 

@@ -20,7 +20,6 @@ const cases: Array<{ source: string, flags?: string, construct: string }> = [
   { source: '[a\\t-z]', construct: 'complex-character-class' },
   { source: '(a)\\1', construct: 'backreference-number' },
   { source: '(a)|\\1', construct: 'backreference-number' },
-  { source: '(?i:a)', construct: 'modifier' },
   { source: 'a^', construct: 'assertion-placement' },
   { source: '$a', construct: 'assertion-placement' },
   { source: '(?=a)b', construct: 'assertion-placement' },

@@ -16,7 +16,6 @@ export type UnsupportedConstruct
   = | 'backreference-number'
     | 'complex-character-class'
     | 'meta-character-escape'
-    | 'modifier'
     | 'assertion-placement'
 
 class UnsupportedConstructError extends Error {
@@ -402,6 +401,23 @@ function buildAssertion(node: Assertion): string {
   }
 }
 
+function modifierArguments(raw: string): string {
+  return [...'ims'].filter(flag => raw.includes(flag)).map(flag => `'${flag}'`).join(', ')
+}
+
+function buildGroup(node: AST.Group): string {
+  let result = chain(buildAlternatives(node.alternatives))
+  const { modifiers } = node
+  if (modifiers === null)
+    return result
+
+  if (modifiers.add.raw)
+    result = chain(result, `with(${modifierArguments(modifiers.add.raw)})`)
+  if (modifiers.remove?.raw)
+    result = chain(result, `without(${modifierArguments(modifiers.remove.raw)})`)
+  return result
+}
+
 function buildElement(element: Element): string {
   switch (element.type) {
     case 'Assertion':
@@ -433,9 +449,7 @@ function buildElement(element: Element): string {
       return buildSetExpression(element)
 
     case 'Group':
-      if (element.modifiers)
-        unsupported('modifier', `Unsupported inline modifiers: ${element.modifiers.raw}`)
-      return chain(buildAlternatives(element.alternatives))
+      return buildGroup(element)
 
     case 'Quantifier':
       return buildQuantifier(element)
