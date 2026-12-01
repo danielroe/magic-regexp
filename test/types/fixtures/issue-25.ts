@@ -27,7 +27,7 @@ expectTypeOf(input.replace(named, '$<major>')).toEqualTypeOf<string>()
 const anonymous = createRegExp(exactly('a').grouped(), maybe(exactly('b').grouped()))
 
 input.replace(anonymous, (...args) => {
-  expectTypeOf(args).toEqualTypeOf<[match: string, 'a', 'b' | undefined, offset: number, input: string]>()
+  expectTypeOf(args).toEqualTypeOf<[match: string, first: 'a', second: 'b' | undefined, offset: number, input: string]>()
   return args[0]
 })
 
