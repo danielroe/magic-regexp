@@ -23,7 +23,7 @@ coverage.report() // which alternatives, iteration counts and rejections the inp
 
 | Path | Contents |
 | --- | --- |
-| `src/parse.ts` | Parser adapter: node ids, capture numbers, feature detection |
+| `src/parse.ts` | Parser adapter: node ids, capture numbers, feature detection, effective flags |
 | `src/features.ts` | The list of features a pattern can use |
 | `src/compile.ts` | AST to instructions. `supportedFeatures` lists what is implemented |
 | `src/exec.ts` | The virtual machine: `exec` and `trace` |

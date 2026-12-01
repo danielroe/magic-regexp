@@ -3,6 +3,8 @@ import type { Program } from './compile'
 import type { ExecOptions, ExecResult } from './exec'
 import type { EventSink, Trace } from './trace'
 
+import { codePointAt, codePointBefore } from './characters'
+import { classMembers } from './compile'
 import { exec, toStartIndex } from './exec'
 import { EventKind, FAIL_OPTIONAL, FailReason, replay } from './trace'
 
@@ -185,7 +187,7 @@ function consumes(node: AST.Element): boolean {
   }
 }
 
-function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass): boolean {
+function isUnit(node: AST.Character | AST.CharacterSet | AST.CharacterClass | AST.ExpressionCharacterClass): boolean {
   return node.parent.type === 'Alternative' || node.parent.type === 'Quantifier'
 }
 
@@ -239,7 +241,7 @@ function rejectable(atom: AST.Element): boolean {
 }
 
 export function createCoverage(program: Program): Coverage {
-  const { parsed, sets } = program
+  const { parsed, sets, unicode } = program
   const { nodes, ids } = parsed
   const searches = parsed.flags.global && !parsed.flags.sticky
 
@@ -296,6 +298,24 @@ export function createCoverage(program: Program): Coverage {
   const callLongest = longest()
   let attemptStart = 0
   let countsRejection = true
+
+  /** The character that starts at `at`, as the set predicates read it. `-1` when there is none. */
+  function characterAt(at: number): number {
+    if (unicode)
+      return codePointAt(input, at)
+    return at >= 0 && at < input.length
+      ? input.charCodeAt(at)
+      : -1
+  }
+
+  /** The character that ends at `at`. `-1` when there is none. */
+  function characterBefore(at: number): number {
+    if (unicode)
+      return codePointBefore(input, at)
+    return at > 0 && at <= input.length
+      ? input.charCodeAt(at - 1)
+      : -1
+  }
 
   function onPath(index: number, kind: number, node: number, pos: number, aux: number) {
     if (pathLength === path.length) {
@@ -367,9 +387,9 @@ export function createCoverage(program: Program): Coverage {
         }
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
-        const unit = input.charCodeAt(Math.min(events[i + 3]!, aux))
+        const text = input.slice(Math.min(events[i + 3]!, aux), Math.max(events[i + 3]!, aux))
         for (const member of sets[id]!.members) {
-          if (member.has(unit))
+          if (member.has(text))
             hit(member.node)
         }
       }
@@ -428,13 +448,13 @@ export function createCoverage(program: Program): Coverage {
         const atom = nodes[node]!
         const run = runs[runs.length - 1]
         if (atom.type === 'CharacterClass' && atom.negate && isUnit(atom)) {
-          const at = run?.direction === -1
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < input.length) {
-            const unit = input.charCodeAt(at)
+          const refused = run?.direction === -1
+            ? characterBefore(pos)
+            : characterAt(pos)
+          if (refused !== -1) {
+            const text = String.fromCodePoint(refused)
             for (const member of sets[node]!.members) {
-              if (member.has(unit))
+              if (member.has(text))
                 excluded.add(member.node)
             }
           }
@@ -562,19 +582,21 @@ export function createCoverage(program: Program): Coverage {
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })
           units.push({ kind: 'set', ...at, slots })
         }
-        if (node.type === 'CharacterClass' && isUnit(node)) {
+        if ((node.type === 'CharacterClass' || node.type === 'ExpressionCharacterClass') && isUnit(node)) {
           const at = span(node)
           const slots: CoverageSlot[] = []
-          if (node.negate)
+          if (node.type === 'ExpressionCharacterClass' || node.negate)
             slots.push({ kind: 'matched', ...at, hits: hits[id]! })
-          for (const element of node.elements) {
-            slots.push({
-              kind: node.negate
-                ? 'excluded'
-                : 'member',
-              ...span(element),
-              hits: hits[ids.get(element)!]!,
-            })
+          if (node.type === 'CharacterClass') {
+            for (const member of classMembers(node)) {
+              slots.push({
+                kind: node.negate
+                  ? 'excluded'
+                  : 'member',
+                ...span(member),
+                hits: hits[ids.get(member)!]!,
+              })
+            }
           }
           if (rejectable(node))
             slots.push({ kind: 'rejected', ...at, hits: rejections[id]! })

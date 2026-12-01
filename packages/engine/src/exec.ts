@@ -2,6 +2,7 @@ import type { Program } from './compile'
 import type { EventSink, ExecStatus, Trace } from './trace'
 
 import { DEFAULT_MAX_EVENTS, DEFAULT_MAX_STEPS } from './budgets'
+import { characterWidth, codePointAt, codePointBefore, isPairTail } from './characters'
 import { Assert, Direction, Op, UNBOUNDED } from './compile'
 import { createRecorder, EventKind, FAIL_OPTIONAL, FailReason } from './trace'
 
@@ -46,11 +47,15 @@ function isLineTerminator(unit: number): boolean {
   return unit === 10 || unit === 13 || unit === 0x2028 || unit === 0x2029
 }
 
+/** Equality of two characters, for a backreference that does not fold. */
+function sameUnit(a: number, b: number): boolean {
+  return a === b
+}
+
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
-  const { code, parsed, sets, isWord } = program
+  const { code, parsed, sets, isWord, unicode, sameCharacter } = program
   const tracksLastIndex = parsed.flags.global || parsed.flags.sticky
-  const multiline = parsed.flags.multiline
   const { sink, maxSteps = DEFAULT_MAX_STEPS } = options
   const requested = options.lastIndex ?? 0
   if (!(maxSteps >= 0))
@@ -68,6 +73,62 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   let tp = 0
   let pc = 0
   let pos = 0
+
+  /** The character that starts at `at`: its code point under `u` or `v`, else the code unit there. `-1` when there is none. */
+  function charAt(at: number): number {
+    if (unicode)
+      return codePointAt(input, at)
+    return at >= 0 && at < length
+      ? input.charCodeAt(at)
+      : -1
+  }
+
+  /** The character that ends at `at`. `-1` when there is none. */
+  function charBefore(at: number): number {
+    if (unicode)
+      return codePointBefore(input, at)
+    return at > 0 && at <= length
+      ? input.charCodeAt(at - 1)
+      : -1
+  }
+
+  /** The pair start, when `lastIndex` names a position between the two units of a surrogate pair. */
+  function snap(at: number): number {
+    return unicode && isPairTail(input, at)
+      ? at - 1
+      : at
+  }
+
+  /**
+   * Whether the text of a referenced group matches at `from`. Under `u` both sides compare character by character, so a
+   * reference that would start between the two code units of a surrogate pair fails, and a group that captured half of a
+   * pair is not the pair at that position. Characters fold when `fold` is set, which is the `i` flag in effect at the reference.
+   */
+  function reference(text: string, from: number, fold: boolean): boolean {
+    const same = fold
+      ? sameCharacter
+      : sameUnit
+    if (from < 0 || from + text.length > length)
+      return false
+    if (!unicode) {
+      for (let offset = 0; offset < text.length; offset++) {
+        if (!same(input.charCodeAt(from + offset), text.charCodeAt(offset)))
+          return false
+      }
+      return true
+    }
+    if (isPairTail(input, from))
+      return false
+    let position = from
+    for (const character of text) {
+      const codePoint = character.codePointAt(0)!
+      const other = charAt(position)
+      if (other === -1 || !same(other, codePoint))
+        return false
+      position += characterWidth(codePoint)
+    }
+    return true
+  }
 
   function emit(kind: number, node: number, at: number, aux: number) {
     const index = steps++
@@ -139,13 +200,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       switch (code[pc]) {
         case Op.char: {
           const backward = code[pc + 4] === Direction.backward
-          const at = backward
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < length && input.charCodeAt(at) === code[pc + 2]) {
+          const character = backward
+            ? charBefore(pos)
+            : charAt(pos)
+          if (character === code[pc + 2]) {
             const next = backward
-              ? at
-              : at + 1
+              ? pos - characterWidth(character)
+              : pos + characterWidth(character)
             emit(EventKind.match, code[pc + 1]!, pos, next)
             pos = next
             pc += 5
@@ -159,13 +220,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         case Op.set: {
           const node = code[pc + 1]!
           const backward = code[pc + 3] === Direction.backward
-          const at = backward
-            ? pos - 1
-            : pos
-          if (at >= 0 && at < length && sets[node]!.has(input.charCodeAt(at))) {
+          const character = backward
+            ? charBefore(pos)
+            : charAt(pos)
+          if (character !== -1 && sets[node]!.has(character)) {
             const next = backward
-              ? at
-              : at + 1
+              ? pos - characterWidth(character)
+              : pos + characterWidth(character)
             emit(EventKind.match, node, pos, next)
             pos = next
             pc += 4
@@ -176,9 +237,59 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           }
           break
         }
+        case Op.setStrings: {
+          const node = code[pc + 1]!
+          const { longest } = sets[node]!.strings!
+          set(code[pc + 4]!, longest(input, pos, code[pc + 3] === Direction.backward))
+          pc += 5
+          break
+        }
+        case Op.setShorter: {
+          const node = code[pc + 1]!
+          const reg = code[pc + 4]!
+          const backward = code[pc + 3] === Direction.backward
+          const { hasText } = sets[node]!
+          /** Whether the set matches the `length` code units at the position, which must not cut a surrogate pair in half. */
+          const accepted = (length: number) => {
+            const end = backward
+              ? pos - length
+              : pos + length
+            return !(unicode && isPairTail(input, end))
+              && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
+          }
+          /** The longest text of at most `length` code units that the set matches here, `-1` when it matches nothing. */
+          const longestAtMost = (length: number) => {
+            let candidate = length
+            while (candidate > 0 && !accepted(candidate))
+              candidate--
+            return candidate === 0 && !hasText('')
+              ? -1
+              : candidate
+          }
+          const length = longestAtMost(regs[reg]!)
+          if (length < 0) {
+            emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
+            failed = true
+            break
+          }
+          const next = longestAtMost(length - 1)
+          set(reg, next)
+          if (next >= 0)
+            push(pc, node)
+          emit(EventKind.match, node, pos, backward
+            ? pos - length
+            : pos + length)
+          pos += backward
+            ? -length
+            : length
+          pc += 5
+          break
+        }
         case Op.assert: {
           const node = code[pc + 1]!
           const test = code[pc + 2]!
+          const multiline = code[pc + 4] === 1
+          const fold = code[pc + 5] === 1
           let holds: boolean
           if (test === Assert.start) {
             holds = pos === 0 || (multiline && isLineTerminator(input.charCodeAt(pos - 1)))
@@ -187,13 +298,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
             holds = pos === length || (multiline && isLineTerminator(input.charCodeAt(pos)))
           }
           else {
-            const before = pos > 0 && isWord(input.charCodeAt(pos - 1))
-            const after = pos < length && isWord(input.charCodeAt(pos))
+            const before = pos > 0 && isWord(input.charCodeAt(pos - 1), fold)
+            const after = pos < length && isWord(input.charCodeAt(pos), fold)
             holds = (before !== after) === (test === Assert.word)
           }
           if (holds) {
             emit(EventKind.match, node, pos, pos)
-            pc += 4
+            pc += 6
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 3]!))
@@ -203,10 +314,10 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         }
         case Op.backref: {
           const node = code[pc + 1]!
-          const count = code[pc + 4]!
+          const count = code[pc + 5]!
           let group = 0
           for (let index = 0; index < count; index++) {
-            const candidate = code[pc + 5 + index]!
+            const candidate = code[pc + 6 + index]!
             if (regs[2 * candidate] !== -1) {
               group = candidate
               break
@@ -220,13 +331,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const from = backward
             ? pos - text.length
             : pos
-          if (from >= 0 && input.startsWith(text, from)) {
+          if (reference(text, from, code[pc + 4] === 1)) {
             const next = backward
               ? from
               : from + text.length
             emit(EventKind.match, node, pos, next)
             pos = next
-            pc += 5 + count
+            pc += 6 + count
           }
           else {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
@@ -374,9 +485,9 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   }
 
   try {
-    let start = tracksLastIndex
+    let start = snap(tracksLastIndex
       ? toStartIndex(requested)
-      : 0
+      : 0)
     if (start > length) {
       emit(EventKind.end, 0, length, 0)
       return {
@@ -407,7 +518,7 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           steps,
         }
       }
-      start++
+      start += characterWidth(charAt(start))
     }
   }
   catch (error) {
