@@ -145,6 +145,11 @@
     }
   },
   "fixtures": {
+    "c4-grouped-quantified.ts": {
+      "instantiations": 23025,
+      "types": 7967,
+      "symbols": 18029
+    },
     "groups.ts": {
       "instantiations": 33315,
       "types": 11788,
@@ -210,9 +215,6 @@
     },
     "a8-stateful-test.ts": {
       "instantiations": 2200
-    },
-    "c4-grouped-quantified.ts": {
-      "instantiations": 28900
     },
     "t4-match-indices.ts": {
       "instantiations": 6200

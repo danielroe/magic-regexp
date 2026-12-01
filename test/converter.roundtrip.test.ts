@@ -12,12 +12,11 @@ import { checkRoundTrip, snapshot } from './utils/roundtrip'
 const RUNS = Number(process.env.FC_RUNS) || 1000
 
 /**
- * The three converter bugs that are neither fixed nor on the unsupported list. Each is pinned by a
+ * The two converter bugs that are neither fixed nor on the unsupported list. Each is pinned by a
  * test below, so fixing one makes its pin fail and points back here to delete both.
  */
-function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'grouped-quantifier' | 'lone-word-boundary' | undefined {
+function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'lone-word-boundary' | undefined {
   let classEscape = false
-  let groupedQuantifier = false
   let loneWordBoundary = false
   let classes = 0
 
@@ -38,15 +37,6 @@ function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'grouped-q
       if (flags.includes('v') && classes > 0 && (node.value === 0x5B || node.value === 0x2F))
         classEscape = true
     },
-    onCapturingGroupEnter(node) {
-      if (node.name !== null || node.alternatives.length !== 1)
-        return
-
-      const alternative = soleAlternative(node)
-      const [element] = alternative.elements
-      if (alternative.elements.length === 1 && element.type === 'Quantifier')
-        groupedQuantifier = true
-    },
     onQuantifierEnter(node) {
       const { element } = node
       if (element.type !== 'Group' || element.modifiers !== null || element.alternatives.length !== 1)
@@ -60,27 +50,9 @@ function knownBug({ source, flags }: RegexpPattern): 'class-escape' | 'grouped-q
 
   if (classEscape)
     return 'class-escape'
-  if (groupedQuantifier)
-    return 'grouped-quantifier'
   if (loneWordBoundary)
     return 'lone-word-boundary'
   return undefined
-}
-
-/** Follows single-element groups down, which the converter drops before building anything. */
-function soleAlternative(group: AST.CapturingGroup): AST.Alternative {
-  let alternative = group.alternatives[0]
-
-  for (;;) {
-    if (alternative.elements.length !== 1)
-      return alternative
-
-    const [element] = alternative.elements
-    if (element.type !== 'Group' || element.modifiers !== null || element.alternatives.length !== 1)
-      return alternative
-
-    alternative = element.alternatives[0]
-  }
 }
 
 /**
@@ -148,21 +120,6 @@ describe('converter round trip', () => {
     })
   })
 
-  it('does not yet capture a quantified group as a whole', () => {
-    expect(checkRoundTrip('((?:ab)+)')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('oneOrMore(exactly(\'ab\')).grouped()'),
-    })
-    expect(checkRoundTrip('((?:$){0})')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('at.lineEnd().times(0).grouped()'),
-    })
-    expect(checkRoundTrip('(?<g>a)(\\k<g>?)')).toMatchObject({
-      kind: 'mismatch',
-      message: expect.stringContaining('referenceTo(\'g\')).grouped()'),
-    })
-  })
-
   it('does not yet wrap a quantified word boundary', () => {
     expect(checkRoundTrip('(?:(?:)\\b){0}')).toMatchObject({
       kind: 'mismatch',
@@ -178,9 +135,6 @@ describe('converter round trip', () => {
     for (const [source, flags] of [
       ['[\\[]', 'v'],
       ['[\\/]', 'v'],
-      ['((?:ab)+)', ''],
-      ['((?:$){0})', ''],
-      ['(?<g>a)(\\k<g>?)', ''],
       ['(?:(?:)\\b){0}', ''],
       ['(?:(?:)\\B){0}', ''],
     ])
@@ -196,6 +150,7 @@ describe('round trip check', () => {
       ['(?<x>a)(b)\\k<x>', ''],
       ['a(?=b)c', 'd'],
       ['(a|b){2}', 'g'],
+      ['((?:ab)+)', ''],
     ])
       expect(checkRoundTrip(source, flags), `/${source}/${flags}`).toEqual({ kind: 'equivalent' })
   })

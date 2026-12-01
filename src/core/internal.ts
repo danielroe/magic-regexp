@@ -8,7 +8,6 @@ import { joinSources } from './escape'
 import { wrap } from './wrap'
 
 const GROUPED_AS_REPLACE_RE = /^(?:\(\?:(.+)\)|(.+))$/s
-const GROUPED_REPLACE_RE = /^(?:\(\?:(.+)\)([?+*]|\{[\d,]+\})?|(.+))$/s
 
 export const KIND: unique symbol = Symbol('magic-regexp.kind')
 
@@ -39,21 +38,11 @@ type Named<V extends string, G extends Group[], T extends TextPart[], K extends 
     ? Input<V extends `(?:${infer S})` ? `(?<${Name}>${S})` : `(?<${Name}>${V})`, [[Name, TextOf<T>], ...G], T, 'atom'>
     : Input<`(?<${Name}>${V})`, [[Name, TextOf<T>], ...G], T, 'atom'>
 
-/**
- * A capture group replaces a non-capturing group and leaves its quantifier
- * outside the capture, so a match can leave it unset when that quantifier
- * allows zero repetitions.
- */
+/** A capture group around the whole input, including any quantifier it ends with. */
 type Captured<V extends string, G extends Group[], T extends TextPart[], K extends Shape>
   = K extends 'group'
     ? Input<Capture<V>, [[null, TextOf<T>], ...G], T, 'atom'>
-    : K extends 'repeated'
-      ? Input<Capture<V>, [[null, TextOf<T>], ...G], T, 'quantified'>
-      : K extends 'optional'
-        ? Input<Capture<V>, [[null, TextOf<T> | undefined], ...G], T, 'quantified'>
-        : K extends 'quantified'
-          ? Input<`(${V})`, [[null, TextOf<T>], ...G], T, 'quantified'>
-          : Input<`(${V})`, [[null, TextOf<T>], ...G], T, 'atom'>
+    : Input<`(${V})`, [[null, TextOf<T>], ...G], T, 'atom'>
 
 type Capture<V extends string> = V extends `(?:${infer S}` ? `(${S}` : `(${V})`
 
@@ -157,7 +146,11 @@ export interface Input<
    * @argument key - the name of the group, typed as a single string literal. A union of names is not supported
    */
   groupedAs: <Name extends string>(key: Name) => Named<V, G, T, K, Name>
-  /** this capture the entire input so far as an anonymous group */
+  /**
+   * this captures the entire input so far as an anonymous group, including a quantifier that applies to it
+   * @example
+   * oneOrMore('ab').grouped() // => /((?:ab)+)/
+   */
   grouped: () => Captured<V, G, T, K>
   /** this allows you to match beginning/ends of lines with `at.lineStart()` and `at.lineEnd()` */
   at: At<V, G, T>
@@ -179,10 +172,11 @@ export function kindOf(input: AnyInput): InputKind {
 export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any {
   const rewritable = kind !== 'other'
 
-  const groupedAsFn = (key: string) =>
-    buildInput(`(?<${key}>${rewritable
-      ? `${s}`.replace(GROUPED_AS_REPLACE_RE, '$1$2')
-      : s})`, 'atom')
+  const unwrapped = () => rewritable
+    ? `${s}`.replace(GROUPED_AS_REPLACE_RE, '$1$2')
+    : `${s}`
+
+  const groupedAsFn = (key: string) => buildInput(`(?<${key}>${unwrapped()})`, 'atom')
 
   const quantified = (quantifier: string) =>
     buildInput(`${wrap(`${s}`, kind)}${quantifier}`, 'quantified')
@@ -207,14 +201,8 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
     optionally: () => quantified('?'),
     as: groupedAsFn,
     groupedAs: groupedAsFn,
-    grouped: () => {
-      const value = rewritable
-        ? `${s}`.replace(GROUPED_REPLACE_RE, '($1$3)$2')
-        : `(${s})`
-      return buildInput(value, kind === 'quantified'
-        ? 'quantified'
-        : 'atom')
-    },
+    grouped: () =>
+      buildInput(`(${unwrapped()})`, 'atom'),
     at: {
       lineStart: () => buildInput(`^${s}`),
       lineEnd: () => buildInput(`${s}$`),

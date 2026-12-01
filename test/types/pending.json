@@ -7,7 +7,6 @@
   "a6-character-classes.ts",
   "a7-any-char.ts",
   "a8-stateful-test.ts",
-  "c4-grouped-quantified.ts",
   "t4-match-indices.ts",
   "t6-infer-string.ts",
   "x2-infer-groups.ts"

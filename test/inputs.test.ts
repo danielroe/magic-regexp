@@ -115,8 +115,8 @@ describe('inputs', () => {
     const nestedInputWithGroup = exactly(maybe('foo').grouped().and('bar').groupedAs('groupName'))
     expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
       MagicRegExp<
-        '/(?<groupName>(foo)?bar)/',
-        [['groupName', string], [null, string | undefined]],
+        '/(?<groupName>((?:foo)?)bar)/',
+        [['groupName', string], [null, string]],
         never,
         [string, 'bar']
       >
@@ -283,15 +283,15 @@ describe('inputs', () => {
     expectTypeOf(extractRegExp(siblings)).toEqualTypeOf<'((?:a|b)(?:1|2))'>()
     expect(createRegExp(siblings).exec('b2')?.[1]).toBe('b2')
   })
-  it('keeps a quantifier outside the capture it applies to', () => {
+  it('captures the whole repetition of a quantified input', () => {
     const optional = maybe('baz').grouped()
-    expect(optional.toString()).toMatchInlineSnapshot(`"(baz)?"`)
-    expectTypeOf(extractRegExp(optional)).toEqualTypeOf<'(baz)?'>()
-    expect(createRegExp(optional).exec('')?.[1]).toBeUndefined()
+    expect(optional.toString()).toMatchInlineSnapshot(`"((?:baz)?)"`)
+    expectTypeOf(extractRegExp(optional)).toEqualTypeOf<'((?:baz)?)'>()
+    expect(createRegExp(optional).exec('')?.[1]).toBe('')
 
     const nested = maybe(anyOf('a', 'b'), anyOf('1', '2')).grouped()
-    expect(nested.toString()).toMatchInlineSnapshot(`"((?:a|b)(?:1|2))?"`)
-    expectTypeOf(extractRegExp(nested)).toEqualTypeOf<'((?:a|b)(?:1|2))?'>()
+    expect(nested.toString()).toMatchInlineSnapshot(`"((?:(?:a|b)(?:1|2))?)"`)
+    expectTypeOf(extractRegExp(nested)).toEqualTypeOf<'((?:(?:a|b)(?:1|2))?)'>()
   })
 })
 
@@ -494,17 +494,44 @@ describe('chained inputs', () => {
       oneOrMore('bar').grouped(),
     ).grouped()
     expect(createRegExp(convertToCaptureGroups)).toMatchInlineSnapshot(
-      '/\\(foo\\|\\(baz\\)\\?\\|\\(bar\\)\\{2\\}\\|\\(bar\\)\\+\\)/',
+      '/\\(foo\\|\\(\\(\\?:baz\\)\\?\\)\\|\\(\\(\\?:bar\\)\\{2\\}\\)\\|\\(\\(\\?:bar\\)\\+\\)\\)/',
     )
     expectTypeOf(
       extractRegExp(convertToCaptureGroups),
-    ).toEqualTypeOf<'(foo|(baz)?|(bar){2}|(bar)+)'>()
+    ).toEqualTypeOf<'(foo|((?:baz)?)|((?:bar){2})|((?:bar)+))'>()
 
     const dontConvertInnerNonCapture = exactly('foo').and(oneOrMore('bar')).grouped()
     expect(createRegExp(dontConvertInnerNonCapture)).toMatchInlineSnapshot(
       '/\\(foo\\(\\?:bar\\)\\+\\)/',
     )
     expectTypeOf(extractRegExp(dontConvertInnerNonCapture)).toEqualTypeOf<'(foo(?:bar)+)'>()
+  })
+  it('captures the whole repetition when grouped', () => {
+    const repeated = oneOrMore('ab').grouped()
+    expect(repeated.toString()).toMatchInlineSnapshot(`"((?:ab)+)"`)
+    expectTypeOf(extractRegExp(repeated)).toEqualTypeOf<'((?:ab)+)'>()
+    expect(createRegExp(repeated).exec('abab')?.[1]).toBe('abab')
+
+    const counted = exactly('boo').times(2).grouped()
+    expect(counted.toString()).toMatchInlineSnapshot(`"((?:boo){2})"`)
+    expectTypeOf(extractRegExp(counted)).toEqualTypeOf<'((?:boo){2})'>()
+    expect(createRegExp(counted).exec('booboo')?.[1]).toBe('booboo')
+
+    const roughly = exactly('ab').times.between(1, 3).grouped()
+    expect(roughly.toString()).toMatchInlineSnapshot(`"((?:ab){1,3})"`)
+    expectTypeOf(extractRegExp(roughly)).toEqualTypeOf<'((?:ab){1,3})'>()
+
+    expect(maybe(exactly('a').grouped()).toString()).toMatchInlineSnapshot(`"(a)?"`)
+  })
+  it('returns an atom from grouped, so a quantifier applies to the capture', () => {
+    const optional = oneOrMore(digit).grouped().optionally()
+    expect(optional.toString()).toMatchInlineSnapshot(`"(\\d+)?"`)
+    expectTypeOf(extractRegExp(optional)).toEqualTypeOf<'(\\d+)?'>()
+    expect(createRegExp(optional).exec('')?.[1]).toBeUndefined()
+
+    const repeated = oneOrMore('ab').grouped().times(2)
+    expect(repeated.toString()).toMatchInlineSnapshot(`"((?:ab)+){2}"`)
+    expectTypeOf(extractRegExp(repeated)).toEqualTypeOf<'((?:ab)+){2}'>()
   })
   it('at.lineStart', () => {
     const val = input.at.lineStart()
