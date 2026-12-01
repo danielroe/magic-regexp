@@ -11,7 +11,6 @@ export const CONSTRUCT_EXAMPLES: Record<UnsupportedConstruct, UnsupportedExample
   'class-set-operation': { source: '[a&&b]', flags: 'v' },
   'class-string-disjunction': { source: '[\\q{ab|cd}]', flags: 'v' },
   'complex-character-class': { source: '[a\\d]' },
-  'lazy-quantifier': { source: 'a+?' },
   'meta-character-escape': { source: '\\cA' },
   'modifier': { source: '(?i:a)' },
   'unicode-property': { source: '\\p{Letter}', flags: 'u' },

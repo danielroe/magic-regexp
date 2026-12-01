@@ -87,9 +87,16 @@ export const not = {
  * maybe('foo', exactly('ba?r')) // => /(?:fooba\?r)?/
  * @argument inputs - arbitrary number of `string` or `Input`, where `string` will be escaped
  */
-export function maybe<Inputs extends InputSource[]>(...inputs: Inputs): Optional<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '?'> {
-  return buildInput(quantify(inputs, '?'), 'quantified')
-}
+export const maybe: {
+  <Inputs extends InputSource[]>(...inputs: Inputs): Optional<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '?'>
+  /** match as few times as possible */
+  fewest: <Inputs extends InputSource[]>(...inputs: Inputs) => Optional<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '??'>
+} = Object.assign(
+  <Inputs extends InputSource[]>(...inputs: Inputs) => buildInput(quantify(inputs, '?'), 'quantified'),
+  {
+    fewest: <Inputs extends InputSource[]>(...inputs: Inputs) => buildInput(quantify(inputs, '??'), 'quantified'),
+  },
+)
 
 /**
  * This takes a variable number of inputs and concatenate their patterns, and escapes string inputs to match it exactly
@@ -114,6 +121,13 @@ export function exactly<Inputs extends InputSource[]>(...inputs: Inputs): Input<
  * oneOrMore('foo', maybe('bar')) // => /(?:foo(?:bar)?)+/
  * @argument inputs - arbitrary number of `string` or `Input`, where `string` will be escaped
  */
-export function oneOrMore<Inputs extends InputSource[]>(...inputs: Inputs): Repeated<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '+'> {
-  return buildInput(quantify(inputs, '+'), 'quantified')
-}
+export const oneOrMore: {
+  <Inputs extends InputSource[]>(...inputs: Inputs): Repeated<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '+'>
+  /** match as few times as possible */
+  fewest: <Inputs extends InputSource[]>(...inputs: Inputs) => Repeated<Sequenced<Inputs>['value'], Sequenced<Inputs>['groups'], JoinedShape<Inputs, Sequenced<Inputs>['value']>, '+?'>
+} = Object.assign(
+  <Inputs extends InputSource[]>(...inputs: Inputs) => buildInput(quantify(inputs, '+'), 'quantified'),
+  {
+    fewest: <Inputs extends InputSource[]>(...inputs: Inputs) => buildInput(quantify(inputs, '+?'), 'quantified'),
+  },
+)

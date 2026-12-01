@@ -67,14 +67,30 @@ interface And<V extends string, G extends Group[], T extends TextPart[]> {
 
 interface Times<V extends string, G extends Group[], K extends Shape> {
   <N extends number>(number: N): Repeat<V, G, K, `{${N}}`, N>
-  /** specify that the expression can repeat any number of times, _including none_ */
-  any: () => Optional<V, G, K, '*'>
-  /** specify that the expression must occur at least `N` times */
-  atLeast: <N extends number>(number: N) => Repeat<V, G, K, `{${N},}`, N>
-  /** specify that the expression must occur at most `N` times */
-  atMost: <N extends number>(number: N) => Optional<V, G, K, `{0,${N}}`>
-  /** specify a range of times to repeat the previous pattern */
-  between: <Min extends number, Max extends number>(min: Min, max: Max) => Repeat<V, G, K, `{${Min},${Max}}`, Min>
+  any: {
+    /** specify that the expression can repeat any number of times, _including none_ */
+    (): Optional<V, G, K, '*'>
+    /** match as few times as possible */
+    fewest: () => Optional<V, G, K, '*?'>
+  }
+  atLeast: {
+    /** specify that the expression must occur at least `N` times */
+    <N extends number>(number: N): Repeat<V, G, K, `{${N},}`, N>
+    /** match as few times as possible */
+    fewest: <N extends number>(number: N) => Repeat<V, G, K, `{${N},}?`, N>
+  }
+  atMost: {
+    /** specify that the expression must occur at most `N` times */
+    <N extends number>(number: N): Optional<V, G, K, `{0,${N}}`>
+    /** match as few times as possible */
+    fewest: <N extends number>(number: N) => Optional<V, G, K, `{0,${N}}?`>
+  }
+  between: {
+    /** specify a range of times to repeat the previous pattern */
+    <Min extends number, Max extends number>(min: Min, max: Max): Repeat<V, G, K, `{${Min},${Max}}`, Min>
+    /** match as few times as possible */
+    fewest: <Min extends number, Max extends number>(min: Min, max: Max) => Repeat<V, G, K, `{${Min},${Max}}?`, Min>
+  }
 }
 
 interface At<V extends string, G extends Group[], T extends TextPart[]> {
@@ -154,8 +170,12 @@ export interface Input<
   grouped: () => Captured<V, G, T, K>
   /** this allows you to match beginning/ends of lines with `at.lineStart()` and `at.lineEnd()` */
   at: At<V, G, T>
-  /** this allows you to mark the input so far as optional */
-  optionally: () => Optional<V, G, K, '?'>
+  optionally: {
+    /** this allows you to mark the input so far as optional */
+    (): Optional<V, G, K, '?'>
+    /** match as few times as possible */
+    fewest: () => Optional<V, G, K, '??'>
+  }
   toString: () => string
 }
 
@@ -193,12 +213,28 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
     notAfter: (...input: InputSource[]) => buildInput(`(?<!${joinSources(input)})${s}`),
     notBefore: (...input: InputSource[]) => buildInput(`${s}(?!${joinSources(input)})`),
     times: Object.assign((number: number) => quantified(`{${number}}`), {
-      any: () => quantified('*'),
-      atLeast: (min: number) => quantified(`{${min},}`),
-      atMost: (max: number) => quantified(`{0,${max}}`),
-      between: (min: number, max: number) => quantified(`{${min},${max}}`),
+      any: Object.assign(
+        () => quantified('*'),
+        {
+          fewest: () => quantified('*?'),
+        },
+      ),
+      atLeast: Object.assign((min: number) => quantified(`{${min},}`), {
+        fewest: (min: number) => quantified(`{${min},}?`),
+      }),
+      atMost: Object.assign((max: number) => quantified(`{0,${max}}`), {
+        fewest: (max: number) => quantified(`{0,${max}}?`),
+      }),
+      between: Object.assign((min: number, max: number) => quantified(`{${min},${max}}`), {
+        fewest: (min: number, max: number) => quantified(`{${min},${max}}?`),
+      }),
     }),
-    optionally: () => quantified('?'),
+    optionally: Object.assign(
+      () => quantified('?'),
+      {
+        fewest: () => quantified('??'),
+      },
+    ),
     as: groupedAsFn,
     groupedAs: groupedAsFn,
     grouped: () =>

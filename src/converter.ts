@@ -16,7 +16,6 @@ export type UnsupportedConstruct
     | 'class-set-operation'
     | 'class-string-disjunction'
     | 'complex-character-class'
-    | 'lazy-quantifier'
     | 'meta-character-escape'
     | 'modifier'
     | 'assertion-placement'
@@ -222,38 +221,40 @@ function buildCharacterClass(node: CharacterClass): string {
 
 function buildQuantifier(node: Quantifier): string {
   const expr = buildElement(node.element)
+  const fewest = node.greedy ? '' : '.fewest'
 
-  if (!node.greedy)
-    unsupported('lazy-quantifier', 'Unsupported for lazy quantifier')
+  // an exact count has a single repetition count to choose from, so laziness changes nothing,
+  // and `times` has no `fewest` form to express it with
+  if (node.min === node.max)
+    return chain(expr, `times(${node.min})`)
 
   // `raw` covers the quantified element too, so the quantifier text starts where the element ends
   switch (node.raw.slice(node.element.end - node.start)) {
     case '*':
-      return chain(expr, 'times.any()')
+    case '*?':
+      return chain(expr, `times.any${fewest}()`)
 
     case '+':
-      return `oneOrMore(${expr})`
+    case '+?':
+      return `oneOrMore${fewest}(${expr})`
 
     case '?':
-      return `maybe(${expr})`
+    case '??':
+      return `maybe${fewest}(${expr})`
   }
 
   const { min, max } = node
 
-  // {1}
-  if (min === max)
-    return chain(expr, `times(${min})`)
-
   // {1,}
-  else if (max === Infinity)
-    return chain(expr, `times.atLeast(${min})`)
+  if (max === Infinity)
+    return chain(expr, `times.atLeast${fewest}(${min})`)
 
   // {0,3}
   else if (min === 0)
-    return chain(expr, `times.atMost(${max})`)
+    return chain(expr, `times.atMost${fewest}(${max})`)
 
   // {1,3}
-  return chain(expr, `times.between(${min}, ${max})`)
+  return chain(expr, `times.between${fewest}(${min}, ${max})`)
 }
 
 function buildAssertion(node: Assertion): string {

@@ -87,6 +87,16 @@ describe('inputs', () => {
     )
     expectTypeOf(extractRegExp(multi)).toEqualTypeOf<'(?:foo(?<groupName>(?:foo)?)bar)?'>()
   })
+  it('maybe.fewest', () => {
+    const input = maybe.fewest('foo')
+    expect(input.toString()).toMatchInlineSnapshot(`"(?:foo)??"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'(?:foo)??'>()
+
+    const nestedInputWithGroup = maybe.fewest(exactly('foo').groupedAs('groupName'))
+    expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
+      MagicRegExp<'/(?<groupName>foo)??/', [['groupName', 'foo' | undefined]], never, [string]>
+    >()
+  })
   it('oneOrMore', () => {
     const input = oneOrMore('foo')
     const regexp = new RegExp(input as any)
@@ -104,6 +114,16 @@ describe('inputs', () => {
       '/\\(\\?:foo\\(\\?<groupName>\\(\\?:foo\\)\\+\\)bar\\)\\+/',
     )
     expectTypeOf(extractRegExp(multi)).toEqualTypeOf<'(?:foo(?<groupName>(?:foo)+)bar)+'>()
+  })
+  it('oneOrMore.fewest', () => {
+    const input = oneOrMore.fewest('foo')
+    expect(input.toString()).toMatchInlineSnapshot(`"(?:foo)+?"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'(?:foo)+?'>()
+
+    const nestedInputWithGroup = oneOrMore.fewest(exactly('foo').groupedAs('groupName'))
+    expectTypeOf(createRegExp(nestedInputWithGroup)).toEqualTypeOf<
+      MagicRegExp<'/(?<groupName>foo)+?/', [['groupName', 'foo']], never, [string]>
+    >()
   })
   it('exactly', () => {
     const input = exactly('fo?[a-z]{2}/o?')
@@ -443,6 +463,55 @@ describe('chained inputs', () => {
     const regexp2 = new RegExp(val2 as any)
     expect(regexp2).toMatchInlineSnapshot('/\\(\\?:ab\\)\\?/')
     expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab)?'>()
+  })
+  it('times.any.fewest', () => {
+    const val = input.times.any.fewest()
+    expect(val.toString()).toMatchInlineSnapshot(`"\\?*?"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\?*?'>()
+
+    const val2 = multichar.times.any.fewest()
+    expect(val2.toString()).toMatchInlineSnapshot(`"(?:ab)*?"`)
+    expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab)*?'>()
+  })
+  it('times.atLeast.fewest', () => {
+    const val = input.times.atLeast.fewest(2)
+    expect(val.toString()).toMatchInlineSnapshot(`"\\?{2,}?"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\?{2,}?'>()
+
+    const val2 = multichar.times.atLeast.fewest(2)
+    expect(val2.toString()).toMatchInlineSnapshot(`"(?:ab){2,}?"`)
+    expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab){2,}?'>()
+  })
+  it('times.atMost.fewest', () => {
+    const val = input.times.atMost.fewest(2)
+    expect(val.toString()).toMatchInlineSnapshot(`"\\?{0,2}?"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\?{0,2}?'>()
+
+    const val2 = multichar.times.atMost.fewest(2)
+    expect(val2.toString()).toMatchInlineSnapshot(`"(?:ab){0,2}?"`)
+    expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab){0,2}?'>()
+  })
+  it('times.between.fewest', () => {
+    const val = input.times.between.fewest(3, 5)
+    expect(val.toString()).toMatchInlineSnapshot(`"\\?{3,5}?"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\?{3,5}?'>()
+
+    const val2 = multichar.times.between.fewest(3, 5)
+    expect(val2.toString()).toMatchInlineSnapshot(`"(?:ab){3,5}?"`)
+    expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab){3,5}?'>()
+  })
+  it('optionally.fewest', () => {
+    const val = input.optionally.fewest()
+    expect(val.toString()).toMatchInlineSnapshot(`"\\???"`)
+    expectTypeOf(extractRegExp(val)).toEqualTypeOf<'\\???'>()
+
+    const val2 = multichar.optionally.fewest()
+    expect(val2.toString()).toMatchInlineSnapshot(`"(?:ab)??"`)
+    expectTypeOf(extractRegExp(val2)).toEqualTypeOf<'(?:ab)??'>()
+  })
+  it('fewest matches as few times as possible', () => {
+    const regexp = createRegExp('<', oneOrMore.fewest(char).groupedAs('tag'), '>')
+    expect('<a><b>'.match(regexp)?.groups).toEqual({ tag: 'a' })
   })
   it('as', () => {
     const val = input.as('test')

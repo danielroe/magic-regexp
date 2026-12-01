@@ -145,6 +145,11 @@
     }
   },
   "fixtures": {
+    "a1-lazy-quantifiers.ts": {
+      "instantiations": 20835,
+      "types": 7725,
+      "symbols": 16846
+    },
     "c4-grouped-quantified.ts": {
       "instantiations": 23025,
       "types": 7967,
@@ -192,9 +197,6 @@
     }
   },
   "pending": {
-    "a1-lazy-quantifiers.ts": {
-      "instantiations": 26100
-    },
     "a2-unicode-properties.ts": {
       "instantiations": 13000
     },

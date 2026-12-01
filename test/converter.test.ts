@@ -102,9 +102,14 @@ describe('basic', () => {
   })
 
   it('lazy', () => {
-    expect(() => convert(/a+?/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for lazy quantifier]`,
-    )
+    expect(convert(/a*?/)).toMatchInlineSnapshot(`"exactly('a').times.any.fewest()"`)
+    expect(convert(/a+?/)).toMatchInlineSnapshot(`"oneOrMore.fewest('a')"`)
+    expect(convert(/a??/)).toMatchInlineSnapshot(`"maybe.fewest('a')"`)
+    expect(convert(/a{2,}?/)).toMatchInlineSnapshot(`"exactly('a').times.atLeast.fewest(2)"`)
+    expect(convert(/a{0,3}?/)).toMatchInlineSnapshot(`"exactly('a').times.atMost.fewest(3)"`)
+    expect(convert(/a{1,3}?/)).toMatchInlineSnapshot(`"exactly('a').times.between.fewest(1, 3)"`)
+    // eslint-disable-next-line regexp/no-useless-lazy
+    expect(convert(/a{2}?/)).toMatchInlineSnapshot(`"exactly('a').times(2)"`)
   })
 
   it('unsupported meta characters', () => {

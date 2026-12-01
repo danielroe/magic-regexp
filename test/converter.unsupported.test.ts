@@ -12,7 +12,6 @@ function constructOf(regex: RegExp): string {
 }
 
 const cases: Array<{ source: string, flags?: string, construct: string }> = [
-  { source: 'a+?', construct: 'lazy-quantifier' },
   { source: '[abc\\d]', construct: 'complex-character-class' },
   { source: '[\\b]', construct: 'complex-character-class' },
   { source: '(a)\\1', construct: 'backreference-number' },
