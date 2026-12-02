@@ -271,6 +271,12 @@ describe('inputs', () => {
     expectTypeOf(extractRegExp(widened)).toEqualTypeOf<`[x\\q{${string}}]`>()
     expect(new RegExp(`^(?:${widened})$`, 'v').test('ab')).toBe(true)
   })
+  it('orString types a rest tail that can be empty', () => {
+    const strings: ['ab', ...string[]] = ['ab']
+    const input = charIn.orString(...strings)
+    expect(input.toString()).toMatchInlineSnapshot(`"[\\q{ab}]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[\\q{ab${string}}]`>()
+  })
   it('combines a property with a set operation under the v flag', () => {
     const greek = charIn(unicodeProperty('Script', 'Greek')).andChar(unicodeProperty('Letter'))
     expect(greek.toString()).toMatchInlineSnapshot(`"[[\\p{Script=Greek}]&&[\\p{Letter}]]"`)

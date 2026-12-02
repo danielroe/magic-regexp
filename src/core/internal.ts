@@ -234,7 +234,7 @@ type ClassStrings<Strings extends unknown[], Alternatives extends string = ''>
   = Strings extends [infer First extends string, ...infer Rest]
     ? ClassStrings<Rest, `${Alternatives}|${EscapeChar<First>}`>
     : number extends Strings['length']
-      ? Alternatives extends `|${infer Joined}` ? `${Joined}|${string}` : string
+      ? Alternatives extends `|${infer Joined}` ? `${Joined}${string}` : string
       : Alternatives extends `|${infer Joined}` ? Joined : ''
 
 /**
