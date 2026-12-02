@@ -271,6 +271,15 @@ describe('inputs', () => {
     ])
     expectTypeOf(partial.indices[2]).toEqualTypeOf<[number, number] | undefined>()
   })
+  it('types indices only when every pattern in a union has the d flag', () => {
+    const indexed = createRegExp('a', [withIndices])
+    const plain = createRegExp('a')
+    const either = plain as typeof indexed | typeof plain
+    const match = either.exec('a')!
+    expect('indices' in match).toBe(false)
+    expectTypeOf(match).not.toHaveProperty('indices')
+    expectTypeOf(indexed.exec('a')!.indices[0]).toEqualTypeOf<[number, number]>()
+  })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(
       exactly('foo|?').grouped(),

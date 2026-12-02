@@ -73,11 +73,16 @@ interface MatchIndices<Groups extends Group[]> {
   readonly indices: readonly [[number, number], ...CaptureRanges<Groups>] & { groups: NamedRanges<Groups> }
 }
 
-type Match<Groups extends Group[], Flags extends Flag>
+/** `indices`, worked out for each member when `R` is a union, as only the members with `d` have it. */
+type Indices<R extends AnyMagicRegExp> = R extends unknown
+  ? 'd' extends R[typeof MAGIC]['flags'] ? MatchIndices<R[typeof MAGIC]['groups']> : unknown
+  : never
+
+type Match<Groups extends Group[], Flags extends Flag, R extends AnyMagicRegExp>
   = readonly [string, ...Captures<Groups>]
     & MatchProperties<Groups>
     // `indices` needs `d`, and a pattern typed without flags may have none.
-    & ('d' extends Flags ? Flag extends Flags ? unknown : MatchIndices<Groups> : unknown)
+    & ('d' extends Flags ? Flag extends Flags ? unknown : Indices<R> : unknown)
     & (number extends Groups['length'] ? unknown : OutOfRange)
 
 /**
@@ -87,7 +92,7 @@ type Match<Groups extends Group[], Flags extends Flag>
  * `indices` is there when the pattern is typed with the `d` flag, with one range
  * per capture group, `undefined` where a match can leave the group unset.
  */
-export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups'], R[typeof MAGIC]['flags']>
+export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups'], R[typeof MAGIC]['flags'], R>
 
 export type MatchResult<R extends AnyMagicRegExp>
   = R[typeof MAGIC]['flags'] extends Exclude<Flag, 'g'>
