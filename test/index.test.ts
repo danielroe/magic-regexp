@@ -321,4 +321,11 @@ describe('inputs', () => {
     // eslint-disable-next-line ts/no-empty-object-type
     expectTypeOf<InferGroups<(typeof patterns)[number]>>().toEqualTypeOf<{} | { token: `a${string}` }>()
   })
+  it('infers the groups of each alternative inside one pattern', () => {
+    const choice = exactly('a').groupedAs('left') as Input<'(?<left>a)', [['left', 'a']], ['a'], 'atom'> | Input<'(?<right>b)', [['right', 'b']], ['b'], 'atom'>
+    const regexp = createRegExp(exactly(choice))
+    expect(regexp.exec('a')?.groups).toEqual({ left: 'a' })
+    expectTypeOf<InferGroups<typeof regexp>>().toEqualTypeOf<{ left: 'a' } | { right: 'b' }>()
+    expectTypeOf<InferGroups<ReturnType<typeof exactly<[typeof choice]>>>>().toEqualTypeOf<{ left: 'a' } | { right: 'b' }>()
+  })
 })

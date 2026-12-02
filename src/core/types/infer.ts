@@ -1,5 +1,5 @@
 import type { Input, STATE } from '../internal'
-import type { NamedGroups } from './groups'
+import type { Group, NamedGroups } from './groups'
 import type { AnyMagicRegExp, MAGIC, MagicRegExp } from './magic-regexp'
 import type { AnyInput } from './sources'
 import type { TextPart } from './text'
@@ -46,6 +46,9 @@ export type InferString<Source extends Input | MagicRegExp>
     ? Fold<Source[typeof STATE]['text']>
     : Source extends AnyMagicRegExp ? Fold<Source[typeof MAGIC]['text']> : never
 
+/** The named groups of each member when `Groups` is a union. */
+type EachNamedGroups<Groups extends Group[]> = Groups extends unknown ? NamedGroups<Groups> : never
+
 /**
  * The named groups a pattern captures, as an object type, and `{}` when it has
  * no named group.
@@ -56,5 +59,5 @@ export type InferString<Source extends Input | MagicRegExp>
  */
 export type InferGroups<Source extends Input | MagicRegExp>
   = Source extends AnyInput
-    ? NamedGroups<Source[typeof STATE]['groups']>
-    : Source extends AnyMagicRegExp ? NamedGroups<Source[typeof MAGIC]['groups']> : never
+    ? EachNamedGroups<Source[typeof STATE]['groups']>
+    : Source extends AnyMagicRegExp ? EachNamedGroups<Source[typeof MAGIC]['groups']> : never
