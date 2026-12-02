@@ -43,34 +43,11 @@ export function isCased(value: number): boolean {
   return character.toLowerCase() !== character.toUpperCase()
 }
 
-/** One code point of every script that has case, so a wide range can be answered without scanning it. */
-const CASED_PROBES = [
-  0x41,
-  0x61,
-  0xC0,
-  0x100,
-  0x391,
-  0x410,
-  0x531,
-  0x10A0,
-  0x13A0,
-  0x2C60,
-  0xFF21,
-  0x10400,
-  0x104B0,
-  0x1E900,
-]
-
-/** How far into a range to look before treating it as wide. */
-const RANGE_SCAN_LIMIT = 0x1000
-
 /**
- * Whether the `i` flag changes which characters a range of code points matches. A narrow range is
- * scanned, a wide one is probed at one code point of every script that has case.
+ * Whether the `i` flag changes which characters a range of code points matches. The range is walked
+ * in full so the answer is exact: the only slow case is a wide range with no cased character in it.
  */
 export function rangeHasCase(min: number, max: number): boolean {
-  if (max - min >= RANGE_SCAN_LIMIT)
-    return CASED_PROBES.some(value => value >= min && value <= max)
   for (let value = min; value <= max; value++) {
     if (isCased(value))
       return true

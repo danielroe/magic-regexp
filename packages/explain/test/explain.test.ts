@@ -631,6 +631,15 @@ const cases: Case[] = [
     flagsLine: 'ignoring case, treating the pattern as Unicode text',
   },
   {
+    name: 'a wide range whose first character has another case',
+    source: '[\\u{A641}-\\u{B641}]',
+    flags: 'iu',
+    steps: [
+      'a character from ꙁ to 뙁, ignoring case',
+    ],
+    flagsLine: 'ignoring case, treating the pattern as Unicode text',
+  },
+  {
     name: 'a wide range with no case',
     source: '[\\u{4E00}-\\u{9FFF}]',
     flags: 'iu',
