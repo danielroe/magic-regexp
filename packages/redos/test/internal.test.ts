@@ -1,0 +1,556 @@
+import type { AST } from '@eslint-community/regexpp'
+import type { ParsedRegExp } from '@magic-regexp/engine'
+import type { CharSet } from '../src/charset'
+
+import { compile, parse } from '@magic-regexp/engine'
+import { describe, expect, it } from 'vitest'
+import { attackSuffixes, attackText, prefixFor } from '../src/attack'
+import { findCandidates } from '../src/candidates'
+import { anyChar, charSetOf, complement, fold, intersect, isEmpty, noChar, sampleChar, subtract, union } from '../src/charset'
+import { createFacts } from '../src/facts'
+import { analyse } from '../src/index'
+import { attemptSteps, classifyGrowth, positionSteps, searchSteps } from '../src/probe'
+import { buildReason } from '../src/reason'
+
+const nothing: ReadonlySet<number> = new Set()
+const digit: CharSet = [
+  [0x30, 0x39],
+]
+const word: CharSet = [
+  [0x30, 0x39],
+  [0x41, 0x5A],
+  [0x5F, 0x5F],
+  [0x61, 0x7A],
+]
+
+function range(lo: number, hi = lo): CharSet {
+  return [
+    [lo, hi],
+  ]
+}
+
+function find(parsed: ParsedRegExp, match: (candidate: AST.Node) => boolean): AST.Node {
+  const found = parsed.nodes.find(node => match(node))
+  if (!found)
+    throw new Error('node not found')
+  return found
+}
+
+function first(parsed: ParsedRegExp, type: AST.Node['type']): AST.Node {
+  return find(parsed, node => node.type === type)
+}
+
+describe('charset', () => {
+  it('combines ranges', () => {
+    expect(union(noChar, range(97))).toEqual(range(97))
+    expect(union(range(97), noChar)).toEqual(range(97))
+    expect(union(range(97), range(98, 100))).toEqual(range(97, 100))
+    expect(union(range(97), range(99))).toEqual([
+      [97, 97],
+      [99, 99],
+    ])
+    expect(intersect(range(97, 100), range(99, 105))).toEqual(range(99, 100))
+    expect(intersect(range(97), range(99))).toEqual([])
+    expect(subtract(range(97, 100), range(98))).toEqual([
+      [97, 97],
+      [99, 100],
+    ])
+    expect(subtract(range(97, 100), range(0, 200))).toEqual([])
+    expect(subtract([
+      [97, 100],
+      [110, 120],
+    ], range(90, 105))).toEqual(range(110, 120))
+    expect(complement(anyChar)).toEqual([])
+    expect(complement(range(97))).toEqual([
+      [0, 96],
+      [98, 0x10FFFF],
+    ])
+    expect(isEmpty(noChar)).toBe(true)
+    expect(isEmpty(range(97))).toBe(false)
+  })
+
+  it('folds case', () => {
+    expect(fold(range(97, 99))).toEqual([
+      [65, 67],
+      [97, 99],
+    ])
+    expect(fold(range(65, 67))).toEqual([
+      [65, 67],
+      [97, 99],
+    ])
+    expect(fold(range(0x17F))).toEqual([
+      [0x73, 0x73],
+      [0x17F, 0x17F],
+    ])
+    expect(fold(range(0x212A))).toEqual([
+      [0x6B, 0x6B],
+      [0x212A, 0x212A],
+    ])
+    expect(fold(range(0xDF))).toEqual([
+      [0xDF, 0xDF],
+      [0x1E9E, 0x1E9E],
+    ])
+    expect(fold(range(0x1E9E))).toEqual([
+      [0xDF, 0xDF],
+      [0x1E9E, 0x1E9E],
+    ])
+    expect(fold(range(0x100))).toEqual(range(0x100))
+  })
+
+  it('samples one character', () => {
+    expect(sampleChar(range(97))).toBe(97)
+    expect(sampleChar(range(0x20, 0x21), new Set([0x20]))).toBe(0x21)
+    expect(sampleChar(range(97), new Set([97]))).toBe(97)
+    expect(sampleChar(range(0x01))).toBe(0x01)
+    expect(sampleChar(range(0x2603))).toBe(0x2603)
+    expect(sampleChar(range(0xD800))).toBeNull()
+    expect(sampleChar(range(0xD800, 0xE000))).toBe(0xE000)
+    expect(sampleChar(range(0))).toBe(0)
+    expect(sampleChar(noChar)).toBeNull()
+  })
+
+  it('reads the set of an atom', () => {
+    const cases: [string, string, CharSet][] = [
+      [
+        '.',
+        '',
+        subtract(anyChar, [
+          [10, 10],
+          [13, 13],
+          [0x2028, 0x2029],
+        ]),
+      ],
+      ['.', 's', anyChar],
+      ['\\d', '', digit],
+      [
+        '\\D',
+        '',
+        complement(digit),
+      ],
+      ['\\w', '', word],
+      [
+        '\\W',
+        '',
+        complement(word),
+      ],
+      ['\\p{L}', 'u', anyChar],
+      ['\\P{L}', 'u', anyChar],
+      [
+        '[^a]',
+        '',
+        complement(range(97)),
+      ],
+      [
+        '[^a]',
+        'i',
+        complement(fold(range(97))),
+      ],
+      [
+        '[a-z]',
+        'i',
+        fold(range(97, 122)),
+      ],
+      [
+        '[\\w--\\d]',
+        'v',
+        subtract(word, digit),
+      ],
+      [
+        '[\\q{ab}]',
+        'v',
+        range(97, 98),
+      ],
+      ['[a&&b]', 'v', []],
+      [
+        '[^\\w&&\\d]',
+        'v',
+        complement(intersect(word, digit)),
+      ],
+    ]
+    for (const [source, flags, expected] of cases) {
+      const parsed = parse(source, flags)
+      expect(charSetOf(parsed.nodes[2]!, parsed)).toEqual(expected)
+    }
+  })
+
+  it('reads a space set', () => {
+    const parsed = parse('\\s')
+    expect(sampleChar(charSetOf(parsed.nodes[2]!, parsed))).toBe(0x20)
+  })
+
+  it('has no set for a node that matches no single character', () => {
+    const parsed = parse('(a)')
+    expect(charSetOf(parsed.pattern, parsed)).toEqual(noChar)
+    expect(charSetOf(parsed.nodes[1]!, parsed)).toEqual(noChar)
+  })
+})
+
+describe('facts', () => {
+  it('describes groups, quantifiers and alternatives', () => {
+    const parsed = parse('(?:ab|c)+')
+    const facts = createFacts(parsed)
+    const group = first(parsed, 'Group')
+    expect(facts.of(group)).toEqual({
+      nullable: false,
+      minLength: 1,
+      maxLength: 2,
+      first: [
+        [97, 97],
+        [99, 99],
+      ],
+    })
+    expect(facts.of(parsed.pattern)).toEqual({
+      nullable: false,
+      minLength: 1,
+      maxLength: Number.POSITIVE_INFINITY,
+      first: [
+        [97, 97],
+        [99, 99],
+      ],
+    })
+    expect(facts.shortest(group, nothing)).toEqual([97, 98])
+    expect(facts.shortest(parsed.pattern, nothing)).toEqual([97, 98])
+    expect(facts.consumed(parsed.pattern)).toEqual(range(97, 99))
+  })
+
+  it('treats a backreference as the group it names', () => {
+    const numbered = parse('(a+)\\1')
+    const numberedFacts = createFacts(numbered)
+    const reference = first(numbered, 'Backreference')
+    expect(numberedFacts.of(reference)).toEqual({
+      nullable: true,
+      minLength: 0,
+      maxLength: Number.POSITIVE_INFINITY,
+      first: range(97),
+    })
+    expect(numberedFacts.shortest(reference, nothing)).toEqual([97])
+
+    const named = parse('(?<a>x+)\\k<a>')
+    expect(createFacts(named).shortest(first(named, 'Backreference'), nothing)).toEqual([120])
+  })
+
+  it('has no sample for a reference no group answers', () => {
+    const facts = createFacts(parse('(a)'))
+    const orphan = { type: 'Backreference', ref: 9 } as unknown as AST.Backreference
+    expect(facts.shortest(orphan, nothing)).toEqual([])
+    expect(facts.of(orphan)).toEqual({
+      nullable: true,
+      minLength: 0,
+      maxLength: Number.POSITIVE_INFINITY,
+      first: noChar,
+    })
+  })
+
+  it('counts the characters a lookaround can match', () => {
+    const parsed = parse('(?=ab)c')
+    const facts = createFacts(parsed)
+    const lookahead = find(parsed, node => node.type === 'Assertion' && node.kind === 'lookahead')
+    const anchored = parse('^a')
+    const anchor = find(anchored, node => node.type === 'Assertion' && node.kind === 'start')
+    expect(facts.consumed(lookahead)).toEqual(range(97, 98))
+
+    const behind = parse('(?<=ab)c')
+    expect(createFacts(behind).consumed(first(behind, 'Assertion'))).toEqual(range(97, 98))
+    expect(createFacts(anchored).consumed(anchor)).toEqual(noChar)
+    expect(facts.consumed(parsed.nodes[1]!)).toEqual(range(97, 99))
+    const repeated = parse('(a)\\1')
+    expect(createFacts(repeated).consumed(repeated.nodes[1]!)).toEqual(range(97))
+  })
+
+  it('samples a class string', () => {
+    const parsed = parse('[\\q{ab}]', 'v')
+    expect(createFacts(parsed).shortest(first(parsed, 'ClassStringDisjunction'), nothing)).toEqual([97, 98])
+    const unsampleable = parse('[\\q{\\uD800}]', 'v')
+    expect(createFacts(unsampleable).shortest(first(unsampleable, 'ClassStringDisjunction'), nothing)).toBeNull()
+  })
+
+  it('has nothing for a node it never walks', () => {
+    const parsed = parse('(?i:a)')
+    const facts = createFacts(parsed)
+    const modifiers = first(parsed, 'Modifiers')
+    expect(facts.of(modifiers)).toEqual({
+      nullable: true,
+      minLength: 0,
+      maxLength: 0,
+      first: noChar,
+    })
+    expect(facts.shortest(modifiers, nothing)).toEqual([])
+  })
+
+  it('has no sample for a class it cannot pick a character from', () => {
+    const parsed = parse('[\\uD800]')
+    expect(createFacts(parsed).shortest(first(parsed, 'CharacterClass'), nothing)).toBeNull()
+  })
+
+  it('samples an optional quantifier of an unsampleable element', () => {
+    const parsed = parse('[\\uD800]*[\\uD800]+')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(facts.shortest(quantifiers[0]!, nothing)).toEqual([])
+    expect(facts.shortest(quantifiers[1]!, nothing)).toBeNull()
+  })
+})
+
+describe('candidates', () => {
+  it('proposes nested repeats', () => {
+    const parsed = parse('(a+)+b')
+    const candidates = findCandidates(parsed, createFacts(parsed))
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]!.kind).toBe('nested')
+  })
+
+  it('proposes overlapping branches', () => {
+    const parsed = parse('(?:a|aa)+b')
+    expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('alternation')
+  })
+
+  it('proposes adjacent repeats', () => {
+    const parsed = parse('.*.*=.*')
+    expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('adjacent')
+  })
+
+  it('looks past a zero-width assertion between repeats', () => {
+    const parsed = parse('a+(?=a)a+b')
+    expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(1)
+  })
+
+  it('looks past a repeat that shares no characters', () => {
+    const parsed = parse('a+b*a+c')
+    expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(1)
+  })
+
+  it('leaves a repeat alone when what follows it cannot share its characters', () => {
+    const parsed = parse('(ab+)+c')
+    expect(findCandidates(parsed, createFacts(parsed))).toEqual([])
+  })
+
+  it('ignores a repeat that cannot consume anything', () => {
+    const parsed = parse('(?=a)*b')
+    expect(findCandidates(parsed, createFacts(parsed))).toEqual([])
+  })
+
+  it('finds a repeat nested in a repeat, not at the start of a body', () => {
+    const parsed = parse('(?:ba+a)+c')
+    expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(1)
+  })
+
+  it('walks up out of a repeat nested in another repeat', () => {
+    const parsed = parse('((a+)+x)+')
+    expect(findCandidates(parsed, createFacts(parsed)).map(candidate => candidate.quantifier)).toEqual([
+      parsed.nodes[2],
+      parsed.nodes[5],
+    ])
+  })
+
+  it('stops at its limit', () => {
+    const parsed = parse('(a+)+b'.repeat(9))
+    expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(8)
+  })
+})
+
+describe('attack', () => {
+  it('offers suffixes that force a failure', () => {
+    expect(attackSuffixes).toContain('')
+    expect(attackSuffixes).toContain('!')
+  })
+
+  it('builds a prefix from the repeats the target sits in', () => {
+    const parsed = parse('x(?:y(a+)+)+z')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(quantifiers[1]!, facts, nothing)).toBe('xy')
+  })
+
+  it('repeats an attack', () => {
+    const parsed = parse('(a+)+b')
+    const quantifier = parsed.nodes[2]!
+    expect(attackText({
+      prefix: 'x',
+      pump: 'a',
+      pumpNode: quantifier,
+      suffix: '!',
+    }, 3)).toBe('xaaa!')
+  })
+
+  it('gives up on a prefix it cannot sample', () => {
+    const parsed = parse('[\\uD800](a+)+b')
+    expect(prefixFor(first(parsed, 'Quantifier'), createFacts(parsed), nothing)).toBeNull()
+  })
+
+  it('gives up on a prefix longer than any attack string', () => {
+    const parsed = parse(`${'a'.repeat(40)}(a+)+b`)
+    expect(prefixFor(first(parsed, 'Quantifier'), createFacts(parsed), nothing)).toBeNull()
+  })
+
+  it('repeats the enclosing iteration before the target', () => {
+    const parsed = parse('(?:(a+)+){2,}')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(quantifiers[1]!, facts, nothing)).toBe('a')
+  })
+
+  it('gives up when the enclosing iterations are too long', () => {
+    const parsed = parse('(?:(a+)+){40}')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(quantifiers[1]!, facts, nothing)).toBeNull()
+  })
+})
+
+describe('probe', () => {
+  it('counts the first attempt and the whole search', () => {
+    const program = compile(parse('a+b'))
+    const attempt = attemptSteps(program, 'aaac', 1000)
+    expect(attempt.aborted).toBe(false)
+    expect(attempt.steps).toBeGreaterThan(0)
+    expect(attemptSteps(program, 'aaac', 2)).toEqual({ steps: 3, aborted: true })
+
+    const search = searchSteps(program, 'aaac', 1000)
+    expect(search.aborted).toBe(false)
+    expect(search.steps).toBeGreaterThan(attempt.steps)
+    expect(searchSteps(program, 'aaac', 2)).toEqual({ steps: 3, aborted: true })
+
+    const positions = positionSteps(program, 'aaac', 1000)
+    expect(positions.stepsByPosition.reduce((sum, count) => sum + count, 0)).toBe(positions.steps)
+    expect(positions.stepsByPosition).toHaveLength(5)
+  })
+
+  it('reads exponential growth', () => {
+    const steps: Record<number, number> = {
+      2: 4,
+      4: 16,
+      8: 256,
+      16: 65536,
+      32: 2 ** 32,
+    }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'exponential' })
+  })
+
+  it('reads polynomial growth', () => {
+    const steps: Record<number, number> = {
+      2: 8,
+      4: 64,
+      8: 512,
+      16: 4096,
+      32: 32768,
+    }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 3 })
+  })
+
+  it('reads no growth', () => {
+    expect(classifyGrowth(() => ({ steps: 10, aborted: false }), 200_000)).toBeNull()
+  })
+
+  it('reads a probe that runs out of budget at its smallest count', () => {
+    expect(classifyGrowth(() => ({ steps: 200_001, aborted: true }), 200_000)).toEqual({ growth: 'exponential' })
+  })
+
+  it('reads a probe that runs out of budget after one comparison', () => {
+    const steps: Record<number, number> = { 2: 10, 4: 100 }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 8 }), 200_000)).toEqual({ growth: 'exponential' })
+  })
+
+  it('reads an explosion that only shows at a high pump count', () => {
+    const steps: Record<number, number> = { 2: 4, 4: 8, 8: 16 }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'exponential' })
+  })
+
+  it('ignores a budget that only bounds its own ratio', () => {
+    const steps: Record<number, number> = { 2: 4, 4: 1024, 8: 190_000 }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
+  })
+
+  it('reads a growth steeper than it can name', () => {
+    const steps: Record<number, number> = {
+      2: 512,
+      4: 262144,
+      8: 134217728,
+      16: 68719476736,
+      32: 2 ** 45,
+    }
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
+  })
+})
+
+describe('reason', () => {
+  const base = {
+    trigger: '.*.*',
+    pump: '.',
+    follow: null,
+    kind: 'adjacent',
+  } as const
+
+  it('names a square, a cube and a higher power', () => {
+    expect(buildReason({
+      ...base,
+      growth: { growth: 'polynomial', degree: 2 },
+    })).toContain('square')
+    expect(buildReason({
+      ...base,
+      growth: { growth: 'polynomial', degree: 3 },
+    })).toContain('cube')
+    expect(buildReason({
+      ...base,
+      growth: { growth: 'polynomial', degree: 4 },
+    })).toContain('4th power')
+  })
+
+  it('describes each kind of repeat', () => {
+    expect(buildReason({
+      ...base,
+      growth: { growth: 'exponential' },
+    })).toContain('roughly doubles')
+    expect(buildReason({
+      ...base,
+      kind: 'nested',
+      growth: { growth: 'exponential' },
+    })).toContain('repeats a repeat')
+    expect(buildReason({
+      ...base,
+      kind: 'alternation',
+      growth: { growth: 'exponential' },
+    })).toContain('branches')
+    expect(buildReason({
+      ...base,
+      follow: 'b',
+      growth: { growth: 'exponential' },
+    })).toContain('with no `b` after it')
+  })
+})
+
+describe('analyse internals', () => {
+  it('needs nothing from a pattern without a candidate', () => {
+    expect(analyse(parse('abc'))).toEqual({ unsafe: false })
+  })
+
+  it('skips a pump it cannot sample', () => {
+    expect(analyse(parse('(?:[\\uD800]+[\\uD800a]+)+x'))).toEqual({ unsafe: false })
+  })
+
+  it('has no pump from a body that matches nothing', () => {
+    expect(analyse(parse('(a*)+b')).unsafe).toBe(true)
+  })
+
+  it('attacks a pattern whose prefix is the pump character', () => {
+    const report = analyse(parse('a(a+)+b'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.short.text).toBe('aaaaa')
+  })
+
+  it('moves past a candidate the interpreter rejects', () => {
+    const report = analyse(parse('(?:a+)|(b+)+c'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.short.text).toBe('bbbb')
+  })
+
+  it('gives up when the prefix is too long to attack', () => {
+    expect(analyse(parse(`${'a'.repeat(40)}(a+)+b`))).toEqual({ unsafe: false })
+    expect(analyse(parse(`${'a'.repeat(20)}(a+)+b`))).toEqual({ unsafe: false })
+  })
+
+  it('gives up when the long attack is not clearly worse', () => {
+    expect(analyse(parse('(?:a|a)+b'), { maxLength: 5 })).toEqual({ unsafe: false })
+  })
+})
