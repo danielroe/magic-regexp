@@ -2,6 +2,8 @@ import { visitRegExpAST } from '@eslint-community/regexpp'
 import { alphabet, parsePattern } from '@magic-regexp/regexp-arbitrary'
 import fc from 'fast-check'
 
+import { parse } from '../../packages/engine/src'
+import { restateModifiers } from '../../packages/engine/test/support/native-bugs'
 import * as helpers from '../../src'
 import { convert } from '../../src/converter'
 
@@ -150,6 +152,59 @@ export function snapshot(regex: RegExp, input: string): string {
   })
 }
 
+/**
+ * V8 before 15.4 leaks the `i` of a modifier group onto atoms outside it, so a pattern using
+ * modifiers and an equivalent one without them can match differently. Restating gives every atom its
+ * own effective `i`, which that V8 evaluates correctly, so two patterns are only held to agree here
+ * when their restated forms do.
+ *
+ * TODO: delete once CI runs a Node with V8 15.4, which keeps the flags on each node (V8 4cc98031138,
+ * https://crrev.com/c/8260876).
+ */
+function restatementsAgree(regex: RegExp, rebuilt: RegExp, input: string): boolean {
+  if (!usesModifiers(regex) && !usesModifiers(rebuilt))
+    return false
+
+  const restatedRegex = restate(regex)
+  const restatedRebuilt = restate(rebuilt)
+  return restatedRegex !== undefined
+    && restatedRebuilt !== undefined
+    && snapshot(restatedRegex, input) === snapshot(restatedRebuilt, input)
+}
+
+function usesModifiers(regex: RegExp): boolean {
+  return parse(regex.source, regex.flags).nodes.some(node => node.type === 'Modifiers')
+}
+
+function restate(regex: RegExp): RegExp | undefined {
+  try {
+    return new RegExp(restateModifiers(parse(regex.source, regex.flags)), regex.flags)
+  }
+  catch {
+    return undefined
+  }
+}
+
+/**
+ * Compares `regex` with `rebuilt` on the inputs generated for `regex`. A disagreement is excused
+ * only when either pattern uses a modifier group and their restated forms agree.
+ */
+export function compareRoundTrip(regex: RegExp, rebuilt: RegExp, label = rebuilt.source): RoundTripOutcome {
+  for (const input of inputsFor(regex)) {
+    const expected = snapshot(regex, input)
+    const actual = snapshot(rebuilt, input)
+    if (expected === actual || restatementsAgree(regex, rebuilt, input))
+      continue
+
+    return {
+      kind: 'mismatch',
+      message: `on ${JSON.stringify(input)} expected ${expected} but \`${label}\` gives ${actual}`,
+    }
+  }
+
+  return { kind: 'equivalent' }
+}
+
 export function checkRoundTrip(source: string, flags = ''): RoundTripOutcome {
   const regex = new RegExp(source, flags)
 
@@ -175,16 +230,5 @@ export function checkRoundTrip(source: string, flags = ''): RoundTripOutcome {
   if (rebuilt.flags !== regex.flags)
     return { kind: 'mismatch', message: `\`${code}\` has flags ${rebuilt.flags}, expected ${regex.flags}` }
 
-  for (const input of inputsFor(regex)) {
-    const expected = snapshot(regex, input)
-    const actual = snapshot(rebuilt, input)
-    if (expected !== actual) {
-      return {
-        kind: 'mismatch',
-        message: `on ${JSON.stringify(input)} expected ${expected} but \`${code}\` gives ${actual}`,
-      }
-    }
-  }
-
-  return { kind: 'equivalent' }
+  return compareRoundTrip(regex, rebuilt, code)
 }
