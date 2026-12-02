@@ -146,12 +146,16 @@ function reportFor(parsed: ParsedRegExp, program: Program, candidate: Candidate,
   if (!long.aborted && long.steps < short.steps * LONG_RATIO)
     return null
 
+  // In a sequence candidate the element after the first repeat is part of the run the pump feeds, not a terminator.
+  const follow = candidate.kind === 'sequence'
+    ? null
+    : followingLiteral(candidate.quantifier, parsed)
   return {
     unsafe: true,
     reason: buildReason({
       trigger: parsed.source.slice(candidate.from, candidate.to),
       pump: parsed.source.slice(attack.pumpNode.start, attack.pumpNode.end),
-      follow: followingLiteral(candidate.quantifier, parsed),
+      follow,
       kind: candidate.kind,
       growth: classification,
     }),

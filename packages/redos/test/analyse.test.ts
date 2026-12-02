@@ -92,6 +92,33 @@ const unsafeCases: UnsafeCase[] = [
     short: '    \n',
     reason: '`\\s*\\s*` lets two repeats share the same characters, so the work for a run of `\\s` with nothing the rest of the pattern accepts after it grows with the square of its length.',
   },
+  {
+    source: '^[\\w.]+\\.[\\w.]+$',
+    growth: 'polynomial',
+    degree: 2,
+    node: 3,
+    nodeText: '[\\w.]+',
+    short: '....!',
+    reason: '`[\\w.]+\\.[\\w.]+` lets two repeats share the same characters, so the work for a run of `[\\w.]` with nothing the rest of the pattern accepts after it grows with the square of its length.',
+  },
+  {
+    source: '^\\d+\\.?\\d+$',
+    growth: 'polynomial',
+    degree: 2,
+    node: 3,
+    nodeText: '\\d+',
+    short: '0000!',
+    reason: '`\\d+\\.?\\d+` lets two repeats share the same characters, so the work for a run of `\\d` with nothing the rest of the pattern accepts after it grows with the square of its length.',
+  },
+  {
+    source: '^[a-z]+\\d*[a-z]+$',
+    growth: 'polynomial',
+    degree: 2,
+    node: 3,
+    nodeText: '[a-z]+',
+    short: 'aaaa!',
+    reason: '`[a-z]+\\d*[a-z]+` lets two repeats share the same characters, so the work for a run of `[a-z]` with nothing the rest of the pattern accepts after it grows with the square of its length.',
+  },
 ]
 
 const safeCases = [
@@ -101,6 +128,8 @@ const safeCases = [
   '[a-z]+@[a-z]+\\.com',
   '(?:a|b)*c',
   '\\d+\\.\\d+',
+  '^[a-z]+\\.[0-9]+$',
+  '^[a-z]+@[a-z]+$',
   '^\\d{1,3}(?:\\.\\d{1,3}){3}$',
   '^(a{0,100})+$',
   '(a+)+',

@@ -6,7 +6,7 @@ import { childNodes } from '@magic-regexp/engine'
 import { intersect, isEmpty, noChar, union } from './charset'
 
 /** Why a quantifier is worth a probe. */
-export type CandidateKind = 'nested' | 'alternation' | 'adjacent'
+export type CandidateKind = 'nested' | 'alternation' | 'sequence'
 
 /** A set a pump character can come from, and the node to quote when the set is used. */
 export interface PumpSource {
@@ -113,36 +113,47 @@ function ambiguityInside(quantifier: AST.Quantifier, facts: FactsApi): { kind: C
   return null
 }
 
-/** Quantifiers next to each other that can share the same characters. */
-function adjacentCandidates(alternative: AST.Alternative, facts: FactsApi): Candidate[] {
+/** The characters a pump can use so that everything between two repeats still matches, or `null` when nothing can. */
+function pumpChars(middle: readonly AST.Node[], shared: CharSet, facts: FactsApi): CharSet | null {
+  let pump = shared
+  for (const element of middle) {
+    if (facts.of(element).nullable)
+      continue
+    pump = intersect(pump, facts.consumed(element))
+    if (isEmpty(pump))
+      return null
+  }
+  return pump
+}
+
+/** Two repeats in one sequence that can split the same run of characters between them. */
+function sequenceCandidates(alternative: AST.Alternative, facts: FactsApi): Candidate[] {
   const found: Candidate[] = []
   const elements = alternative.elements
   for (let index = 0; index < elements.length; index++) {
     const left = elements[index]!
     if (!isUnbounded(left) || facts.of(left.element).maxLength === 0)
       continue
+    const leftChars = facts.consumed(left.element)
     for (let next = index + 1; next < elements.length; next++) {
       const right = elements[next]!
-      if (!isUnbounded(right)) {
-        const between = facts.of(right)
-        if (between.maxLength > 0)
-          break
+      if (!isUnbounded(right) || facts.of(right.element).maxLength === 0)
         continue
-      }
-      const leftChars = facts.consumed(left.element)
       const rightChars = facts.consumed(right.element)
-      if (facts.of(right.element).maxLength === 0 || isEmpty(intersect(leftChars, rightChars)))
+      const shared = intersect(leftChars, rightChars)
+      if (isEmpty(shared))
+        continue
+      const pump = pumpChars(elements.slice(index + 1, next), shared, facts)
+      if (!pump)
         continue
       found.push({
-        kind: 'adjacent',
+        kind: 'sequence',
         quantifier: left,
         from: left.start,
         to: right.end,
         pumps: [
-          {
-            set: intersect(leftChars, rightChars),
-            node: left.element,
-          },
+          { set: pump, node: left.element },
+          { set: shared, node: left.element },
           { set: leftChars, node: left.element },
           { set: rightChars, node: right.element },
         ],
@@ -164,7 +175,7 @@ export function findCandidates(parsed: { nodes: readonly AST.Node[] }, facts: Fa
     if (found.length >= limit)
       break
     if (node.type === 'Alternative') {
-      found.push(...adjacentCandidates(node, facts))
+      found.push(...sequenceCandidates(node, facts))
       continue
     }
     if (!isUnbounded(node) || facts.of(node.element).maxLength === 0)

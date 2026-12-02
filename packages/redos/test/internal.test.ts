@@ -304,9 +304,19 @@ describe('candidates', () => {
     expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('alternation')
   })
 
-  it('proposes adjacent repeats', () => {
+  it('proposes repeats in one sequence', () => {
     const parsed = parse('.*.*=.*')
-    expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('adjacent')
+    expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('sequence')
+  })
+
+  it('pairs repeats with a literal between them that both accept', () => {
+    const parsed = parse('[\\w.]+\\.[\\w.]+')
+    expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(1)
+  })
+
+  it('leaves repeats alone when the part between them matches neither', () => {
+    const parsed = parse('[a-z]+@[a-z]+')
+    expect(findCandidates(parsed, createFacts(parsed))).toEqual([])
   })
 
   it('looks past a zero-width assertion between repeats', () => {
@@ -477,7 +487,7 @@ describe('reason', () => {
     trigger: '.*.*',
     pump: '.',
     follow: null,
-    kind: 'adjacent',
+    kind: 'sequence',
   } as const
 
   it('names a square, a cube and a higher power', () => {
