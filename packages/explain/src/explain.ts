@@ -2,7 +2,7 @@ import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { Explanation, Step, StepText } from './types'
 
-import { describeCharacter, isCased, isPlainCharacter } from './characters'
+import { describeCharacter, isCased, isPlainCharacter, rangeHasCase } from './characters'
 import { flagsLine, modifierWords } from './flags'
 import { describeProperty } from './properties'
 
@@ -106,8 +106,12 @@ export function explain(parsed: ParsedRegExp): Explanation {
       case 'CharacterSet':
         return leaf(characterSetWords(node))
 
-      case 'CharacterClassRange':
-        return leaf(`a character from ${plainWords(node.min.value)} to ${plainWords(node.max.value)}${caseSuffix([node.min, node.max])}`)
+      case 'CharacterClassRange': {
+        const suffix = parsed.flagsAt(node).ignoreCase && rangeHasCase(node.min.value, node.max.value)
+          ? ', ignoring case'
+          : ''
+        return leaf(`a character from ${plainWords(node.min.value)} to ${plainWords(node.max.value)}${suffix}`)
+      }
 
       case 'Backreference': {
         const target = typeof node.ref === 'number'

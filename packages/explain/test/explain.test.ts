@@ -604,6 +604,42 @@ const cases: Case[] = [
     flagsLine: 'ignoring case',
   },
   {
+    name: 'a range of digits ignoring case',
+    source: '[0-9]',
+    flags: 'i',
+    steps: [
+      'a character from 0 to 9',
+    ],
+    flagsLine: 'ignoring case',
+  },
+  {
+    name: 'a range with letters inside its ends',
+    source: '[!-~]',
+    flags: 'i',
+    steps: [
+      'a character from ! to ~, ignoring case',
+    ],
+    flagsLine: 'ignoring case',
+  },
+  {
+    name: 'a wide range with scripts inside it',
+    source: '[\\u{100}-\\u{3000}]',
+    flags: 'iu',
+    steps: [
+      'a character from Ā to an ideographic space, ignoring case',
+    ],
+    flagsLine: 'ignoring case, treating the pattern as Unicode text',
+  },
+  {
+    name: 'a wide range with no case',
+    source: '[\\u{4E00}-\\u{9FFF}]',
+    flags: 'iu',
+    steps: [
+      'a character from 一 to 鿿',
+    ],
+    flagsLine: 'ignoring case, treating the pattern as Unicode text',
+  },
+  {
     name: 'a string disjunction ignoring case',
     source: '[\\q{ab|12}]',
     flags: 'iv',
