@@ -3,7 +3,8 @@ import type { Diagram } from '../../src'
 
 import { expect } from 'vitest'
 
-import { pathNumbers } from './svg'
+import { LABEL_BAND } from '../../src/layout'
+import { pathNumbers, polyline } from './svg'
 
 const ATOM = new Set([
   'Character',
@@ -31,6 +32,23 @@ export function atoms(parsed: ParsedRegExp): number[] {
     }
   }
   return ids
+}
+
+function inside(box: { x: number, y: number, width: number, height: number }, point: { x: number, y: number }): boolean {
+  return point.x > box.x && point.x < box.x + box.width
+    && point.y > box.y && point.y < box.y + box.height
+}
+
+function crossing(from: { x: number, y: number }, to: { x: number, y: number }, border: readonly [{ x: number, y: number }, { x: number, y: number }]): { x: number, y: number } | undefined {
+  const [start, end] = border
+  const denominator = (to.x - from.x) * (end.y - start.y) - (to.y - from.y) * (end.x - start.x)
+  if (denominator === 0)
+    return undefined
+  const t = ((start.x - from.x) * (end.y - start.y) - (start.y - from.y) * (end.x - start.x)) / denominator
+  const u = ((start.x - from.x) * (to.y - from.y) - (start.y - from.y) * (to.x - from.x)) / denominator
+  if (t < 0 || t > 1 || u < 0 || u > 1)
+    return undefined
+  return { x: from.x + t * (to.x - from.x), y: from.y + t * (to.y - from.y) }
 }
 
 function overlaps(first: { x: number, y: number, width: number, height: number }, second: { x: number, y: number, width: number, height: number }): boolean {
@@ -83,6 +101,14 @@ export function checkDiagram(diagram: Diagram, parsed: ParsedRegExp): void {
     }
   }
 
+  for (const node of parsed.nodes) {
+    if (node.type !== 'Quantifier')
+      continue
+    const id = parsed.ids.get(node)!
+    const labelled = node.min !== 1 || node.max !== 1
+    expect(diagram.loops.filter(loop => loop.node === id), `quantifier ${id} carries a label`).toHaveLength(labelled ? 1 : 0)
+  }
+
   for (const id of atoms(parsed))
     expect(diagram.boxes.filter(box => box.nodes.includes(id)), `atom ${id} is covered once`).toHaveLength(1)
 
@@ -97,6 +123,67 @@ export function checkDiagram(diagram: Diagram, parsed: ParsedRegExp): void {
     for (const y of ys) {
       expect(y, label).toBeGreaterThanOrEqual(0)
       expect(y, label).toBeLessThanOrEqual(height)
+    }
+  }
+
+  const lines = diagram.paths.map(path => ({
+    d: path.d,
+    points: polyline(path.d),
+  }))
+
+  for (const frame of diagram.frames) {
+    const name = `frame ${frame.kind} ${JSON.stringify(frame.label)}`
+    const band = {
+      x: frame.x,
+      y: frame.y,
+      width: frame.width,
+      height: LABEL_BAND,
+    }
+    const top = [
+      { x: frame.x, y: frame.y },
+      { x: frame.x + frame.width, y: frame.y },
+    ] as const
+    const bottom = [
+      { x: frame.x, y: frame.y + frame.height },
+      { x: frame.x + frame.width, y: frame.y + frame.height },
+    ] as const
+    const sides = [
+      [
+        { x: frame.x, y: frame.y },
+        { x: frame.x, y: frame.y + frame.height },
+      ],
+      [
+        { x: frame.x + frame.width, y: frame.y },
+        { x: frame.x + frame.width, y: frame.y + frame.height },
+      ],
+    ] as const
+    for (const line of lines) {
+      for (const point of line.points)
+        expect(inside(band, point), `${name} label crossed by ${line.d}`).toBe(false)
+      for (let index = 1; index < line.points.length; index++) {
+        const from = line.points[index - 1]!
+        const to = line.points[index]!
+        expect(crossing(from, to, top), `${name} top crossed by ${line.d}`).toBeUndefined()
+        expect(crossing(from, to, bottom), `${name} bottom crossed by ${line.d}`).toBeUndefined()
+        for (const side of sides) {
+          const point = crossing(from, to, side)
+          if (point)
+            expect(Math.abs(point.y - frame.rail), `${name} side crossed off the rail by ${line.d}`).toBeLessThanOrEqual(1)
+        }
+      }
+    }
+  }
+
+  for (const loop of diagram.loops) {
+    const band = {
+      x: loop.x,
+      y: loop.y,
+      width: loop.width,
+      height: LABEL_BAND,
+    }
+    for (const line of lines) {
+      for (const point of line.points)
+        expect(inside(band, point), `loop ${JSON.stringify(loop.label)} label crossed by ${line.d}`).toBe(false)
     }
   }
 

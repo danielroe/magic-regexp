@@ -1,8 +1,8 @@
 /** What a box draws: a run of literal characters, a set, a class, an assertion or a backreference. */
 export type BoxKind = 'literal' | 'set' | 'class' | 'assertion' | 'backreference'
 
-/** What a frame encloses: a capturing group, a plain group, a lookaround or a modifier group. */
-export type FrameKind = 'capture' | 'group' | 'lookaround' | 'modifier'
+/** What a frame encloses: a capturing group, a lookaround or a modifier group. */
+export type FrameKind = 'capture' | 'lookaround' | 'modifier'
 
 /** What a connector draws: the ordinary rail, an optional bypass or a loop back. */
 export type PathKind = 'rail' | 'bypass' | 'loop'
@@ -37,6 +37,8 @@ export interface Frame {
   y: number
   width: number
   height: number
+  /** Height at which the rail enters and leaves the frame. */
+  rail: number
   label: string
   /** The capture number, for a `capture` frame. */
   number?: number

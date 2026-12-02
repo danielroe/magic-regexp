@@ -12,7 +12,7 @@ const BRANCH_GAP = 8
 /** Space between a frame and the content it encloses. */
 const FRAME_PAD = 10
 /** Height of the label strip at the top of a frame or a quantifier. */
-const LABEL_BAND = 16
+export const LABEL_BAND = 16
 /** Height of one rail above a quantified element. */
 const LOOP_BAND = 14
 /** Corner radius of the square loop back. */
@@ -180,20 +180,13 @@ function buildAssertion(node: AST.Assertion, context: Context): Block {
 function buildGroup(node: AST.Group, context: Context): Block {
   const id = idOf(node, context)
   const inner = buildAlternatives(node.alternatives, id, context)
-  if (!node.modifiers) {
-    return buildFrame(inner, {
-      node: id,
-      kind: 'group',
-      label: '?:',
-      start: node.start,
-      end: node.end,
-    }, context)
-  }
+  if (!node.modifiers)
+    return inner
   const flags = modifierFlags(node.modifiers)
   return buildFrame(inner, {
     node: id,
     kind: 'modifier',
-    label: `(?${flags})`,
+    label: modifierLabel(node.modifiers),
     flags,
     start: node.start,
     end: node.end,
@@ -286,6 +279,7 @@ function buildQuantifier(node: AST.Quantifier, inner: Block, context: Context): 
         start: node.start,
         end: node.end,
       },
+      ...placed.loops,
     ],
     paths,
   }
@@ -317,6 +311,24 @@ function modifierFlags(modifiers: AST.Modifiers): string {
   return modifiers.remove
     ? `${added}-${flagLetters(modifiers.remove)}`
     : added
+}
+
+/** How each flag reads when the group adds it, or takes it away. */
+const FLAG_WORDS = [
+  { flag: 'ignoreCase', added: 'ignoring case', removed: 'matching case' },
+  { flag: 'multiline', added: 'anchors at line ends', removed: 'anchors at string ends' },
+  { flag: 'dotAll', added: 'dot matches line breaks', removed: 'dot stops at line breaks' },
+] as const
+
+function modifierLabel(modifiers: AST.Modifiers): string {
+  const words = FLAG_WORDS.flatMap(({ flag, added, removed }) => {
+    if (modifiers.add[flag])
+      return added
+    return modifiers.remove?.[flag]
+      ? removed
+      : []
+  })
+  return words.join(', ')
 }
 
 function flagLetters(flags: AST.ModifierFlags): string {
@@ -373,7 +385,7 @@ function rounded<T extends { x: number, y: number, width: number, height: number
   }
 }
 
-function buildFrame(inner: Block, frame: Omit<Frame, 'x' | 'y' | 'width' | 'height'>, context: Context): Block {
+function buildFrame(inner: Block, frame: Omit<Frame, 'x' | 'y' | 'width' | 'height' | 'rail'>, context: Context): Block {
   const { width, inset } = span(inner.width, frame.label, context.settings, FRAME_PAD)
   const height = LABEL_BAND + inner.height + 2 * FRAME_PAD
   const rail = LABEL_BAND + FRAME_PAD + inner.rail
@@ -385,7 +397,14 @@ function buildFrame(inner: Block, frame: Omit<Frame, 'x' | 'y' | 'width' | 'heig
     height,
     boxes: placed.boxes,
     frames: [
-      { ...frame, x: 0, y: 0, width, height },
+      {
+        ...frame,
+        x: 0,
+        y: 0,
+        width,
+        height,
+        rail,
+      },
       ...placed.frames,
     ],
     loops: placed.loops,
@@ -471,20 +490,24 @@ function buildChoice(branches: readonly Block[], node: number): Block {
 
     const y = top + branch.rail
     const exit = offset + branch.width
+    const entry: Command[] = []
+    const leave: Command[] = []
+    entry.push(move(0, rail))
     if (y === rail) {
-      paths.push(connector(branch.node, 'rail', move(0, rail), horizontal(offset)))
-      paths.push(connector(branch.node, 'rail', move(exit, y), horizontal(width)))
+      entry.push(horizontal(offset))
+      leave.push(move(exit, y), horizontal(width))
     }
     else {
-      paths.push(connector(branch.node, 'rail', move(0, rail), cubic(CURVE, rail, offset - CURVE, y, offset, y)))
-      paths.push(connector(
-        branch.node,
-        'rail',
-        move(exit, y),
-        horizontal(width - CURVE),
-        cubic(width - CURVE, y, width - CURVE, rail, width, rail),
-      ))
+      entry.push(cubic(CURVE, rail, CURVE, y, 2 * CURVE, y))
+      if (offset > 2 * CURVE)
+        entry.push(horizontal(offset))
+      leave.push(move(exit, y))
+      if (exit < width - 2 * CURVE)
+        leave.push(horizontal(width - 2 * CURVE))
+      leave.push(cubic(width - CURVE, y, width - CURVE, rail, width, rail))
     }
+    paths.push(connector(branch.node, 'rail', ...entry))
+    paths.push(connector(branch.node, 'rail', ...leave))
     paths.push(...placed.paths)
   }
   return {
@@ -510,7 +533,12 @@ function place(block: Block, dx: number, dy: number): Block {
     rail: block.rail + dy,
     height: block.height,
     boxes: block.boxes.map(box => ({ ...box, x: box.x + dx, y: box.y + dy })),
-    frames: block.frames.map(frame => ({ ...frame, x: frame.x + dx, y: frame.y + dy })),
+    frames: block.frames.map(frame => ({
+      ...frame,
+      x: frame.x + dx,
+      y: frame.y + dy,
+      rail: frame.rail + dy,
+    })),
     loops: block.loops.map(loop => ({ ...loop, x: loop.x + dx, y: loop.y + dy })),
     paths: block.paths.map(({ node, kind, commands }) => ({
       node,

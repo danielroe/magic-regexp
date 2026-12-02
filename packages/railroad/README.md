@@ -20,12 +20,12 @@ toSvg(diagram) // a standalone <svg> string
 
 ## What it draws
 
-A sequence runs left to right on one rail. The branches of an alternation stack, each centred on its own width, with a curve on both sides. An optional part is a bypass line above the element. A repeat is a loop back below it, labelled above with the count, as in `2 to 5 times`. A group, lookaround or modifier group is a frame around its content. Consecutive literal characters merge into one box.
+A sequence runs left to right on one rail. The branches of an alternation stack, each centred on its own width, with a curve on both sides. An optional part is a bypass line above the element. A repeat is a loop back below it, labelled above with the count, as in `2 to 5 times`. A capturing group, a lookaround or a modifier group is a frame around its content, and the frame's label says what it is: a capture number and its name, `lookahead`, `ignoring case`. A plain `(?:...)` group only groups, so it gets no frame. Consecutive literal characters merge into one box.
 
 | Field | Contents |
 | --- | --- |
 | `boxes` | Literal runs, sets, classes, anchors and backreferences, with `kind`, the source `start`/`end` and every node id they cover in `nodes` |
-| `frames` | Capturing groups with `number` and `name`, plain groups, lookarounds with `negative`, and modifier groups with `flags` |
+| `frames` | Capturing groups with `number` and `name`, lookarounds with `negative`, and modifier groups with `flags`, each with a label and the `rail` height it opens at |
 | `loops` | One region per quantifier, with `min`, `max`, `lazy` and the label |
 | `paths` | Connector path data, tagged with the node it belongs to and with `kind`: `rail`, `bypass` or `loop` |
 | `entry`, `exit` | Where the rail starts and ends |
@@ -41,7 +41,7 @@ A sequence runs left to right on one rail. The branches of an alternation stack,
 
 ## Tests
 
-`test/fixtures/semver.svg` is the exact output for the pattern in `examples/semver.ts`; `test/layout.test.ts` pins the geometry of five small patterns. The property test checks the invariants that must hold for any valid pattern: no two boxes overlap, everything sits inside the diagram, every atom is covered by exactly one box, and the SVG is well formed.
+`test/fixtures/semver.svg` is the exact output for the pattern in `examples/semver.ts`; `test/layout.test.ts` gives the geometry of six small patterns. The property test checks what has to hold for any valid pattern: no two boxes overlap, everything sits inside the diagram, every atom is covered by exactly one box, every quantifier carries its label, no line crosses a frame's label or a frame's border except at its rail, and the SVG is well formed.
 
 ```bash
 pnpm exec vitest run packages/railroad

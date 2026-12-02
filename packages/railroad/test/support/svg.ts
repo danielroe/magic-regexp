@@ -50,8 +50,10 @@ export function problems(svg: string): string[] {
   return found
 }
 
-const ARITY: Record<string, number> = { M: 2, H: 1, V: 1, Q: 4, C: 6 }
-const AXES: Record<string, readonly ('x' | 'y')[]> = {
+type Op = 'M' | 'H' | 'V' | 'Q' | 'C'
+
+const ARITY: Record<Op, number> = { M: 2, H: 1, V: 1, Q: 4, C: 6 }
+const AXES: Record<Op, readonly ('x' | 'y')[]> = {
   M: ['x', 'y'],
   H: ['x'],
   V: ['y'],
@@ -59,23 +61,84 @@ const AXES: Record<string, readonly ('x' | 'y')[]> = {
   C: ['x', 'y', 'x', 'y', 'x', 'y'],
 }
 
+const STEPS = 4
+
+export interface Point {
+  x: number
+  y: number
+}
+
+function commands(d: string): { op: Op, values: number[] }[] {
+  const parts = d.split(' ')
+  const parsed: { op: Op, values: number[] }[] = []
+  for (let index = 0; index < parts.length;) {
+    const op = parts[index] as Op
+    const arity = ARITY[op]
+    if (arity === undefined)
+      throw new Error(`unknown path command ${JSON.stringify(op)} in ${JSON.stringify(d)}`)
+    const values = parts.slice(index + 1, index + 1 + arity).map(Number)
+    if (values.length !== arity || values.some(value => !Number.isFinite(value)))
+      throw new Error(`malformed ${op} in ${JSON.stringify(d)}`)
+    parsed.push({ op, values })
+    index += arity + 1
+  }
+  return parsed
+}
+
 /** Every x and y coordinate a path data string names, for checking it against the diagram's bounds. */
 export function pathNumbers(d: string): { xs: number[], ys: number[] } {
   const xs: number[] = []
   const ys: number[] = []
-  const commands = d.split(' ')
-  for (let index = 0; index < commands.length;) {
-    const op = commands[index]!
-    const arity = ARITY[op]
-    if (arity === undefined)
-      throw new Error(`unknown path command ${JSON.stringify(op)} in ${JSON.stringify(d)}`)
-    const values = commands.slice(index + 1, index + 1 + arity).map(Number)
-    if (values.length !== arity || values.some(value => !Number.isFinite(value)))
-      throw new Error(`malformed ${op} in ${JSON.stringify(d)}`)
-    values.forEach((value, position) => (AXES[op]![position] === 'x'
+  for (const { op, values } of commands(d)) {
+    values.forEach((value, position) => (AXES[op][position] === 'x'
       ? xs
       : ys).push(value))
-    index += arity + 1
   }
   return { xs, ys }
+}
+
+/** The path as a polyline, with each curve sampled at quarters. */
+export function polyline(d: string): Point[] {
+  const points: Point[] = []
+  let from: Point = { x: 0, y: 0 }
+  for (const { op, values } of commands(d)) {
+    if (op === 'Q' || op === 'C') {
+      const controls: Point[] = []
+      for (let index = 0; index + 1 < values.length; index += 2)
+        controls.push({ x: values[index]!, y: values[index + 1]! })
+      for (let step = 1; step <= STEPS; step++)
+        points.push(at(from, controls, step / STEPS))
+      from = controls[controls.length - 1]!
+      continue
+    }
+    let to: Point
+    if (op === 'H') {
+      to = { x: values[0]!, y: from.y }
+    }
+    else if (op === 'V') {
+      to = { x: from.x, y: values[0]! }
+    }
+    else {
+      to = { x: values[0]!, y: values[1]! }
+    }
+    points.push(to)
+    from = to
+  }
+  return points
+}
+
+function at(from: Point, controls: Point[], t: number): Point {
+  const u = 1 - t
+  if (controls.length === 2) {
+    const [one, two] = controls as [Point, Point]
+    return {
+      x: u * u * from.x + 2 * u * t * one.x + t * t * two.x,
+      y: u * u * from.y + 2 * u * t * one.y + t * t * two.y,
+    }
+  }
+  const [one, two, three] = controls as [Point, Point, Point]
+  return {
+    x: u * u * u * from.x + 3 * u * u * t * one.x + 3 * u * t * t * two.x + t * t * t * three.x,
+    y: u * u * u * from.y + 3 * u * u * t * one.y + 3 * u * t * t * two.y + t * t * t * three.y,
+  }
 }

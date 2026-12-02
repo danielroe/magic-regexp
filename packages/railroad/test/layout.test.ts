@@ -110,9 +110,9 @@ describe('geometry', () => {
       paths: [
         { node: 0, kind: 'rail', d: 'M 0 36 H 20' },
         { node: 1, kind: 'rail', d: 'M 20 36 C 28 36 28 21 36 21' },
-        { node: 1, kind: 'rail', d: 'M 68.8 21 H 76.8 C 76.8 21 76.8 36 84.8 36' },
-        { node: 4, kind: 'rail', d: 'M 20 36 C 28 36 32.2 51 40.2 51' },
-        { node: 4, kind: 'rail', d: 'M 64.6 51 H 76.8 C 76.8 51 76.8 36 84.8 36' },
+        { node: 1, kind: 'rail', d: 'M 68.8 21 C 76.8 21 76.8 36 84.8 36' },
+        { node: 4, kind: 'rail', d: 'M 20 36 C 28 36 28 51 36 51 H 40.2' },
+        { node: 4, kind: 'rail', d: 'M 64.6 51 H 68.8 C 76.8 51 76.8 36 84.8 36' },
         { node: 0, kind: 'rail', d: 'M 84.8 36 H 94.8' },
       ],
     })
@@ -244,6 +244,57 @@ describe('geometry', () => {
       ],
     })
   })
+
+  it('loops an alternation without framing the group around it', () => {
+    expect(summary(layout(parse('(?:a|b)+')))).toEqual({
+      width: 186,
+      height: 102,
+      entry: { x: 10, y: 52 },
+      exit: { x: 176, y: 52 },
+      boxes: [
+        {
+          node: 5,
+          kind: 'literal',
+          label: 'a',
+          x: 80.8,
+          y: 26,
+          width: 24.4,
+          height: 22,
+        },
+        {
+          node: 7,
+          kind: 'literal',
+          label: 'b',
+          x: 80.8,
+          y: 56,
+          width: 24.4,
+          height: 22,
+        },
+      ],
+      frames: [],
+      loops: [
+        {
+          node: 2,
+          label: '1 or more times',
+          x: 20,
+          y: 10,
+          width: 146,
+          height: 82,
+        },
+      ],
+      paths: [
+        { node: 0, kind: 'rail', d: 'M 0 52 H 20' },
+        { node: 2, kind: 'rail', d: 'M 20 52 H 64.8' },
+        { node: 2, kind: 'loop', d: 'M 20 52 V 80 Q 20 85 25 85 H 161 Q 166 85 166 80 V 52' },
+        { node: 4, kind: 'rail', d: 'M 64.8 52 C 72.8 52 72.8 37 80.8 37' },
+        { node: 4, kind: 'rail', d: 'M 105.2 37 C 113.2 37 113.2 52 121.2 52' },
+        { node: 6, kind: 'rail', d: 'M 64.8 52 C 72.8 52 72.8 67 80.8 67' },
+        { node: 6, kind: 'rail', d: 'M 105.2 67 C 113.2 67 113.2 52 121.2 52' },
+        { node: 2, kind: 'rail', d: 'M 121.2 52 H 166' },
+        { node: 0, kind: 'rail', d: 'M 166 52 H 176' },
+      ],
+    })
+  })
 })
 
 describe('boxes', () => {
@@ -317,23 +368,22 @@ describe('frames', () => {
     })
   })
 
-  it('labels a modifier group with the flags it adds and removes', () => {
+  it('labels a modifier group with what it changes', () => {
     expect(layout(parse('(?im-s:a)')).frames[0]).toMatchObject({
       kind: 'modifier',
-      label: '(?im-s)',
+      label: 'ignoring case, anchors at line ends, dot stops at line breaks',
       flags: 'im-s',
     })
     expect(layout(parse('(?i:a)')).frames[0]).toMatchObject({
       kind: 'modifier',
-      label: '(?i)',
+      label: 'ignoring case',
       flags: 'i',
     })
   })
 
-  it('labels a plain group without a number', () => {
-    const { frames } = layout(parse('(?:a)'))
-    expect(frames[0]).toMatchObject({ kind: 'group', label: '?:' })
-    expect(frames[0]).not.toHaveProperty('number')
+  it('leaves a plain group unframed', () => {
+    expect(layout(parse('(?:a)')).frames).toEqual([])
+    expect(layout(parse('(?:a|b)')).frames).toEqual([])
   })
 
   it('leaves room for a label wider than the frame content', () => {
@@ -410,7 +460,7 @@ describe('structure', () => {
 
   it('gives an empty alternative no width but keeps it on the rail', () => {
     const diagram = layout(parse('a|'))
-    expect(diagram.paths.map(path => path.d)).toContain('M 20 25 C 28 25 40.2 40 48.2 40')
+    expect(diagram.paths.map(path => path.d)).toContain('M 20 25 C 28 25 28 40 36 40 H 48.2')
   })
 
   it('is deterministic', () => {
