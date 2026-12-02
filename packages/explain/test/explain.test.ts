@@ -370,6 +370,15 @@ const cases: Case[] = [
     flagsLine: 'treating the pattern as Unicode text',
   },
   {
+    name: 'a script with a vowel to start',
+    source: '\\p{Script=Arabic}',
+    flags: 'u',
+    steps: [
+      'an Arabic character',
+    ],
+    flagsLine: 'treating the pattern as Unicode text',
+  },
+  {
     name: 'a general category with its short key',
     source: '\\p{gc=Lu}',
     flags: 'u',

@@ -159,7 +159,11 @@ function propertyWords(node: AST.UnicodePropertyCharacterSet): string {
     if (words)
       return words
   }
-  if (SCRIPT_KEYS.has(key) && /^[A-Z][a-z]+$/.test(value))
-    return `a ${value} character`
+  if (SCRIPT_KEYS.has(key) && /^[A-Z][a-z]+$/.test(value)) {
+    const article = /^[AEIOU]/.test(value)
+      ? 'an'
+      : 'a'
+    return `${article} ${value} character`
+  }
   return `a character in the Unicode property ${name}`
 }
