@@ -1,0 +1,171 @@
+import type { AST } from '@eslint-community/regexpp'
+import type { ParsedRegExp, Program } from '@magic-regexp/engine'
+import type { Attack } from './attack'
+import type { Candidate } from './candidates'
+import type { FactsApi } from './facts'
+import type { RedosOptions, RedosReport, RedosUnsafe } from './types'
+
+import { compile } from '@magic-regexp/engine'
+import { attackSuffixes, attackText, prefixFor } from './attack'
+import { findCandidates } from './candidates'
+import { sampleChar } from './charset'
+import { createFacts } from './facts'
+import { attemptSteps, classifyGrowth, positionSteps, searchSteps } from './probe'
+import { buildReason } from './reason'
+
+const DEFAULT_MAX_STEPS = 200_000
+const DEFAULT_MAX_LENGTH = 64
+const SELECTION_REPEATS = 6
+const SELECTION_MAX_STEPS = 4096
+const SHORT_MAX_LENGTH = 16
+const SHORT_MAX_REPEATS = 4
+const LONG_MAX_REPEATS = 32
+const MAX_CLASSIFICATIONS = 3
+/** A long probe has to cost at least this much more than the short one, unless it was stopped by the budget. */
+const LONG_RATIO = 10
+
+interface Limits {
+  maxSteps: number
+  maxLength: number
+}
+
+/**
+ * Report whether a pattern can be made to backtrack super-linearly, with the attack strings that show it.
+ *
+ * A static scan proposes the places worth attacking; a report needs the interpreter's own step counts to confirm that the cost
+ * of an attack string grows faster than its length. The growth is read from the first match attempt, so that the search over
+ * start positions, which costs the same for any pattern that has to fail at every offset, does not count as the pattern's own.
+ */
+export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): RedosReport {
+  const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS
+  const maxLength = options.maxLength ?? DEFAULT_MAX_LENGTH
+  if (!Number.isInteger(maxSteps) || maxSteps < 1)
+    throw new RangeError(`maxSteps must be a positive integer, got ${maxSteps}`)
+  if (!Number.isInteger(maxLength) || maxLength < 1)
+    throw new RangeError(`maxLength must be a positive integer, got ${maxLength}`)
+
+  const facts = createFacts(parsed)
+  const candidates = findCandidates(parsed, facts)
+  if (!candidates.length)
+    return { unsafe: false }
+
+  const program = compile(parsed)
+  for (const candidate of candidates) {
+    const report = investigate(parsed, program, facts, candidate, { maxSteps, maxLength })
+    if (report)
+      return report
+  }
+  return { unsafe: false }
+}
+
+function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp): string | null {
+  const elements: readonly AST.Node[] = quantifier.parent.elements
+  let index = 0
+  while (index < elements.length && elements[index] !== quantifier)
+    index++
+  const next = elements[index + 1]
+  return next?.type === 'Character'
+    ? parsed.source.slice(next.start, next.end)
+    : null
+}
+
+/** Attacks built for the candidate, busiest first. */
+function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): Attack[] {
+  const pumps: { pump: string, node: AST.Node }[] = []
+  for (const source of candidate.pumps) {
+    const codePoint = sampleChar(source.set)
+    if (codePoint !== null) {
+      pumps.push({
+        pump: String.fromCodePoint(codePoint),
+        node: source.node,
+      })
+    }
+  }
+  const body = facts.shortest(candidate.quantifier.element, new Set())
+  if (body?.length) {
+    pumps.push({
+      pump: String.fromCodePoint(...body),
+      node: candidate.quantifier.element,
+    })
+  }
+
+  const cap = Math.min(limits.maxSteps, SELECTION_MAX_STEPS)
+  const seen = new Set<string>()
+  const options: { attack: Attack, score: number }[] = []
+  for (const { pump, node } of pumps) {
+    if (seen.has(pump))
+      continue
+    seen.add(pump)
+    const avoid = new Set([...pump].map(character => character.codePointAt(0)!))
+    const prefix = prefixFor(candidate.quantifier, facts, avoid)
+    if (prefix === null)
+      continue
+    for (const suffix of attackSuffixes) {
+      const attack: Attack = { prefix, pump, pumpNode: node, suffix }
+      const measurement = attemptSteps(program, attackText(attack, SELECTION_REPEATS), cap)
+      const score = measurement.aborted
+        ? cap + 1
+        : measurement.steps
+      options.push({ attack, score })
+    }
+  }
+  return options.sort((a, b) => b.score - a.score).map(option => option.attack)
+}
+
+function investigate(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): RedosUnsafe | null {
+  for (const attack of attackOptions(program, facts, candidate, limits).slice(0, MAX_CLASSIFICATIONS)) {
+    const report = reportFor(parsed, program, candidate, attack, limits)
+    if (report)
+      return report
+  }
+  return null
+}
+
+function reportFor(parsed: ParsedRegExp, program: Program, candidate: Candidate, attack: Attack, limits: Limits): RedosUnsafe | null {
+  const classification = classifyGrowth(
+    repeats => attemptSteps(program, attackText(attack, repeats), limits.maxSteps),
+    limits.maxSteps,
+  )
+  if (!classification)
+    return null
+
+  const base = attack.prefix.length + attack.suffix.length
+  const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
+  if (maxRepeats < 2)
+    return null
+  const shortRepeats = Math.min(
+    SHORT_MAX_REPEATS,
+    maxRepeats,
+    Math.floor((SHORT_MAX_LENGTH - base) / attack.pump.length),
+  )
+  if (shortRepeats < 1)
+    return null
+  const longRepeats = Math.min(maxRepeats, LONG_MAX_REPEATS)
+  const short = positionSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
+  const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)
+  if (!long.aborted && long.steps < short.steps * LONG_RATIO)
+    return null
+
+  return {
+    unsafe: true,
+    reason: buildReason({
+      trigger: parsed.source.slice(candidate.from, candidate.to),
+      pump: parsed.source.slice(attack.pumpNode.start, attack.pumpNode.end),
+      follow: followingLiteral(candidate.quantifier, parsed),
+      kind: candidate.kind,
+      growth: classification,
+    }),
+    node: parsed.ids.get(candidate.quantifier)!,
+    ...classification,
+    short: {
+      text: attackText(attack, shortRepeats),
+      steps: short.steps,
+      stepsByPosition: short.stepsByPosition,
+    },
+    long: {
+      text: attackText(attack, longRepeats),
+      steps: long.steps,
+      aborted: long.aborted,
+    },
+  }
+}

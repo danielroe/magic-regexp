@@ -1,0 +1,46 @@
+import type { CandidateKind } from './candidates'
+import type { Growth } from './types'
+
+export interface ReasonInput {
+  /** The part of the source responsible, without backticks. */
+  trigger: string
+  /** The part of the source the pump character came from, without backticks. */
+  pump: string
+  /** The literal that follows the responsible part, if there is one. */
+  follow: string | null
+  kind: CandidateKind
+  growth: Growth
+}
+
+function ordinal(degree: number): string {
+  if (degree === 2)
+    return 'square'
+  if (degree === 3)
+    return 'cube'
+  return `${degree}th power`
+}
+
+/** One sentence that names the responsible part of the pattern and what a run of the pump costs. */
+export function buildReason(input: ReasonInput): string {
+  const trigger = `\`${input.trigger}\``
+  const run = input.follow
+    ? `a run of \`${input.pump}\` with no \`${input.follow}\` after it`
+    : `a run of \`${input.pump}\` with nothing the rest of the pattern accepts after it`
+
+  let why: string
+  switch (input.kind) {
+    case 'nested':
+      why = `${trigger} repeats a repeat`
+      break
+    case 'alternation':
+      why = `${trigger} repeats a group whose branches can match the same text`
+      break
+    default:
+      why = `${trigger} lets two repeats share the same characters`
+  }
+
+  const rate = input.growth.growth === 'exponential'
+    ? `roughly doubles the work with each extra character`
+    : `grows with the ${ordinal(input.growth.degree)} of its length`
+  return `${why}, so the work for ${run} ${rate}.`
+}
