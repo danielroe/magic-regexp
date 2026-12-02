@@ -51,12 +51,12 @@ describe('the patterns in examples/', () => {
 
   it('the semver matches are the strings it says they are', { timeout: 30_000 }, () => {
     expect(samples(parse(EXAMPLES[2]![1])).matches.map(match => match.text)).toEqual([
-      '5234.2735.3246--6z1+-2A0',
+      '5234.2735.3246-6z1',
+      '7.7.5-1+b',
+      '23.03.034A',
+      '3.2.5-6+06',
       '5.2.7-0+3',
-      '20.24.27-0c+0c',
-      '74.4.1-6+6',
-      '1025.4.5-4+5',
-      '7.02.3-7+5',
+      '70.5.0-5+7',
     ])
   })
 })

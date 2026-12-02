@@ -154,6 +154,11 @@ describe('the matches', () => {
     const result = samples(parse('a{2,4}'))
     expect(result.matches.map(match => match.text).sort()).toEqual(['aa', 'aaa', 'aaaa'])
   })
+
+  it('offers the row that skips an optional element', { timeout: 30_000 }, () => {
+    expect(samples(parse('colou?r')).matches.map(match => match.text)).toEqual(['colour', 'color'])
+    expect(samples(parse('ab*c')).matches.map(match => match.text)).toEqual(['abc', 'abbbc', 'ac'])
+  })
 })
 
 describe('a pattern that offers no alternative', () => {

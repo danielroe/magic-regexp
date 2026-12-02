@@ -34,7 +34,7 @@ export function axes(parsed: ParsedRegExp): Axis[] {
   for (const node of parsed.nodes) {
     if (node.type === 'Quantifier') {
       const values = countValues(node)
-      if (values.length > 1) {
+      if (values.length > 0) {
         list.push({
           node: parsed.ids.get(node)!,
           kind: 'count',
