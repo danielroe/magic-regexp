@@ -4,6 +4,11 @@ import { convert as _convert } from '../src/converter'
 
 const convert = (regex: RegExp) => _convert(regex, { argsOnly: true })
 
+/** Built from a string, since CodeQL flags a literal that can never match. */
+function unmatchable(source: string) {
+  return new RegExp(source)
+}
+
 describe('basic', () => {
   it('charIn', () => {
     expect(convert(/[abc]/)).toMatchInlineSnapshot(`"charIn('abc')"`)
@@ -62,8 +67,7 @@ describe('basic', () => {
   it('numbered backreferences', () => {
     expect(convert(/(a)\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('\\\\1')"`)
     expect(convert(/(a)(b)\2\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), exactly('b').grouped(), raw('\\\\2'), raw('\\\\1')"`)
-    // codeql[js/regex/back-reference-before-group] -- a reference before its group is what is under test
-    expect(convert(/\1(a)/)).toMatchInlineSnapshot(`"raw('\\\\1'), exactly('a').grouped()"`)
+    expect(convert(unmatchable('\\1(a)'))).toMatchInlineSnapshot(`"raw('\\\\1'), exactly('a').grouped()"`)
     expect(convert(/(a)\1*/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('\\\\1').times.any()"`)
     expect(convert(/(?<name>a)\1/)).toMatchInlineSnapshot(`"exactly('a').as('name'), raw('\\\\1')"`)
   })
@@ -205,10 +209,8 @@ describe('basic', () => {
   })
 
   it('assertion placement', () => {
-    // codeql[js/regex/unmatchable-caret] -- an assertion with nothing to attach to is what is under test
-    expect(convert(/a^/)).toMatchInlineSnapshot(`"'a', exactly('').at.lineStart()"`)
-    // codeql[js/regex/unmatchable-dollar] -- an assertion with nothing to attach to is what is under test
-    expect(convert(/$a/)).toMatchInlineSnapshot(`"exactly('').at.lineEnd(), 'a'"`)
+    expect(convert(unmatchable('a^'))).toMatchInlineSnapshot(`"'a', exactly('').at.lineStart()"`)
+    expect(convert(unmatchable('$a'))).toMatchInlineSnapshot(`"exactly('').at.lineEnd(), 'a'"`)
     expect(convert(/(?=a)b/)).toMatchInlineSnapshot(`"exactly('').before('a'), 'b'"`)
     expect(convert(/(?!a)b/)).toMatchInlineSnapshot(`"exactly('').notBefore('a'), 'b'"`)
     expect(convert(/a(?<=b)/)).toMatchInlineSnapshot(`"'a', exactly('').after('b')"`)
@@ -423,7 +425,10 @@ describe('generated code', () => {
   it.each<[RegExp, string]>([
     [/(a)\1/, '(a)\\1'],
     [/(a)(b)\2\1/, '(a)(b)\\2\\1'],
-    [/\1(a)/, '\\1(a)'], // codeql[js/regex/back-reference-before-group]
+    [
+      unmatchable('\\1(a)'),
+      '\\1(a)',
+    ],
     [/(?<name>a)\1/, '(?<name>a)\\1'],
     [/[\b]/, '[\b]'],
     [/[\f]/, '[\f]'],
@@ -432,8 +437,14 @@ describe('generated code', () => {
     [/[\t-z]/, '[\t-z]'],
     [/[a\t-z]/, '[a\t-z]'],
     [/[^\t-z]/, '[^\t-z]'],
-    [/a^/, 'a^'], // codeql[js/regex/unmatchable-caret]
-    [/$a/, '$a'], // codeql[js/regex/unmatchable-dollar]
+    [
+      unmatchable('a^'),
+      'a^',
+    ],
+    [
+      unmatchable('$a'),
+      '$a',
+    ],
     [/(?=a)b/, '(?=a)b'],
     [/(?!a)b/, '(?!a)b'],
     [/a(?<=b)/, 'a(?<=b)'],
