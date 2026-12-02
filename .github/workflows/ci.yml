@@ -57,6 +57,9 @@ jobs:
       - name: 🛠 Build project
         run: pnpm build
 
+      - name: 📉 Check the size budget
+        run: pnpm test:size
+
       - name: 💪 Test types
         run: pnpm test:types
 

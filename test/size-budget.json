@@ -1,0 +1,9 @@
+{
+  "entry": "dist/index.mjs",
+  "files": [
+    "dist/index.mjs"
+  ],
+  "raw": 12789,
+  "gzip": 4065,
+  "brotli": 3521
+}
