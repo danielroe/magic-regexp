@@ -8,7 +8,7 @@ import type { InputKind, Shape } from './wrap'
 import { joinSources } from './escape'
 import { wrap } from './wrap'
 
-const GROUPED_AS_REPLACE_RE = /^(?:\(\?:(.+)\)|(.+))$/s
+const GROUPED_AS_REPLACE_RE = /^(?:\(\?:(.*)\)|(.+))$/s
 
 export const KIND: unique symbol = Symbol('magic-regexp.kind')
 

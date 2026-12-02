@@ -696,6 +696,15 @@ describe('chained inputs', () => {
     expect(multichar.groupedAs('groupName').or().toString()).toMatchInlineSnapshot(`"(?:(?<groupName>ab))"`)
     expect(exactly('x').or(...[]).toString()).toMatchInlineSnapshot(`"(?:x)"`)
   })
+  it('captures an empty group without the group around it', () => {
+    const grouped = exactly('').or().grouped()
+    expect(grouped.toString()).toMatchInlineSnapshot(`"()"`)
+    expectTypeOf(extractRegExp(grouped)).toEqualTypeOf<'()'>()
+
+    const named = anyOf().groupedAs('empty')
+    expect(named.toString()).toMatchInlineSnapshot(`"(?<empty>)"`)
+    expectTypeOf(extractRegExp(named)).toEqualTypeOf<'(?<empty>)'>()
+  })
   it('after', () => {
     const val = input.after('test.js')
     const regexp = new RegExp(val as any)
