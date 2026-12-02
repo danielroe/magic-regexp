@@ -525,6 +525,15 @@ describe('inputs', () => {
     expect(new RegExp(property as any, 'u')).toMatchInlineSnapshot(`/\\\\p\\{Emoji\\}/u`)
     expectTypeOf(extractRegExp(property)).toEqualTypeOf<'\\p{Emoji}'>()
   })
+  it('unicodeProperty takes every alias of a value', () => {
+    const digits = unicodeProperty('gc', 'digit')
+    expectTypeOf(extractRegExp(digits)).toEqualTypeOf<'\\p{gc=digit}'>()
+    expect(new RegExp(`^(?:${digits})$`, 'u').test('7')).toBe(true)
+
+    const inherited = unicodeProperty('Script', 'Qaai')
+    expectTypeOf(extractRegExp(inherited)).toEqualTypeOf<'\\p{Script=Qaai}'>()
+    expect(new RegExp(`^(?:${inherited})$`, 'u').test('\u0300')).toBe(true)
+  })
   it('not.unicodeProperty', () => {
     const input = not.unicodeProperty('Letter')
     expect(new RegExp(input as any, 'u')).toMatchInlineSnapshot(`/\\\\P\\{Letter\\}/u`)

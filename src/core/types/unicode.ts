@@ -2,11 +2,11 @@
 //
 // Property names are the names and aliases in the ECMA-262 tables "Binary Unicode property
 // aliases and their canonical property names" and "Binary Unicode properties of strings"
-// (tc39/ecma262@7cff4af). General category and script values are the short and long
-// names in PropertyValueAliases.txt for Unicode 17.0.0
+// (tc39/ecma262@7cff4af). General category and script values are every name and
+// alias in PropertyValueAliases.txt for Unicode 17.0.0
 // (unicode-org/unicodetools@013a597).
 
-/** A General_Category value, by short or long name. */
+/** A General_Category value, by any of its names. */
 export type UnicodeGeneralCategory
   = | 'C'
     | 'Cased_Letter'
@@ -15,6 +15,7 @@ export type UnicodeGeneralCategory
     | 'Close_Punctuation'
     | 'Cn'
     | 'Co'
+    | 'Combining_Mark'
     | 'Connector_Punctuation'
     | 'Control'
     | 'Cs'
@@ -84,6 +85,9 @@ export type UnicodeGeneralCategory
     | 'Zl'
     | 'Zp'
     | 'Zs'
+    | 'cntrl'
+    | 'digit'
+    | 'punct'
 
 /** A binary property name or alias. */
 export type UnicodeBinaryProperty
@@ -196,7 +200,7 @@ export type UnicodeStringProperty
     | 'RGI_Emoji_Tag_Sequence'
     | 'RGI_Emoji_ZWJ_Sequence'
 
-/** A Script or Script_Extensions value, by short or long name. */
+/** A Script or Script_Extensions value, by any of its names. */
 export type UnicodeScript
   = | 'Adlam'
     | 'Adlm'
@@ -444,6 +448,8 @@ export type UnicodeScript
     | 'Plrd'
     | 'Prti'
     | 'Psalter_Pahlavi'
+    | 'Qaac'
+    | 'Qaai'
     | 'Rejang'
     | 'Rjng'
     | 'Rohg'
