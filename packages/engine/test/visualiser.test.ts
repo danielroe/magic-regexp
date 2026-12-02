@@ -93,9 +93,18 @@ describe('capturesAt', () => {
   })
 
   it('drops a capture on the branch a backtrack abandoned', () => {
-    const program = compile(parse('(a)|b'))
+    const program = compile(parse('(a)c|ab'))
     const group = program.parsed.ids.get(program.parsed.groups[0]!)!
-    const recorded = record('(a)|b', 'b')
+    const recorded = record('(a)c|ab', 'ab')
+    expect(eventAt(recorded, 3)).toMatchObject({
+      kind: 'capture',
+      node: group,
+      pos: 1,
+      start: 0,
+    })
+    expect(capturesAt(recorded, 4)).toEqual([
+      { node: group, start: 0, end: 1 },
+    ])
     expect(eventAt(recorded, recorded.length - 1)).toMatchObject({ kind: 'accept' })
     expect(capturesAt(recorded, recorded.length - 1)).toEqual([])
     expect(capturesAt(recorded, recorded.length - 1).some(span => span.node === group)).toBe(false)
@@ -201,9 +210,15 @@ describe('a truncated trace', () => {
 
   it('keeps the capture state up to the events it kept', () => {
     const program = compile(parse('((a)|b)*'))
+    const [outer, inner] = program.parsed.groups.map(group => program.parsed.ids.get(group)!)
     const full = trace(program, 'abab', { maxEvents: Infinity })
-    const truncated = trace(program, 'abab', { maxEvents: 20 })
+    const truncated = trace(program, 'abab', { maxEvents: 18 })
     expect(truncated.truncated).toBe(true)
+    expect(eventAt(truncated, truncated.length - 1)).toMatchObject({ kind: 'capture', node: outer })
+    expect(capturesAt(truncated, truncated.length - 1)).toEqual([
+      { node: outer!, start: 2, end: 3 },
+      { node: inner!, start: 2, end: 3 },
+    ])
     expect(capturesAt(truncated, truncated.length - 1)).toEqual(capturesAt(full, truncated.length - 1))
   })
 })

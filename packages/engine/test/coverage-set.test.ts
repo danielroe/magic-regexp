@@ -44,6 +44,7 @@ describe('coverage with an expected result', () => {
     })
     expect(coverage.report().diverged).toBe(1)
     expect(coverage.report().execs).toEqual({ matched: 0, failed: 0, aborted: 0 })
+    expect(coveredSlots(coverage.report())).toBe(0)
   })
 
   it('tallies a differing `lastIndex`', () => {
@@ -180,6 +181,30 @@ describe('coverage set', () => {
       execs: { matched: 1 },
     })
     expect(coveredSlots(set.report())).toBeGreaterThan(0)
+  })
+
+  it('drops a quantifier pass and an ambiguous reference from a diverging call', () => {
+    const source = String.raw`(?:(?<q>a)|(?<q>b))+\k<q>`
+    const set = createCoverageSet()
+    set.exec(source, '', 'aa', {
+      expected: expectedFrom(source, '', 'aa', 0),
+    })
+    const before = coveredSlots(set.report())
+    expect(before).toBeGreaterThan(0)
+    set.exec(source, '', 'aa', {
+      expected: { result: null, lastIndex: 0 },
+    })
+    expect(set.report().diverged).toBe(1)
+    expect(set.report().execs).toEqual({ matched: 1, failed: 0, aborted: 0 })
+    expect(coveredSlots(set.report())).toBe(before)
+    set.exec(source, '', 'bb', {
+      expected: expectedFrom(source, '', 'bb', 0),
+    })
+    expect(coveredSlots(set.report())).toBeGreaterThan(before)
+    expect(set.report()).toMatchObject({
+      diverged: 1,
+      execs: { matched: 2, failed: 0, aborted: 0 },
+    })
   })
 
   it('does not count a call that ran out of steps', () => {
