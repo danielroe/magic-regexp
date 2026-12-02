@@ -151,6 +151,10 @@ describe('inputs', () => {
     const input = charIn(member)
     expect(input.toString()).toMatchInlineSnapshot(`"[a!\\x21]"`)
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[a${string}]`>()
+
+    const signed = charIn('+1!' as `${number}!`)
+    expect(signed.toString()).toMatchInlineSnapshot(`"[\\x2b1!]"`)
+    expectTypeOf(extractRegExp(signed)).toEqualTypeOf<`[${string}]`>()
   })
   it('charIn keeps a hyphen in a string a literal character', () => {
     const input = charIn('1-9')

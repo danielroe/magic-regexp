@@ -66,7 +66,9 @@ type EscapeEachChar<T extends string, Previous extends string = Punctuator, Esca
   = T extends `${infer Head}${infer Rest}`
     ? `${bigint}` extends Head
       ? `${Escaped}${string}`
-      : EscapeEachChar<Rest, NextPrevious<Head, Previous>, `${Escaped}${EscapedChar<Head, Previous>}`>
+      : `${number}` extends Head
+        ? `${Escaped}${string}`
+        : EscapeEachChar<Rest, NextPrevious<Head, Previous>, `${Escaped}${EscapedChar<Head, Previous>}`>
     : `${Escaped}${T}`
 
 /** A string escaped for a character class or a `\q{...}` string. */
