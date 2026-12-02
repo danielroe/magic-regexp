@@ -78,8 +78,7 @@ export function toExecArray(program: Program, input: string, result: ExecResult)
 
   if (parsed.flags.hasIndices) {
     const indices = spans.slice() as ExecIndices
-    if (namedSpans)
-      indices.groups = namedSpans
+    indices.groups = namedSpans
     array.indices = indices
   }
 

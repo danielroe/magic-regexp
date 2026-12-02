@@ -140,6 +140,15 @@ describe('toExecArray', () => {
     expect(toExecArray(program, 'a', result)).toEqual(/(?<word>a)(b)?/d.exec('a'))
   })
 
+  it('sets `indices.groups` even without named groups', () => {
+    const program = compile(parse('(a)(b)?', 'd'))
+    const native = /(a)(b)?/d.exec('a')!
+    const result = toExecArray(program, 'a', exec(program, 'a'))!
+    expect(result.indices!.groups).toBeUndefined()
+    expect(Object.hasOwn(result.indices!, 'groups')).toBe(Object.hasOwn(native.indices!, 'groups'))
+    expect(Object.hasOwn(result.indices!, 'groups')).toBe(true)
+  })
+
   it('returns null when nothing matched or the call was aborted', () => {
     const program = compile(parse('a'))
     expect(toExecArray(program, 'b', exec(program, 'b'))).toBeNull()
