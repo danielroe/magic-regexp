@@ -127,7 +127,7 @@ const WORDS: Readonly<Record<string, string>> = {
   RGI_Emoji_Flag_Sequence: 'an emoji flag',
   RGI_Emoji_Modifier_Sequence: 'an emoji with a skin tone',
   RGI_Emoji_Tag_Sequence: 'an emoji tag sequence',
-  RGI_Emoji_ZWJ_Sequence: 'an emoji built from several people',
+  RGI_Emoji_ZWJ_Sequence: 'an emoji sequence joined with zero-width joiners',
 }
 
 const GENERAL_CATEGORY_KEYS = new Set(['General_Category', 'gc'])

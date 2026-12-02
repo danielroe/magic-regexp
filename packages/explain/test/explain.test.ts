@@ -451,6 +451,15 @@ const cases: Case[] = [
     flagsLine: 'treating the pattern as Unicode text, with set operations in character classes',
   },
   {
+    name: 'a property of joined emoji',
+    source: '\\p{RGI_Emoji_ZWJ_Sequence}',
+    flags: 'v',
+    steps: [
+      'an emoji sequence joined with zero-width joiners',
+    ],
+    flagsLine: 'treating the pattern as Unicode text, with set operations in character classes',
+  },
+  {
     name: 'the ends of the text',
     source: '^a$',
     steps: [
