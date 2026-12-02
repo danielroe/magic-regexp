@@ -9,7 +9,6 @@ const HELPER_NAMES = Object.keys(helpers).filter(key => key !== 'default')
 
 export type RoundTripOutcome
   = | { kind: 'equivalent' }
-    | { kind: 'unsupported', construct: string }
     | { kind: 'mismatch', message: string }
 
 function evaluate(source: string): RegExp {
@@ -18,16 +17,6 @@ function evaluate(source: string): RegExp {
     ...HELPER_NAMES.map(name => (helpers as Record<string, unknown>)[name]),
   )
   return value
-}
-
-function constructOf(error: unknown): string | undefined {
-  if (typeof error !== 'object' || error === null || !('construct' in error))
-    return undefined
-
-  const construct = (error as { construct?: unknown }).construct
-  return typeof construct === 'string'
-    ? construct
-    : undefined
 }
 
 function hash(text: string): number {
@@ -169,9 +158,6 @@ export function checkRoundTrip(source: string, flags = ''): RoundTripOutcome {
     code = convert(regex)
   }
   catch (error) {
-    const construct = constructOf(error)
-    if (construct !== undefined)
-      return { kind: 'unsupported', construct }
     return { kind: 'mismatch', message: `convert threw ${String(error)}` }
   }
 

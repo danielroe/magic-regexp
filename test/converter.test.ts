@@ -4,6 +4,11 @@ import { convert as _convert } from '../src/converter'
 
 const convert = (regex: RegExp) => _convert(regex, { argsOnly: true })
 
+/** Built from a string, since CodeQL flags a literal that can never match. */
+function unmatchable(source: string) {
+  return new RegExp(source)
+}
+
 describe('basic', () => {
   it('charIn', () => {
     expect(convert(/[abc]/)).toMatchInlineSnapshot(`"charIn('abc')"`)
@@ -16,6 +21,18 @@ describe('basic', () => {
       `"charIn(whitespace, charIn.from('A', 'Z'))"`,
     )
   })
+
+  /* eslint-disable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range -- these class spellings are what is under test */
+  it('character class escapes', () => {
+    expect(convert(/[\b]/)).toMatchInlineSnapshot(`"charIn('\\x08')"`)
+    expect(convert(/[\f]/)).toMatchInlineSnapshot(`"charIn('\\f')"`)
+    expect(convert(/[\v]/)).toMatchInlineSnapshot(`"charIn('\\v')"`)
+    expect(convert(/[\cA]/)).toMatchInlineSnapshot(`"charIn('\\x01')"`)
+    expect(convert(/[\t-z]/)).toMatchInlineSnapshot(`"charIn.from('\\t', 'z')"`)
+    expect(convert(/[a\t-z]/)).toMatchInlineSnapshot(`"charIn('a', charIn.from('\\t', 'z'))"`)
+    expect(convert(/[^\t-z]/)).toMatchInlineSnapshot(`"charNotIn.from('\\t', 'z')"`)
+  })
+  /* eslint-enable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range */
 
   it('charNotIn', () => {
     expect(convert(/[^abc]/)).toMatchInlineSnapshot(`"charNotIn('abc')"`)
@@ -45,9 +62,14 @@ describe('basic', () => {
     expect(convert(/(?<group>abc)|\k<group>/)).toMatchInlineSnapshot(
       `"exactly('abc').as('group').or(exactly('').and.referenceTo('group'))"`,
     )
-    expect(() => convert(/(?<group>)1\1/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupport for number reference]`,
-    )
+  })
+
+  it('numbered backreferences', () => {
+    expect(convert(/(a)\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('(?:\\\\1)')"`)
+    expect(convert(/(a)(b)\2\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), exactly('b').grouped(), raw('(?:\\\\2)'), raw('(?:\\\\1)')"`)
+    expect(convert(unmatchable('\\1(a)'))).toMatchInlineSnapshot(`"raw('(?:\\\\1)'), exactly('a').grouped()"`)
+    expect(convert(/(a)\1*/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('(?:\\\\1)').times.any()"`)
+    expect(convert(/(?<name>a)\1/)).toMatchInlineSnapshot(`"exactly('a').as('name'), raw('(?:\\\\1)')"`)
   })
 
   it('regex helpers', () => {
@@ -161,6 +183,13 @@ describe('basic', () => {
     expect(convert(/\u003B/)).toMatchInlineSnapshot(`"';'"`)
   })
 
+  it('meta character escapes', () => {
+    expect(convert(/\f/)).toMatchInlineSnapshot(`"'\\f'"`)
+    expect(convert(/\v/)).toMatchInlineSnapshot(`"'\\v'"`)
+    expect(convert(/\cA/)).toMatchInlineSnapshot(`"'\\x01'"`)
+    expect(convert(/\cZ/)).toMatchInlineSnapshot(`"'\\x1a'"`)
+  })
+
   it('maybe (optionally)', () => {
     expect(convert(/a?/)).toMatchInlineSnapshot(`"maybe('a')"`)
     expect(convert(/ab?/)).toMatchInlineSnapshot(`"'a', maybe('b')"`)
@@ -179,10 +208,13 @@ describe('basic', () => {
     expect(convert(/a{2}?/)).toMatchInlineSnapshot(`"exactly('a').times(2)"`)
   })
 
-  it('unsupported meta characters', () => {
-    expect(() => convert(/\f/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported Meta Char: \\f]`,
-    )
+  it('assertion placement', () => {
+    expect(convert(unmatchable('a^'))).toMatchInlineSnapshot(`"'a', exactly('').at.lineStart()"`)
+    expect(convert(unmatchable('$a'))).toMatchInlineSnapshot(`"exactly('').at.lineEnd(), 'a'"`)
+    expect(convert(/(?=a)b/)).toMatchInlineSnapshot(`"exactly('').before('a'), 'b'"`)
+    expect(convert(/(?!a)b/)).toMatchInlineSnapshot(`"exactly('').notBefore('a'), 'b'"`)
+    expect(convert(/a(?<=b)/)).toMatchInlineSnapshot(`"'a', exactly('').after('b')"`)
+    expect(convert(/a(?<!b)/)).toMatchInlineSnapshot(`"'a', exactly('').notAfter('b')"`)
   })
 
   it('oneOrMore', () => {
@@ -387,5 +419,56 @@ describe('generated code', () => {
 
   it('leaves surrogate pairs intact', () => {
     expect(_convert(/\u{1F600}/u)).toBe(`createRegExp('😀', [unicode])`)
+  })
+
+  /* eslint-disable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range -- the escaped form is what is under test */
+  it.each<[RegExp, string]>([
+    [/(a)\1/, '(a)(?:\\1)'],
+    [/(a)(b)\2\1/, '(a)(b)(?:\\2)(?:\\1)'],
+    [/(a)\1\x30/, '(a)(?:\\1)0'],
+    [
+      unmatchable('\\1(a)'),
+      '(?:\\1)(a)',
+    ],
+    [/(?<name>a)\1/, '(?<name>a)(?:\\1)'],
+    [/[\b]/, '[\b]'],
+    [/[\f]/, '[\f]'],
+    [/[\v]/, '[\v]'],
+    [/[\cA]/, '[\x01]'],
+    [/[\t-z]/, '[\t-z]'],
+    [/[a\t-z]/, '[a\t-z]'],
+    [/[^\t-z]/, '[^\t-z]'],
+    [
+      unmatchable('a^'),
+      'a^',
+    ],
+    [
+      unmatchable('$a'),
+      '$a',
+    ],
+    [/(?=a)b/, '(?=a)b'],
+    [/(?!a)b/, '(?!a)b'],
+    [/a(?<=b)/, 'a(?<=b)'],
+    [/a(?<!b)/, 'a(?<!b)'],
+    [/\f/, '\f'],
+    [/\v/, '\v'],
+    [/\cZ/, '\x1A'],
+  ])('%s rebuilds the pattern it came from', (regex, source) => {
+    expect(evaluate(_convert(regex)).source).toBe(source)
+  })
+  /* eslint-enable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range */
+
+  it('keeps a digit after a numbered reference out of it', () => {
+    for (const regex of [/(a)\1\x30/, /(a)\1\x30/u]) {
+      const result = evaluate(_convert(regex))
+      expect(result.test('aa0')).toBe(true)
+      expect(result.test('aa')).toBe(false)
+    }
+  })
+
+  it('keeps a numbered backreference pointing at its group', () => {
+    const result = evaluate(_convert(/(a|b)\1/))
+    expect(result.test('aa')).toBe(true)
+    expect(result.test('ab')).toBe(false)
   })
 })

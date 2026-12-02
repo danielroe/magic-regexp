@@ -12,25 +12,6 @@ type Element = AST.Element
 type Quantifier = AST.Quantifier
 type UnicodeProperty = Extract<CharacterSet, { kind: 'property' }>
 
-export type UnsupportedConstruct
-  = | 'backreference-number'
-    | 'complex-character-class'
-    | 'meta-character-escape'
-    | 'assertion-placement'
-
-class UnsupportedConstructError extends Error {
-  readonly construct: UnsupportedConstruct
-
-  constructor(construct: UnsupportedConstruct, message: string) {
-    super(message)
-    this.construct = construct
-  }
-}
-
-function unsupported(construct: UnsupportedConstruct, message: string): never {
-  throw new UnsupportedConstructError(construct, message)
-}
-
 const parser = new RegExpParser({ ecmaVersion: 2025 })
 
 const META_ESCAPES = new Set([
@@ -55,7 +36,10 @@ function escapeSimpleChar(char: string): string {
   switch (char) {
     case '\'': return '\\\''
     case '\\': return '\\\\'
+    case '\t': return '\\t'
     case '\n': return '\\n'
+    case '\v': return '\\v'
+    case '\f': return '\\f'
     case '\r': return '\\r'
     case '\u2028': return '\\u2028'
     case '\u2029': return '\\u2029'
@@ -63,15 +47,26 @@ function escapeSimpleChar(char: string): string {
       // a lone surrogate cannot be encoded as utf8, so it would not survive being written to a file
       if (char.length === 1 && char >= '\uD800' && char <= '\uDFFF')
         return `\\u${char.charCodeAt(0).toString(16)}`
+      if (char.length === 1 && char < ' ')
+        return `\\x${char.charCodeAt(0).toString(16).padStart(2, '0')}`
       return char
     }
   }
 }
 
+/** The character escaped for a string literal, whichever way the pattern spelled it. */
+function escapedChar(node: Character): string {
+  return escapeSimpleChar(String.fromCodePoint(node.value))
+}
+
+function charLiteral(node: Character): string {
+  return `'${escapedChar(node)}'`
+}
+
 function getSimpleChar(node: Character): string | null {
   if (isMetaEscape(node))
     return null
-  return escapeSimpleChar(String.fromCodePoint(node.value))
+  return escapedChar(node)
 }
 
 function combineContinuousSimpleChars<T extends CharacterClassElement | Element>(
@@ -123,7 +118,7 @@ function buildChar(node: Character): string {
       return 'carriageReturn'
   }
 
-  unsupported('meta-character-escape', `Unsupported Meta Char: ${node.raw}`)
+  return charLiteral(node)
 }
 
 function buildProperty(node: UnicodeProperty): string {
@@ -168,15 +163,10 @@ function buildClassMember(node: CharacterClassElement): string {
           return 'carriageReturn'
       }
 
-      return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+      return charLiteral(node)
 
-    case 'CharacterClassRange': {
-      const from = getSimpleChar(node.min)
-      const to = getSimpleChar(node.max)
-      if (from === null || to === null)
-        return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
-      return `charIn.from('${from}', '${to}')`
-    }
+    case 'CharacterClassRange':
+      return `charIn.from(${charLiteral(node.min)}, ${charLiteral(node.max)})`
 
     case 'CharacterSet':
       return buildCharacterSet(node)
@@ -302,13 +292,9 @@ function buildCharacterClass(node: CharacterClass): string {
           : `letter.lowercase`
       }
       else if (first.type === 'CharacterClassRange') {
-        const min = getSimpleChar(first.min)
-        const max = getSimpleChar(first.max)
-        if (min !== null && max !== null) {
-          return node.negate
-            ? `charNotIn.from('${min}', '${max}')`
-            : `charIn.from('${min}', '${max}')`
-        }
+        return node.negate
+          ? `charNotIn.from(${charLiteral(first.min)}, ${charLiteral(first.max)})`
+          : `charIn.from(${charLiteral(first.min)}, ${charLiteral(first.max)})`
       }
     }
   }
@@ -424,9 +410,11 @@ function buildElement(element: Element): string {
       return buildAssertion(element)
 
     case 'Backreference':
-      if (typeof element.ref === 'number')
-        unsupported('backreference-number', `Unsupport for number reference`)
-      return chain('', `and.referenceTo('${element.ref}')`)
+      // every group is emitted in source order, so a number still addresses the same group. the
+      // non-capturing group keeps a digit that follows out of the reference.
+      return typeof element.ref === 'number'
+        ? `raw('(?:\\\\${element.ref})')`
+        : chain('', `and.referenceTo('${element.ref}')`)
 
     case 'CapturingGroup':
       return chain(
@@ -456,10 +444,14 @@ function buildElement(element: Element): string {
   }
 }
 
-function requiredNeighbour(neighbour: Element | string | undefined, assertion: Assertion): Element | string {
-  if (neighbour === undefined)
-    unsupported('assertion-placement', `Unsupported assertion placement: ${assertion.raw}`)
-  return neighbour
+function attachAssertion(
+  neighbour: Element | string | undefined,
+  assertion: Assertion,
+  helper: string,
+): string {
+  return neighbour === undefined
+    ? buildAssertion(assertion)
+    : chain(neighbour, helper)
 }
 
 function buildElements(elements: Element[]): string {
@@ -477,38 +469,30 @@ function buildElements(elements: Element[]): string {
     if (expr.type === 'Assertion') {
       switch (expr.kind) {
         case 'start': {
-          const next = requiredNeighbour(exprs[++i], expr)
-          built.push(chain(next, 'at.lineStart()'))
+          built.push(attachAssertion(exprs[++i], expr, 'at.lineStart()'))
           continue
         }
 
         case 'end': {
-          const previous = requiredNeighbour(built.pop(), expr)
-          built.push(chain(previous, 'at.lineEnd()'))
+          built.push(attachAssertion(built.pop(), expr, 'at.lineEnd()'))
           continue
         }
 
         case 'lookbehind': {
-          const next = requiredNeighbour(exprs[++i], expr)
           const helper = expr.negate ? 'notAfter' : 'after'
-          built.push(chain(next, `${helper}(${buildAlternatives(expr.alternatives)})`))
+          built.push(attachAssertion(exprs[++i], expr, `${helper}(${buildAlternatives(expr.alternatives)})`))
           continue
         }
 
         case 'lookahead': {
-          const previous = requiredNeighbour(built.pop(), expr)
           const helper = expr.negate ? 'notBefore' : 'before'
-          built.push(chain(previous, `${helper}(${buildAlternatives(expr.alternatives)})`))
+          built.push(attachAssertion(built.pop(), expr, `${helper}(${buildAlternatives(expr.alternatives)})`))
           continue
         }
       }
     }
 
-    // TODO: currenly not support backreference for cross group
-    if (expr.type === 'Backreference') {
-      if (typeof expr.ref === 'number')
-        unsupported('backreference-number', `Unsupport for number reference`)
-
+    if (expr.type === 'Backreference' && typeof expr.ref !== 'number') {
       const ref = chain(`exactly(${built.join(', ')})`, `and.referenceTo('${expr.ref}')`)
       built.length = 0
       built.push(ref)
@@ -521,10 +505,7 @@ function buildElements(elements: Element[]): string {
   return built.join(', ')
 }
 
-/**
- * Builds one alternative. Two or more elements become an argument list; a lone element is built on
- * its own, since the assertion handling in `buildElements` needs a neighbour to attach to.
- */
+/** Builds one alternative, keeping a lone element out of the argument list `buildElements` builds. */
 function buildSequence(alternative: Alternative): string {
   if (alternative.elements.length === 1)
     return buildElement(alternative.elements[0])
