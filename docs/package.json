@@ -10,7 +10,7 @@
     "postinstall": "nuxt prepare"
   },
   "dependencies": {
-    "@nuxtjs/plausible": "^4.0.0",
+    "@nuxtjs/plausible": "^5.0.0",
     "estree-walker": "^3.0.3",
     "nuxt": "^4.5.2",
     "shadcn-docs-nuxt": "^1.2.2",
