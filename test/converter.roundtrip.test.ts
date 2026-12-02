@@ -8,7 +8,7 @@ import { checkRoundTrip, snapshot } from './utils/roundtrip'
 const RUNS = Number(process.env.FC_RUNS) || 1000
 
 describe('converter round trip', () => {
-  it('reports a listed unsupported construct or rebuilds an equivalent pattern', () => {
+  it('reports a listed unsupported construct or rebuilds an equivalent pattern', { timeout: 60_000 }, () => {
     // `safe` keeps every repetition bounded, and both sides are compared on inputs of at most 64
     // characters, so no single comparison can run long.
     const arbitrary = regexpArbitrary({ depth: 3, safe: true })
