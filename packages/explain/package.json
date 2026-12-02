@@ -1,0 +1,17 @@
+{
+  "name": "@magic-regexp/explain",
+  "type": "module",
+  "private": true,
+  "description": "Plain-English reading of a regular expression, for the regexp.dev explanation panel",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*",
+    "fast-check": "4.11.0"
+  }
+}
