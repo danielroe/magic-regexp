@@ -15,7 +15,14 @@ export type { Input }
 type JoinedShape<Inputs extends InputSource[], Value extends string>
   = Inputs extends [AnyInput]
     ? Inputs[0][typeof STATE]['shape']
-    : IsSingleChar<Value> extends true ? 'atom' : 'other'
+    : Inputs extends [string]
+      ? OneChar<Inputs[0]> extends true ? 'atom' : 'other'
+      : [Value] extends [`${infer _A}${infer _B}${infer _C}${infer _D}`]
+          ? 'other'
+          : IsSingleChar<Value> extends true ? 'atom' : 'other'
+
+/** Whether each member of `Text` is one character. A lone string is one character exactly when its escaped value is. */
+type OneChar<Text extends string> = Text extends `${string}${infer Tail}` ? Tail extends '' ? true : false : false
 
 function quantify(inputs: InputSource[], quantifier: string) {
   const joined = exactly(...inputs)
@@ -102,7 +109,7 @@ function escapeChars(members: CharMember[]) {
  * charIn('-_', whitespace) // => /[\-_\s]/
  * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
  */
-export const charIn = Object.assign(
+export const charIn: (<M extends CharMember[]>(...members: M) => CharInput<Members<M>>) & CharInput<''> = Object.assign(
   (...members: CharMember[]) => createCharInput(escapeChars(members)),
   createCharInput(''),
 ) as (<M extends CharMember[]>(...members: M) => CharInput<Members<M>>) & CharInput<''>
@@ -113,7 +120,7 @@ export const charIn = Object.assign(
  * charNotIn(whitespace, '-') // => /[^\s\-]/
  * @argument members - arbitrary number of `string` or character class inputs, where `string` will be escaped
  */
-export const charNotIn = Object.assign(
+export const charNotIn: (<M extends CharMember[]>(...members: M) => CharInput<`^${Members<M>}`>) & CharInput<'^'> = Object.assign(
   (...members: CharMember[]) => createCharInput(`^${escapeChars(members)}`),
   createCharInput('^'),
 ) as (<M extends CharMember[]>(...members: M) => CharInput<`^${Members<M>}`>) & CharInput<'^'>
@@ -128,7 +135,7 @@ export function anyOf<Inputs extends InputSource[]>(...inputs: Inputs): Input<Al
   return buildInput(`(?:${inputs.map(a => exactly(a)).join('|')})`, 'atom')
 }
 
-export const char = createInput('.', 'atom')
+export const char: Input<'.', [], [string], 'atom'> = createInput('.', 'atom')
 
 /**
  * This matches any character, including a line break, without needing the `s` flag. `char` is `.`,
@@ -139,12 +146,15 @@ export const char = createInput('.', 'atom')
  */
 export const anyChar: Input<'[\\s\\S]', [], [string], 'atom'> & CharSet<'\\s\\S'> = classInput('[\\s\\S]', '\\s\\S')
 
-export const word = createInput('\\b\\w+\\b')
-export const wordChar = classInput('\\w', '\\w')
+export const word: Input<'\\b\\w+\\b', [], [string], 'other'> = createInput('\\b\\w+\\b')
+export const wordChar: Input<'\\w', [], [string], 'atom'> & CharSet<'\\w'> = classInput('\\w', '\\w')
 export const wordBoundary: Input<'\\b', [], [], 'other'> = buildInput('\\b')
-export const digit = classInput('\\d', '\\d')
-export const whitespace = classInput('\\s', '\\s')
-export const letter = Object.assign(classInput('[a-zA-Z]', 'a-zA-Z'), {
+export const digit: Input<'\\d', [], [string], 'atom'> & CharSet<'\\d'> = classInput('\\d', '\\d')
+export const whitespace: Input<'\\s', [], [string], 'atom'> & CharSet<'\\s'> = classInput('\\s', '\\s')
+export const letter: Input<'[a-zA-Z]', [], [string], 'atom'> & CharSet<'a-zA-Z'> & {
+  lowercase: Input<'[a-z]', [], [string], 'atom'> & CharSet<'a-z'>
+  uppercase: Input<'[A-Z]', [], [string], 'atom'> & CharSet<'A-Z'>
+} = Object.assign(classInput('[a-zA-Z]', 'a-zA-Z'), {
   lowercase: classInput('[a-z]', 'a-z'),
   uppercase: classInput('[A-Z]', 'A-Z'),
 })
@@ -169,12 +179,27 @@ function createProperty(escape: 'p' | 'P', property: string, value?: string) {
  * @argument property - a general category or binary property name, or the property key when a value is given
  * @argument value - the property value, for the `General_Category`, `Script` and `Script_Extensions` properties
  */
-export const unicodeProperty = ((property: string, value?: string) => createProperty('p', property, value)) as UnicodeProperty<'p'>
+export const unicodeProperty: UnicodeProperty<'p'> = ((property: string, value?: string) => createProperty('p', property, value)) as UnicodeProperty<'p'>
 
-export const not = {
+export const not: {
+  word: Input<'\\W+', [], [string], 'other'>
+  wordChar: Input<'\\W', [], [string], 'atom'> & CharSet<'\\W'>
+  wordBoundary: Input<'\\B', [], [], 'other'>
+  digit: Input<'\\D', [], [string], 'atom'> & CharSet<'\\D'>
+  whitespace: Input<'\\S', [], [string], 'atom'> & CharSet<'\\S'>
+  letter: Input<'[^a-zA-Z]', [], [string], 'atom'> & CharSet<'[^a-zA-Z]'> & {
+    lowercase: Input<'[^a-z]', [], [string], 'atom'> & CharSet<'[^a-z]'>
+    uppercase: Input<'[^A-Z]', [], [string], 'atom'> & CharSet<'[^A-Z]'>
+  }
+  tab: Input<'[^\\t]', [], [string], 'atom'> & CharSet<'[^\\t]'>
+  linefeed: Input<'[^\\n]', [], [string], 'atom'> & CharSet<'[^\\n]'>
+  carriageReturn: Input<'[^\\r]', [], [string], 'atom'> & CharSet<'[^\\r]'>
+  /** The negated form of {@link unicodeProperty}. */
+  unicodeProperty: UnicodeProperty<'P'>
+} = {
   word: createInput('\\W+'),
   wordChar: classInput('\\W', '\\W'),
-  wordBoundary: buildInput('\\B') as Input<'\\B', [], [], 'other'>,
+  wordBoundary: buildInput('\\B'),
   digit: classInput('\\D', '\\D'),
   whitespace: classInput('\\S', '\\S'),
   letter: Object.assign(classInput('[^a-zA-Z]', '[^a-zA-Z]'), {

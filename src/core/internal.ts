@@ -1,6 +1,6 @@
 import type { EscapeChar } from './types/escape'
 import type { Group, GroupNames, OptionalGroups, UnmatchedGroups, WideGroups } from './types/groups'
-import type { Alternated, AlternativeText, AnyInput, InputSource, InputState, Sequenced } from './types/sources'
+import type { Alternated, AlternativeText, AnyInput, InputArgument, InputSource, InputState, Sequenced } from './types/sources'
 import type { Alternatives, TextOf, TextPart } from './types/text'
 import type { UnicodeBinaryProperty, UnicodeGeneralCategory, UnicodeScript, UnicodeStringProperty } from './types/unicode'
 import type { InputKind, Shape } from './wrap'
@@ -30,9 +30,6 @@ export type Optional<V extends string, G extends Group[], K extends Shape, Quant
       ? Input<`${V}${Quantifier}`, OptionalGroups<G>, [string], 'optional'>
       : Input<`(?:${V})${Quantifier}`, OptionalGroups<G>, [string], 'optional'>
 
-type Repeat<V extends string, G extends Group[], K extends Shape, Quantifier extends string, Min extends number>
-  = 0 extends Min ? Optional<V, G, K, Quantifier> : Repeated<V, G, K, Quantifier>
-
 /** A named group replaces the non-capturing group that already encloses the whole value. */
 type Named<V extends string, G extends Group[], T extends TextPart[], K extends Shape, Name extends string>
   = K extends 'group'
@@ -60,14 +57,14 @@ type NotBefore<V extends string, G extends Group[], T extends TextPart[], LV ext
     ? Input<`${V}(?!${LV})`, G, T, 'other'>
     : Input<`${V}(?!${LV})`, [...G, ...UnmatchedGroups<LG>], T, 'other'>
 
-interface And<V extends string, G extends Group[], T extends TextPart[]> {
+interface And<out V extends string, out G extends Group[], out T extends TextPart[]> {
   <I extends InputSource[]>(...inputs: I): Input<`${V}${Sequenced<I>['value']}`, [...G, ...Sequenced<I>['groups']], [...T, ...Sequenced<I>['text']], 'other'>
   /** this adds a new pattern to the current input, with the pattern reference to a named group. */
   referenceTo: <N extends GroupNames<G>>(groupName: N) => Input<`${V}\\k<${N}>`, G, [...T, string], 'other'>
 }
 
-interface Times<V extends string, G extends Group[], K extends Shape> {
-  <N extends number>(number: N): Repeat<V, G, K, `{${N}}`, N>
+interface Times<out V extends string, out G extends Group[], out K extends Shape> {
+  <N extends number>(number: N): 0 extends N ? Optional<V, G, K, `{${N}}`> : Repeated<V, G, K, `{${N}}`>
   any: {
     /** specify that the expression can repeat any number of times, _including none_ */
     (): Optional<V, G, K, '*'>
@@ -76,9 +73,9 @@ interface Times<V extends string, G extends Group[], K extends Shape> {
   }
   atLeast: {
     /** specify that the expression must occur at least `N` times */
-    <N extends number>(number: N): Repeat<V, G, K, `{${N},}`, N>
+    <N extends number>(number: N): 0 extends N ? Optional<V, G, K, `{${N},}`> : Repeated<V, G, K, `{${N},}`>
     /** match as few times as possible */
-    fewest: <N extends number>(number: N) => Repeat<V, G, K, `{${N},}?`, N>
+    fewest: <N extends number>(number: N) => 0 extends N ? Optional<V, G, K, `{${N},}?`> : Repeated<V, G, K, `{${N},}?`>
   }
   atMost: {
     /** specify that the expression must occur at most `N` times */
@@ -88,13 +85,13 @@ interface Times<V extends string, G extends Group[], K extends Shape> {
   }
   between: {
     /** specify a range of times to repeat the previous pattern */
-    <Min extends number, Max extends number>(min: Min, max: Max): Repeat<V, G, K, `{${Min},${Max}}`, Min>
+    <Min extends number, Max extends number>(min: Min, max: Max): 0 extends Min ? Optional<V, G, K, `{${Min},${Max}}`> : Repeated<V, G, K, `{${Min},${Max}}`>
     /** match as few times as possible */
-    fewest: <Min extends number, Max extends number>(min: Min, max: Max) => Repeat<V, G, K, `{${Min},${Max}}?`, Min>
+    fewest: <Min extends number, Max extends number>(min: Min, max: Max) => 0 extends Min ? Optional<V, G, K, `{${Min},${Max}}?`> : Repeated<V, G, K, `{${Min},${Max}}?`>
   }
 }
 
-interface At<V extends string, G extends Group[], T extends TextPart[]> {
+interface At<out V extends string, out G extends Group[], out T extends TextPart[]> {
   lineStart: () => Input<`^${V}`, G, T, 'other'>
   lineEnd: () => Input<`${V}$`, G, T, 'other'>
 }
@@ -204,7 +201,7 @@ export interface Input<
 export const SET: unique symbol = Symbol('magic-regexp.set')
 
 /** An input that can be a member of a character class, and the class content it contributes. */
-export interface CharSet<Content extends string = string> {
+export interface CharSet<out Content extends string = string> {
   readonly [SET]: Content
 }
 
@@ -292,12 +289,12 @@ function modifierFlags(flags: string[]) {
   return modifier
 }
 
-export function kindOf(input: AnyInput): InputKind {
+export function kindOf(input: InputArgument): InputKind {
   return input[KIND]
 }
 
 /** Builds an input without static types, for callers that declare their own return type. */
-export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any {
+export function buildInput(s: string | InputArgument, kind: InputKind = 'other'): any {
   const rewritable = kind !== 'other'
 
   const unwrapped = () => rewritable
@@ -363,7 +360,7 @@ export function buildInput(s: string | AnyInput, kind: InputKind = 'other'): any
 
 export function createInput<I extends AnyInput>(input: I): I
 export function createInput<Value extends string, Kind extends InputKind = 'other'>(value: Value, kind?: Kind): Input<Value, [], [string], Kind>
-export function createInput(s: string | AnyInput, kind?: InputKind) {
+export function createInput(s: string | InputArgument, kind?: InputKind) {
   return typeof s === 'string'
     ? buildInput(s, kind)
     : s

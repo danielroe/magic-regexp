@@ -12,6 +12,8 @@ export interface MagicRegExpState<out Value extends string = string, out Groups 
   text: Text
 }
 
+type NonGlobalFlag = 'd' | 'i' | 'm' | 's' | 'u' | 'v' | 'y'
+
 export interface AnyMagicRegExp {
   /** @internal */
   readonly [MAGIC]: MagicRegExpState
@@ -19,7 +21,7 @@ export interface AnyMagicRegExp {
 
 export interface NonGlobalMagicRegExp {
   /** @internal */
-  readonly [MAGIC]: MagicRegExpState<string, Group[], Exclude<Flag, 'g'>>
+  readonly [MAGIC]: MagicRegExpState<string, Group[], NonGlobalFlag>
 }
 
 export interface MagicRegExp<
@@ -95,7 +97,7 @@ type Match<Groups extends Group[], Flags extends Flag, R extends AnyMagicRegExp>
 export type MagicRegExpMatchArray<R extends AnyMagicRegExp> = Match<R[typeof MAGIC]['groups'], R[typeof MAGIC]['flags'], R>
 
 export type MatchResult<R extends AnyMagicRegExp>
-  = R[typeof MAGIC]['flags'] extends Exclude<Flag, 'g'>
+  = R[typeof MAGIC]['flags'] extends NonGlobalFlag
     ? MagicRegExpMatchArray<R> | null
     : Flag extends R[typeof MAGIC]['flags']
       ? MagicRegExpMatchArray<R> | string[] | null
