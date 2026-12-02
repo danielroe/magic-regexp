@@ -292,11 +292,11 @@ export function describeTrend(current, previous) {
   return `${direction} ${formatPercent(Math.abs(change))} against the previous period`
 }
 
-export function buildReport(rows, { locale = 'en-US', currency = 'USD' } = {}) {
+export function buildReport(rows, { locale = 'en-US', currency = 'USD', previousRevenue = 0 } = {}) {
   const stars = northStars(rows)
   return {
     generatedAt: formatDate(new Date()),
-    headline: `${formatCurrency(stars.revenue, currency, locale)} revenue, ${describeTrend(stars.revenue, stars.cost)}`,
+    headline: `${formatCurrency(stars.revenue, currency, locale)} revenue, ${describeTrend(stars.revenue, previousRevenue)}`,
     margin: formatPercent(stars.margin),
     rows: stars.rows,
     trend: bucketByDay(rows),
