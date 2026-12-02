@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" class="railroad" width="1368.4" height="300" viewBox="0 0 1368.4 300">
+<g class="railroad-frames">
+<rect class="railroad-frame railroad-frame-capture" data-node="2" x="20" y="129" width="166" height="88" rx="8"/>
+<text class="railroad-label railroad-label-capture" data-node="2" x="30" y="141">1 major</text>
+<rect class="railroad-frame railroad-frame-capture" data-node="7" x="242.8" y="129" width="166" height="88" rx="8"/>
+<text class="railroad-label railroad-label-capture" data-node="7" x="252.8" y="141">2 minor</text>
+<rect class="railroad-frame railroad-frame-capture" data-node="12" x="465.6" y="129" width="166" height="88" rx="8"/>
+<text class="railroad-label railroad-label-capture" data-node="12" x="475.6" y="141">3 patch</text>
+<rect class="railroad-frame railroad-frame-capture" data-node="19" x="752.8" y="40" width="227.2" height="250" rx="8"/>
+<text class="railroad-label railroad-label-capture" data-node="19" x="762.8" y="52">4 prerelease</text>
+<rect class="railroad-frame railroad-frame-group" data-node="22" x="772.8" y="82" width="187.2" height="184" rx="8"/>
+<text class="railroad-label railroad-label-group" data-node="22" x="782.8" y="94">?:</text>
+<rect class="railroad-frame railroad-frame-group" data-node="26" x="798.8" y="138" width="135.2" height="118" rx="8"/>
+<text class="railroad-label railroad-label-group" data-node="26" x="808.8" y="150">?:</text>
+<rect class="railroad-frame railroad-frame-capture" data-node="42" x="1111.2" y="40" width="227.2" height="250" rx="8"/>
+<text class="railroad-label railroad-label-capture" data-node="42" x="1121.2" y="52">5 build</text>
+<rect class="railroad-frame railroad-frame-group" data-node="45" x="1131.2" y="82" width="187.2" height="184" rx="8"/>
+<text class="railroad-label railroad-label-group" data-node="45" x="1141.2" y="94">?:</text>
+<rect class="railroad-frame railroad-frame-group" data-node="49" x="1157.2" y="138" width="135.2" height="118" rx="8"/>
+<text class="railroad-label railroad-label-group" data-node="49" x="1167.2" y="150">?:</text>
+</g>
+<g class="railroad-paths">
+<path class="railroad-path railroad-path-rail" data-node="0" d="M 0 182 H 20"/>
+<path class="railroad-path railroad-path-rail" data-node="2" d="M 20 182 H 30"/>
+<path class="railroad-path railroad-path-rail" data-node="4" d="M 30 182 H 86.6"/>
+<path class="railroad-path railroad-path-loop" data-node="4" d="M 30 182 V 195 Q 30 200 35 200 H 171 Q 176 200 176 195 V 182"/>
+<path class="railroad-path railroad-path-rail" data-node="4" d="M 119.4 182 H 176"/>
+<path class="railroad-path railroad-path-rail" data-node="2" d="M 176 182 H 186"/>
+<path class="railroad-path railroad-path-rail" data-node="6" d="M 186 182 H 198"/>
+<path class="railroad-path railroad-path-rail" data-node="7" d="M 230.8 182 H 242.8"/>
+<path class="railroad-path railroad-path-rail" data-node="7" d="M 242.8 182 H 252.8"/>
+<path class="railroad-path railroad-path-rail" data-node="9" d="M 252.8 182 H 309.4"/>
+<path class="railroad-path railroad-path-loop" data-node="9" d="M 252.8 182 V 195 Q 252.8 200 257.8 200 H 393.8 Q 398.8 200 398.8 195 V 182"/>
+<path class="railroad-path railroad-path-rail" data-node="9" d="M 342.2 182 H 398.8"/>
+<path class="railroad-path railroad-path-rail" data-node="7" d="M 398.8 182 H 408.8"/>
+<path class="railroad-path railroad-path-rail" data-node="11" d="M 408.8 182 H 420.8"/>
+<path class="railroad-path railroad-path-rail" data-node="12" d="M 453.6 182 H 465.6"/>
+<path class="railroad-path railroad-path-rail" data-node="12" d="M 465.6 182 H 475.6"/>
+<path class="railroad-path railroad-path-rail" data-node="14" d="M 475.6 182 H 532.2"/>
+<path class="railroad-path railroad-path-loop" data-node="14" d="M 475.6 182 V 195 Q 475.6 200 480.6 200 H 616.6 Q 621.6 200 621.6 195 V 182"/>
+<path class="railroad-path railroad-path-rail" data-node="14" d="M 565 182 H 621.6"/>
+<path class="railroad-path railroad-path-rail" data-node="12" d="M 621.6 182 H 631.6"/>
+<path class="railroad-path railroad-path-rail" data-node="16" d="M 631.6 182 H 643.6"/>
+<path class="railroad-path railroad-path-rail" data-node="16" d="M 643.6 182 H 675"/>
+<path class="railroad-path railroad-path-bypass" data-node="16" d="M 643.6 182 C 648.6 182 648.6 164 653.6 164 H 720.8 C 725.8 164 725.8 182 730.8 182"/>
+<path class="railroad-path railroad-path-rail" data-node="16" d="M 699.4 182 H 730.8"/>
+<path class="railroad-path railroad-path-rail" data-node="18" d="M 730.8 182 H 742.8"/>
+<path class="railroad-path railroad-path-rail" data-node="18" d="M 742.8 182 H 752.8"/>
+<path class="railroad-path railroad-path-bypass" data-node="18" d="M 742.8 182 C 747.8 182 747.8 33 752.8 33 H 980 C 985 33 985 182 990 182"/>
+<path class="railroad-path railroad-path-rail" data-node="19" d="M 752.8 182 H 762.8"/>
+<path class="railroad-path railroad-path-rail" data-node="21" d="M 762.8 182 H 772.8"/>
+<path class="railroad-path railroad-path-loop" data-node="21" d="M 762.8 182 V 268 Q 762.8 273 767.8 273 H 965 Q 970 273 970 268 V 182"/>
+<path class="railroad-path railroad-path-rail" data-node="22" d="M 772.8 182 H 782.8"/>
+<path class="railroad-path railroad-path-rail" data-node="23" d="M 782.8 182 C 790.8 182 842 119 850 119"/>
+<path class="railroad-path railroad-path-rail" data-node="23" d="M 882.8 119 H 942 C 942 119 942 182 950 182"/>
+<path class="railroad-path railroad-path-rail" data-node="25" d="M 782.8 182 C 790.8 182 790.8 205 798.8 205"/>
+<path class="railroad-path railroad-path-rail" data-node="25" d="M 934 205 H 942 C 942 205 942 182 950 182"/>
+<path class="railroad-path railroad-path-rail" data-node="26" d="M 798.8 205 H 808.8"/>
+<path class="railroad-path railroad-path-rail" data-node="27" d="M 808.8 205 C 816.8 205 816.8 175 824.8 175"/>
+<path class="railroad-path railroad-path-rail" data-node="27" d="M 908 175 H 916 C 916 175 916 205 924 205"/>
+<path class="railroad-path railroad-path-rail" data-node="35" d="M 808.8 205 H 854.2"/>
+<path class="railroad-path railroad-path-rail" data-node="35" d="M 878.6 205 H 924"/>
+<path class="railroad-path railroad-path-rail" data-node="37" d="M 808.8 205 C 816.8 205 842 235 850 235"/>
+<path class="railroad-path railroad-path-rail" data-node="37" d="M 882.8 235 H 916 C 916 235 916 205 924 205"/>
+<path class="railroad-path railroad-path-rail" data-node="26" d="M 924 205 H 934"/>
+<path class="railroad-path railroad-path-rail" data-node="22" d="M 950 182 H 960"/>
+<path class="railroad-path railroad-path-rail" data-node="21" d="M 960 182 H 970"/>
+<path class="railroad-path railroad-path-rail" data-node="19" d="M 970 182 H 980"/>
+<path class="railroad-path railroad-path-rail" data-node="18" d="M 980 182 H 990"/>
+<path class="railroad-path railroad-path-rail" data-node="39" d="M 990 182 H 1002"/>
+<path class="railroad-path railroad-path-rail" data-node="39" d="M 1002 182 H 1029.2"/>
+<path class="railroad-path railroad-path-bypass" data-node="39" d="M 1002 182 C 1007 182 1007 164 1012 164 H 1079.2 C 1084.2 164 1084.2 182 1089.2 182"/>
+<path class="railroad-path railroad-path-rail" data-node="39" d="M 1062 182 H 1089.2"/>
+<path class="railroad-path railroad-path-rail" data-node="41" d="M 1089.2 182 H 1101.2"/>
+<path class="railroad-path railroad-path-rail" data-node="41" d="M 1101.2 182 H 1111.2"/>
+<path class="railroad-path railroad-path-bypass" data-node="41" d="M 1101.2 182 C 1106.2 182 1106.2 33 1111.2 33 H 1338.4 C 1343.4 33 1343.4 182 1348.4 182"/>
+<path class="railroad-path railroad-path-rail" data-node="42" d="M 1111.2 182 H 1121.2"/>
+<path class="railroad-path railroad-path-rail" data-node="44" d="M 1121.2 182 H 1131.2"/>
+<path class="railroad-path railroad-path-loop" data-node="44" d="M 1121.2 182 V 268 Q 1121.2 273 1126.2 273 H 1323.4 Q 1328.4 273 1328.4 268 V 182"/>
+<path class="railroad-path railroad-path-rail" data-node="45" d="M 1131.2 182 H 1141.2"/>
+<path class="railroad-path railroad-path-rail" data-node="46" d="M 1141.2 182 C 1149.2 182 1200.4 119 1208.4 119"/>
+<path class="railroad-path railroad-path-rail" data-node="46" d="M 1241.2 119 H 1300.4 C 1300.4 119 1300.4 182 1308.4 182"/>
+<path class="railroad-path railroad-path-rail" data-node="48" d="M 1141.2 182 C 1149.2 182 1149.2 205 1157.2 205"/>
+<path class="railroad-path railroad-path-rail" data-node="48" d="M 1292.4 205 H 1300.4 C 1300.4 205 1300.4 182 1308.4 182"/>
+<path class="railroad-path railroad-path-rail" data-node="49" d="M 1157.2 205 H 1167.2"/>
+<path class="railroad-path railroad-path-rail" data-node="50" d="M 1167.2 205 C 1175.2 205 1175.2 175 1183.2 175"/>
+<path class="railroad-path railroad-path-rail" data-node="50" d="M 1266.4 175 H 1274.4 C 1274.4 175 1274.4 205 1282.4 205"/>
+<path class="railroad-path railroad-path-rail" data-node="58" d="M 1167.2 205 H 1212.6"/>
+<path class="railroad-path railroad-path-rail" data-node="58" d="M 1237 205 H 1282.4"/>
+<path class="railroad-path railroad-path-rail" data-node="60" d="M 1167.2 205 C 1175.2 205 1200.4 235 1208.4 235"/>
+<path class="railroad-path railroad-path-rail" data-node="60" d="M 1241.2 235 H 1274.4 C 1274.4 235 1274.4 205 1282.4 205"/>
+<path class="railroad-path railroad-path-rail" data-node="49" d="M 1282.4 205 H 1292.4"/>
+<path class="railroad-path railroad-path-rail" data-node="45" d="M 1308.4 182 H 1318.4"/>
+<path class="railroad-path railroad-path-rail" data-node="44" d="M 1318.4 182 H 1328.4"/>
+<path class="railroad-path railroad-path-rail" data-node="42" d="M 1328.4 182 H 1338.4"/>
+<path class="railroad-path railroad-path-rail" data-node="41" d="M 1338.4 182 H 1348.4"/>
+<path class="railroad-path railroad-path-rail" data-node="0" d="M 1348.4 182 H 1358.4"/>
+</g>
+<g class="railroad-boxes">
+<rect class="railroad-box railroad-box-set" data-node="5" x="86.6" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-set" data-node="5" x="103" y="186.8" text-anchor="middle">\d</text>
+<rect class="railroad-box railroad-box-literal" data-node="6" x="198" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="6" x="214.4" y="186.8" text-anchor="middle">\.</text>
+<rect class="railroad-box railroad-box-set" data-node="10" x="309.4" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-set" data-node="10" x="325.8" y="186.8" text-anchor="middle">\d</text>
+<rect class="railroad-box railroad-box-literal" data-node="11" x="420.8" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="11" x="437.2" y="186.8" text-anchor="middle">\.</text>
+<rect class="railroad-box railroad-box-set" data-node="15" x="532.2" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-set" data-node="15" x="548.6" y="186.8" text-anchor="middle">\d</text>
+<rect class="railroad-box railroad-box-literal" data-node="17" x="675" y="171" width="24.4" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="17" x="687.2" y="186.8" text-anchor="middle">-</text>
+<rect class="railroad-box railroad-box-set" data-node="24" x="850" y="108" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-set" data-node="24" x="866.4" y="123.8" text-anchor="middle">\d</text>
+<rect class="railroad-box railroad-box-class" data-node="28" x="824.8" y="164" width="83.2" height="22" rx="11"/>
+<text class="railroad-label railroad-label-class" data-node="28" x="866.4" y="179.8" text-anchor="middle">[a-zA-Z]</text>
+<rect class="railroad-box railroad-box-literal" data-node="36" x="854.2" y="194" width="24.4" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="36" x="866.4" y="209.8" text-anchor="middle">-</text>
+<rect class="railroad-box railroad-box-literal" data-node="38" x="850" y="224" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="38" x="866.4" y="239.8" text-anchor="middle">\.</text>
+<rect class="railroad-box railroad-box-literal" data-node="40" x="1029.2" y="171" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="40" x="1045.6" y="186.8" text-anchor="middle">\+</text>
+<rect class="railroad-box railroad-box-set" data-node="47" x="1208.4" y="108" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-set" data-node="47" x="1224.8" y="123.8" text-anchor="middle">\d</text>
+<rect class="railroad-box railroad-box-class" data-node="51" x="1183.2" y="164" width="83.2" height="22" rx="11"/>
+<text class="railroad-label railroad-label-class" data-node="51" x="1224.8" y="179.8" text-anchor="middle">[a-zA-Z]</text>
+<rect class="railroad-box railroad-box-literal" data-node="59" x="1212.6" y="194" width="24.4" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="59" x="1224.8" y="209.8" text-anchor="middle">-</text>
+<rect class="railroad-box railroad-box-literal" data-node="61" x="1208.4" y="224" width="32.8" height="22" rx="11"/>
+<text class="railroad-label railroad-label-literal" data-node="61" x="1224.8" y="239.8" text-anchor="middle">\.</text>
+</g>
+<g class="railroad-loops">
+<text class="railroad-label railroad-label-quantifier" data-node="4" x="103" y="167" text-anchor="middle">1 or more times</text>
+<text class="railroad-label railroad-label-quantifier" data-node="9" x="325.8" y="167" text-anchor="middle">1 or more times</text>
+<text class="railroad-label railroad-label-quantifier" data-node="14" x="548.6" y="167" text-anchor="middle">1 or more times</text>
+<text class="railroad-label railroad-label-quantifier" data-node="16" x="687.2" y="153" text-anchor="middle">optional</text>
+<text class="railroad-label railroad-label-quantifier" data-node="18" x="866.4" y="22" text-anchor="middle">optional</text>
+<text class="railroad-label railroad-label-quantifier" data-node="39" x="1045.6" y="153" text-anchor="middle">optional</text>
+<text class="railroad-label railroad-label-quantifier" data-node="41" x="1224.8" y="22" text-anchor="middle">optional</text>
+</g>
+<g class="railroad-terminals">
+<circle class="railroad-terminal railroad-terminal-entry" data-terminal="entry" cx="10" cy="182" r="3"/>
+<circle class="railroad-terminal railroad-terminal-exit" data-terminal="exit" cx="1358.4" cy="182" r="3"/>
+</g>
+</svg>
