@@ -114,6 +114,25 @@ function sameUnit(a: number, b: number): boolean {
   return a === b
 }
 
+/** Whether the text of `length` code units at `pos` belongs to a set that can match strings, without cutting a surrogate pair in half. */
+function acceptsText(input: string, pos: number, backward: boolean, length: number, unicode: boolean, hasText: (text: string) => boolean): boolean {
+  const end = backward
+    ? pos - length
+    : pos + length
+  return !(unicode && isPairTail(input, end))
+    && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
+}
+
+/** The longest text of at most `length` code units that a set matches at `pos`, `-1` when it matches nothing. */
+function longestAccepted(input: string, pos: number, backward: boolean, length: number, unicode: boolean, hasText: (text: string) => boolean): number {
+  let candidate = length
+  while (candidate > 0 && !acceptsText(input, pos, backward, candidate, unicode, hasText))
+    candidate--
+  return candidate === 0 && !hasText('')
+    ? -1
+    : candidate
+}
+
 /** Run one `RegExp.prototype.exec` call against `input`. */
 export function exec(program: Program, input: string, options: ExecOptions = {}): ExecResult {
   const { code, parsed, sets, isWord, unicode, sameCharacter } = program
@@ -145,13 +164,9 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       : -1
   }
 
-  /** The character that ends at `at`. `-1` when there is none. */
+  /** The character that ends at `at`, for the unicode modes. `-1` when there is none. */
   function charBefore(at: number): number {
-    if (unicode)
-      return codePointBefore(input, at)
-    return at > 0 && at <= length
-      ? input.charCodeAt(at - 1)
-      : -1
+    return codePointBefore(input, at)
   }
 
   /** The pair start, when `lastIndex` names a position between the two units of a surrogate pair. */
@@ -195,10 +210,12 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   function emit(kind: number, node: number, at: number, aux: number) {
     const index = steps++
     if (index >= maxSteps) {
-      sink?.(index, EventKind.abort, 0, at, 0)
+      if (sink !== undefined)
+        sink(index, EventKind.abort, 0, at, 0)
       throw aborted
     }
-    sink?.(index, kind, node, at, aux)
+    if (sink !== undefined)
+      sink(index, kind, node, at, aux)
   }
 
   /**
@@ -262,13 +279,28 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       switch (code[pc]) {
         case Op.char: {
           const backward = code[pc + 4] === Direction.backward
-          const character = backward
-            ? charBefore(pos)
-            : charAt(pos)
+          let character: number
+          if (unicode) {
+            character = backward
+              ? charBefore(pos)
+              : charAt(pos)
+          }
+          else {
+            character = backward
+              ? (pos > 0 && pos <= length
+                  ? input.charCodeAt(pos - 1)
+                  : -1)
+              : (pos >= 0 && pos < length
+                  ? input.charCodeAt(pos)
+                  : -1)
+          }
           if (character === code[pc + 2]) {
+            const width = character > 0xFFFF
+              ? 2
+              : 1
             const next = backward
-              ? pos - characterWidth(character)
-              : pos + characterWidth(character)
+              ? pos - width
+              : pos + width
             emit(EventKind.match, code[pc + 1]!, pos, next)
             pos = next
             pc += 5
@@ -282,13 +314,35 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         case Op.set: {
           const node = code[pc + 1]!
           const backward = code[pc + 3] === Direction.backward
-          const character = backward
-            ? charBefore(pos)
-            : charAt(pos)
-          if (character !== -1 && sets[node]!.has(character)) {
+          let character: number
+          if (unicode) {
+            character = backward
+              ? charBefore(pos)
+              : charAt(pos)
+          }
+          else {
+            character = backward
+              ? (pos > 0 && pos <= length
+                  ? input.charCodeAt(pos - 1)
+                  : -1)
+              : (pos >= 0 && pos < length
+                  ? input.charCodeAt(pos)
+                  : -1)
+          }
+          const matcher = sets[node]!
+          const ascii = matcher.ascii
+          const accepted = character < 0
+            ? false
+            : character < 128 && ascii[4] === 1
+              ? (ascii[character >> 5]! & (1 << (character & 31))) !== 0
+              : matcher.has(character)
+          if (accepted) {
+            const width = character > 0xFFFF
+              ? 2
+              : 1
             const next = backward
-              ? pos - characterWidth(character)
-              : pos + characterWidth(character)
+              ? pos - width
+              : pos + width
             emit(EventKind.match, node, pos, next)
             pos = next
             pc += 4
@@ -311,30 +365,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const reg = code[pc + 4]!
           const backward = code[pc + 3] === Direction.backward
           const { hasText } = sets[node]!
-          /** Whether the set matches the `length` code units at the position, which must not cut a surrogate pair in half. */
-          const accepted = (length: number) => {
-            const end = backward
-              ? pos - length
-              : pos + length
-            return !(unicode && isPairTail(input, end))
-              && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
-          }
-          /** The longest text of at most `length` code units that the set matches here, `-1` when it matches nothing. */
-          const longestAtMost = (length: number) => {
-            let candidate = length
-            while (candidate > 0 && !accepted(candidate))
-              candidate--
-            return candidate === 0 && !hasText('')
-              ? -1
-              : candidate
-          }
-          const length = longestAtMost(regs[reg]!)
+          const length = longestAccepted(input, pos, backward, regs[reg]!, unicode, hasText)
           if (length < 0) {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
             failed = true
             break
           }
-          const next = longestAtMost(length - 1)
+          const next = longestAccepted(input, pos, backward, length - 1, unicode, hasText)
           set(reg, next)
           if (next >= 0)
             push(pc, node)

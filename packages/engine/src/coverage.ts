@@ -186,6 +186,28 @@ function offer(longest: Longest, distance: number, unit: number, body?: Longest)
     bodies.push(body)
 }
 
+/** A growable `Int32Array` of the slots one call staged. */
+interface Pending {
+  values: Int32Array
+  length: number
+}
+
+function pushPending(pending: Pending, value: number): void {
+  if (pending.length === pending.values.length) {
+    const grown = new Int32Array(pending.length * 2)
+    grown.set(pending.values)
+    pending.values = grown
+  }
+  pending.values[pending.length++] = value
+}
+
+function pending(): Pending {
+  return {
+    values: new Int32Array(32),
+    length: 0,
+  }
+}
+
 /** The slots of a quantifier partition the iteration counts it allows, so every pass through it hits exactly one. */
 function quantifierSlot(min: number, max: number, count: number): number {
   if (count === 0)
@@ -340,10 +362,10 @@ export function createCoverage(program: Program): Coverage {
   let stamp = 0
 
   /** Slots this call touched, committed when the call is folded into the report and dropped otherwise. */
-  const pendingHits: number[] = []
-  const pendingRejections: number[] = []
-  const pendingPasses: number[] = []
-  const pendingReferences: number[] = []
+  const pendingHits = pending()
+  const pendingRejections = pending()
+  const pendingPasses = pending()
+  const pendingReferences = pending()
 
   let path = new Int32Array(256 * PATH)
   let pathLength = 0
@@ -394,28 +416,28 @@ export function createCoverage(program: Program): Coverage {
   function hit(node: number) {
     if (hitStamp[node] !== stamp) {
       hitStamp[node] = stamp
-      pendingHits.push(node)
+      pushPending(pendingHits, node)
     }
   }
 
   function reject(node: number) {
     if (rejectStamp[node] !== stamp) {
       rejectStamp[node] = stamp
-      pendingRejections.push(node)
+      pushPending(pendingRejections, node)
     }
   }
 
   function pass(slot: number) {
     if (passStamp[slot] !== stamp) {
       passStamp[slot] = stamp
-      pendingPasses.push(slot)
+      pushPending(pendingPasses, slot)
     }
   }
 
   function reference(slot: number) {
     if (referenceStamp[slot] !== stamp) {
       referenceStamp[slot] = stamp
-      pendingReferences.push(slot)
+      pushPending(pendingReferences, slot)
     }
   }
 
@@ -436,14 +458,14 @@ export function createCoverage(program: Program): Coverage {
   }
 
   function commit() {
-    for (const node of pendingHits)
-      hits[node]!++
-    for (const node of pendingRejections)
-      rejections[node]!++
-    for (const slot of pendingPasses)
-      passes[slot]!++
-    for (const slot of pendingReferences)
-      references[slot]!++
+    for (let index = 0; index < pendingHits.length; index++)
+      hits[pendingHits.values[index]!]!++
+    for (let index = 0; index < pendingRejections.length; index++)
+      rejections[pendingRejections.values[index]!]!++
+    for (let index = 0; index < pendingPasses.length; index++)
+      passes[pendingPasses.values[index]!]!++
+    for (let index = 0; index < pendingReferences.length; index++)
+      references[pendingReferences.values[index]!]!++
     discard()
   }
 
@@ -473,7 +495,9 @@ export function createCoverage(program: Program): Coverage {
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
         const text = input.slice(Math.min(events[i + 3]!, aux), Math.max(events[i + 3]!, aux))
-        for (const member of sets[id]!.members) {
+        const members = sets[id]!.members
+        for (let index = 0; index < members.length; index++) {
+          const member = members[index]!
           if (member.has(text))
             hit(member.node)
         }
@@ -538,7 +562,9 @@ export function createCoverage(program: Program): Coverage {
             : characterAt(pos)
           if (refused !== -1) {
             const text = String.fromCodePoint(refused)
-            for (const member of sets[node]!.members) {
+            const members = sets[node]!.members
+            for (let index = 0; index < members.length; index++) {
+              const member = members[index]!
               if (member.has(text))
                 excluded.add(member.node)
             }

@@ -141,6 +141,11 @@ export interface SetMember {
 export interface SetMatcher {
   /** Whether one character belongs to the set. */
   has: (codePoint: number) => boolean
+  /**
+   * Bitmap of the ASCII code points `has` accepts: one bit per code point in the first four words, `1` in the fifth once they
+   * have been filled. Filled on the first query for an ASCII code point.
+   */
+  ascii: Int32Array
   /** Whether the whole of `text` belongs to the set. */
   hasText: (text: string) => boolean
   /**
@@ -188,6 +193,26 @@ export interface Program {
    * Each capturing group owns one more (the position it opened at) and each quantifier two (iteration count and start).
    */
   registers: number
+}
+
+function asciiMemo(has: (codePoint: number) => boolean): { has: (codePoint: number) => boolean, ascii: Int32Array } {
+  const ascii = new Int32Array(5)
+  return {
+    ascii,
+    has(codePoint) {
+      if (codePoint >= 0 && codePoint < 128) {
+        if (ascii[4] === 0) {
+          ascii[4] = 1
+          for (let index = 0; index < 128; index++) {
+            if (has(index))
+              ascii[index >> 5]! |= 1 << (index & 31)
+          }
+        }
+        return (ascii[codePoint >> 5]! & (1 << (codePoint & 31))) !== 0
+      }
+      return has(codePoint)
+    },
+  }
 }
 
 /**
@@ -270,9 +295,10 @@ export function compile(parsed: ParsedRegExp): Program {
 
   /** The set a character stands for when the `i` flag folds it: every character that folds to the same one. */
   function foldedCharacter(node: AST.Character): SetMatcher {
-    const has = (codePoint: number) => sameCharacter(node.value, codePoint)
+    const { has, ascii } = asciiMemo(codePoint => sameCharacter(node.value, codePoint))
     return {
       has,
+      ascii,
       hasText: singleText(has),
       strings: null,
       members: [],
@@ -295,10 +321,17 @@ export function compile(parsed: ParsedRegExp): Program {
     const expected = node.elements.map(element => element.value)
     return (text) => {
       const actual = [...text].map(character => character.codePointAt(0)!)
-      return actual.length === expected.length
-        && expected.every((value, index) => fold
-          ? sameCharacter(value, actual[index]!)
-          : value === actual[index])
+      if (actual.length !== expected.length)
+        return false
+      for (let index = 0; index < expected.length; index++) {
+        const value = expected[index]!
+        if (fold
+          ? !sameCharacter(value, actual[index]!)
+          : value !== actual[index]) {
+          return false
+        }
+      }
+      return true
     }
   }
 
@@ -314,7 +347,11 @@ export function compile(parsed: ParsedRegExp): Program {
         const alternatives = node.alternatives.map(alternative => alternativeText(alternative))
         return (codePoint) => {
           const text = String.fromCodePoint(codePoint)
-          return alternatives.some(alternative => alternative(text))
+          for (let index = 0; index < alternatives.length; index++) {
+            if (alternatives[index]!(text))
+              return true
+          }
+          return false
         }
       }
       default:
@@ -331,7 +368,13 @@ export function compile(parsed: ParsedRegExp): Program {
         : operand
     }
     const elements = node.elements.map(element => elementChar(element))
-    const inside = (codePoint: number) => elements.some(element => element(codePoint))
+    const inside = (codePoint: number) => {
+      for (let index = 0; index < elements.length; index++) {
+        if (elements[index]!(codePoint))
+          return true
+      }
+      return false
+    }
     return node.negate
       ? codePoint => !inside(codePoint)
       : inside
@@ -482,8 +525,10 @@ export function compile(parsed: ParsedRegExp): Program {
     let matcher: SetMatcher
     if (mayContainStrings(node)) {
       const hasText = textTest(node)
+      const { has, ascii } = asciiMemo(codePoint => hasText(String.fromCodePoint(codePoint)))
       matcher = {
-        has: codePoint => hasText(String.fromCodePoint(codePoint)),
+        has,
+        ascii,
         hasText,
         strings: {
           longest: longestMatch(node, hasText),
@@ -492,11 +537,12 @@ export function compile(parsed: ParsedRegExp): Program {
       }
     }
     else {
-      const has = node.type === 'CharacterSet'
+      const { has, ascii } = asciiMemo(node.type === 'CharacterSet'
         ? leafTest(node.raw, flagsAt(node))
-        : classChar(node)
+        : classChar(node))
       matcher = {
         has,
+        ascii,
         hasText: singleText(has),
         strings: null,
         members,
@@ -643,8 +689,8 @@ export function compile(parsed: ParsedRegExp): Program {
   disjunction(parsed.pattern, parsed.pattern.alternatives)
   code.push(Op.accept)
   const plain: EffectiveFlags = { ignoreCase: false, multiline: false, dotAll: false }
-  const word = leafTest('\\w', plain)
-  const foldedWord = leafTest('\\w', { ...plain, ignoreCase: true })
+  const word = asciiMemo(leafTest('\\w', plain)).has
+  const foldedWord = asciiMemo(leafTest('\\w', { ...plain, ignoreCase: true })).has
   return {
     parsed,
     code: Int32Array.from(code),
