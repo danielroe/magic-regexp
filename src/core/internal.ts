@@ -274,7 +274,7 @@ export interface CharInput<out T extends string> extends Input<`[${T}]`, [], [st
    * @argument strings - arbitrary number of strings, each of which is matched as a sequence of characters
    */
   orString: <S extends string[]>(...strings: S) => CharInput<`${T}\\q{${ClassStrings<S>}}`>
-  orChar: (<M extends CharMember[]>(...members: M) => CharInput<`${T}${Members<M>}`>) & CharInput<T>
+  orChar: (<M extends CharMember[]>(...members: M) => CharInput<`${T}${Members<M>}`>) & Pick<CharInput<T>, 'from'>
   from: <From extends string, To extends string>(charFrom: From, charTo: To) => CharInput<`${T}${EscapeChar<From>}-${EscapeChar<To>}`>
 }
 

@@ -22,6 +22,13 @@ describe('inputs', () => {
     expect(new RegExp(input as any)).toMatchInlineSnapshot('/\\[aa-b\\]/')
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[aa-b]'>()
   })
+  it('charIn.orChar offers only from before it is called', () => {
+    const { orChar } = charIn('a')
+    // @ts-expect-error orChar is not a class until it is called
+    expect(() => orChar.andChar('b')).toThrow(TypeError)
+    // @ts-expect-error orChar is not a class until it is called
+    expect(() => orChar.orString('b')).toThrow(TypeError)
+  })
   it('charIn.from', () => {
     const input = charIn.from('a', 'b')
     expect(new RegExp(input as any)).toMatchInlineSnapshot('/\\[a-b\\]/')
