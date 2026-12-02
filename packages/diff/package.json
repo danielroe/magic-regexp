@@ -1,0 +1,17 @@
+{
+  "name": "@magic-regexp/diff",
+  "type": "module",
+  "private": true,
+  "description": "Compares two regular expressions and names a string that one matches and the other does not",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*",
+    "fast-check": "4.11.0"
+  }
+}
