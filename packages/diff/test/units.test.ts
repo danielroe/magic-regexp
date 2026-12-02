@@ -1,4 +1,5 @@
 import type { AST } from '@eslint-community/regexpp'
+import type { Interval } from '../src/intervals'
 
 import { parse } from '@magic-regexp/engine'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +8,7 @@ import { reasonFor, toAutomaton } from '../src/automaton'
 import { createFold } from '../src/fold'
 import { at, bounds, complement, has, intersect, span, union } from '../src/intervals'
 import { createPartition, literalPoints } from '../src/partition'
+import { propertyIntervals } from '../src/properties'
 
 describe('intervals', () => {
   it('spans one value by default', () => {
@@ -235,9 +237,72 @@ describe('folding', () => {
   })
 })
 
+describe('a unicode property', () => {
+  function allCodePoints(): string {
+    const chunks: string[] = []
+    for (let start = 0; start <= 0x10FFFF; start += 0x1000) {
+      const chunk: number[] = []
+      for (let codePoint = start; codePoint < Math.min(start + 0x1000, 0x110000); codePoint++)
+        chunk.push(codePoint)
+      chunks.push(String.fromCodePoint(...chunk))
+    }
+    return chunks.join('')
+  }
+
+  /** The intervals a property matches, one code point at a time, the slow way the diff's scan is measured against. */
+  function perCodePoint(source: string, flags: string): [number, number][] {
+    const text = allCodePoints()
+    const regexp = new RegExp(source, `${flags}y`)
+    const out: [number, number][] = []
+    for (let codePoint = 0; codePoint <= 0x10FFFF; codePoint++) {
+      regexp.lastIndex = codePoint < 0x10000
+        ? codePoint
+        : 0x10000 + 2 * (codePoint - 0x10000)
+      if (!regexp.test(text))
+        continue
+      const last = out[out.length - 1]
+      if (last && last[1] + 1 === codePoint)
+        last[1] = codePoint
+      else
+        out.push([codePoint, codePoint])
+    }
+    return out
+  }
+
+  function intervalsOf(set: readonly Interval[]): [number, number][] {
+    return set.map(interval => [interval.lo, interval.hi])
+  }
+
+  it('scans every code point in one pass, with the intervals a per-code-point scan finds', () => {
+    for (const escape of ['\\p{Lu}', '\\p{White_Space}', '\\p{Script=Greek}'])
+      expect(intervalsOf(propertyIntervals(escape, false, false))).toEqual(perCodePoint(escape, 'u'))
+  }, 120_000)
+
+  it('reads the escape as written, with the `i` flag it was given', () => {
+    expect(intervalsOf(propertyIntervals('\\P{Lu}', false, true))).toEqual(perCodePoint('\\P{Lu}', 'iu'))
+    const upper = propertyIntervals('\\p{Lu}', false, true)
+    expect(has(upper, 0x41)).toBe(true)
+    expect(has(propertyIntervals('\\P{Lu}', false, true), 0x41)).toBe(true)
+    expect(has(propertyIntervals('\\P{Lu}', true, true), 0x41)).toBe(false)
+  })
+
+  it('caches the intervals of each escape, mode and flag', () => {
+    const plain = propertyIntervals('\\p{Lu}', false, false)
+    expect(propertyIntervals('\\p{Lu}', false, false)).toBe(plain)
+    expect(propertyIntervals('\\p{Lu}', true, false)).toEqual(plain)
+    expect(propertyIntervals('\\p{Lu}', true, false)).not.toBe(plain)
+    expect(propertyIntervals('\\p{Lu}', false, true)).not.toEqual(plain)
+  })
+
+  it('agrees with folding a property under `i`', () => {
+    const folded = createFold(true, true).close(propertyIntervals('\\p{Lu}', false, false))
+    expect(intervalsOf(folded)).toEqual(intervalsOf(propertyIntervals('\\p{Lu}', false, true)))
+  }, 120_000)
+})
+
 describe('the automaton', () => {
   it('refuses to compile what the diff should have refused', () => {
-    expect(() => toAutomaton(parse(String.raw`\p{L}`, 'u'), 100)).toThrow(/property/)
+    expect(() => toAutomaton(parse(String.raw`\p{RGI_Emoji}`, 'v'), 100)).toThrow(/properties of strings/)
     expect(() => toAutomaton(parse('a(?=b)'), 100)).toThrow(/assertion/)
   })
 

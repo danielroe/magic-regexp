@@ -9,23 +9,15 @@ export interface Partition {
   points: number[]
   /** For a reader of code units, the one or two units the representative is written as. */
   units: number[][]
-  /** Whether the interval is a line terminator, which `^` and `$` care about under `m`. */
+  /** Whether the interval is a line terminator, which `^` and `$` also match beside under `m`. */
   lineBreak: boolean[]
   /** Interval indices, most readable first. */
   order: number[]
 }
 
-const preferred: readonly number[] = [
-  ...range(0x21, 0x7E),
-  0x20,
-  ...range(0xA1, 0x2FF),
-]
-
-function range(lo: number, hi: number): number[] {
-  const out: number[] = []
-  for (let value = lo; value <= hi; value++) out.push(value)
-  return out
-}
+const space = 0x20
+const printable = { low: 0x21, high: 0x7E }
+const extended = { low: 0xA1, high: 0x2FF }
 
 /** Cut the alphabet into intervals on which every set of both patterns is constant. */
 export function createPartition(
@@ -79,21 +71,35 @@ function choose(lo: number, hi: number, literals: readonly number[]): number {
     if (value >= lo && value <= hi)
       return value
   }
-  for (const value of preferred) {
-    if (value >= lo && value <= hi)
-      return value
-  }
-  return lo
+  const ascii = firstWithin(lo, hi, printable.low, printable.high)
+  if (ascii >= 0)
+    return ascii
+  if (lo <= space && space <= hi)
+    return space
+  const latin = firstWithin(lo, hi, extended.low, extended.high)
+  return latin >= 0
+    ? latin
+    : lo
+}
+
+/** The lowest value of the range that the interval covers, or -1 when it covers none of it. */
+function firstWithin(lo: number, hi: number, low: number, high: number): number {
+  return hi < low || lo > high
+    ? -1
+    : Math.max(lo, low)
 }
 
 function ranking(point: number, literals: readonly number[]): number {
   const written = literals.indexOf(point)
   if (written >= 0)
     return written
-  const printable = preferred.indexOf(point)
-  return literals.length + (printable >= 0
-    ? printable
-    : preferred.length)
+  if (point >= printable.low && point <= printable.high)
+    return literals.length + point - printable.low
+  if (point === space)
+    return literals.length + printable.high - printable.low + 1
+  if (point >= extended.low && point <= extended.high)
+    return literals.length + printable.high - printable.low + 2 + point - extended.low
+  return Number.MAX_SAFE_INTEGER
 }
 
 function ordering(points: readonly number[], literals: readonly number[]): number[] {

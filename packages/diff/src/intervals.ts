@@ -89,6 +89,14 @@ export function complement(set: IntervalSet, max: number): IntervalSet {
   return out
 }
 
+/** The same intervals, sorted, with the ones that touch merged together. */
+export function merge(intervals: Iterable<Interval>): IntervalSet {
+  const out: Interval[] = []
+  for (const interval of [...intervals].sort((a, b) => a.lo - b.lo))
+    append(out, interval.lo, interval.hi)
+  return out
+}
+
 /** Every point where `set` starts or stops, as candidates for the alphabet partition. */
 export function bounds(sets: readonly IntervalSet[], out: Set<number>): Set<number> {
   for (const set of sets) {

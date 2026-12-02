@@ -68,6 +68,22 @@ describe('two spellings of one language', () => {
   })
 })
 
+describe('unicode properties', () => {
+  it('names a non-ASCII letter a property matches and ASCII does not', () => {
+    expect(compare('\\p{Lu}', '[A-Z]', 'u', '')).toEqual({ kind: 'different', text: 'À', matchedBy: 'before' })
+  })
+
+  it('compares a property with the classes it stands for', () => {
+    expect(compare('\\p{L}', '[\\p{Ll}\\p{Lu}\\p{Lt}\\p{Lm}\\p{Lo}]', 'u', 'u')).toEqual({ kind: 'equivalent' })
+    expect(compare('\\P{L}', '[^\\p{L}]', 'u', 'u')).toEqual({ kind: 'equivalent' })
+    expect(diff(parse('\\p{Lu}', 'u'), parse('\\p{L}', 'u')).kind).toBe('different')
+  })
+
+  it('reads `i` as simple case folding, so U+0130 stays in `Lu` alone', () => {
+    expect(compare('\\p{Lu}', '\\p{Ll}', 'iu', 'iu')).toEqual({ kind: 'different', text: 'İ', matchedBy: 'before' })
+  })
+})
+
 describe('word boundaries', () => {
   it.each([
     ['\\b', '\\B', '', ''],
@@ -100,10 +116,10 @@ describe('syntax the comparison cannot model', () => {
     })
   })
 
-  it('refuses unicode properties', () => {
-    expect(compare('\\p{L}', 'a', 'u', 'u')).toEqual({
+  it('refuses properties of strings', () => {
+    expect(compare('\\p{RGI_Emoji}', 'a', 'v', 'v')).toEqual({
       kind: 'unknown',
-      reason: 'unicode property escapes are outside what the diff can compare',
+      reason: 'properties of strings are outside what the diff can compare',
     })
   })
 

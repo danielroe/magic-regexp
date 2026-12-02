@@ -4,6 +4,7 @@ import type { IntervalSet } from './intervals'
 import type { SetNode } from './sets'
 
 import { complement, span, union } from './intervals'
+import { propertyIntervals } from './properties'
 import { all, and, digits, leaf, leaves, lineTerminators, minus, not, or, space, word } from './sets'
 
 /** A zero-width condition on the characters either side of the current position. */
@@ -86,8 +87,8 @@ const escapes = { digit: digits, space, word } as const
 export function reasonFor(node: AST.Node): string | null {
   if (node.type === 'Backreference')
     return 'backreferences are outside what the diff can compare'
-  if (node.type === 'CharacterSet' && node.kind === 'property')
-    return 'unicode property escapes are outside what the diff can compare'
+  if (node.type === 'CharacterSet' && node.kind === 'property' && node.strings)
+    return 'properties of strings are outside what the diff can compare'
   if (node.type === 'ClassStringDisjunction' && node.alternatives.some(alternative => alternative.elements.length !== 1))
     return 'class strings that are not exactly one character are outside what the diff can compare'
   if (node.type === 'Assertion' && (node.kind === 'lookahead' || node.kind === 'lookbehind'))
@@ -211,8 +212,11 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
         ? all(max)
         : complement(lineTerminators, max), false)
     }
-    if (node.kind === 'property')
-      throw new Error('unicode property escapes are outside what the diff models')
+    if (node.kind === 'property') {
+      if (node.strings)
+        throw new Error('properties of strings are outside what the diff models')
+      return leaf(propertyIntervals(node.raw, parsed.flags.unicodeSets, parsed.flagsAt(node).ignoreCase), false)
+    }
     const base = leaf(escapes[node.kind](), parsed.flagsAt(node).ignoreCase)
     return node.negate
       ? not(base)

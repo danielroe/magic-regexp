@@ -1,6 +1,6 @@
-import type { IntervalSet } from './intervals'
+import type { Interval, IntervalSet } from './intervals'
 
-import { has, span, union } from './intervals'
+import { at, has, merge } from './intervals'
 
 /** The `i` flag, as the closure it puts on a set of characters. */
 export interface Fold {
@@ -47,14 +47,19 @@ function buildFold(unicode: boolean, astral: boolean): Fold {
 
   return {
     close(set) {
-      let out = set
+      const added: Interval[] = []
       for (const codePoint of affected) {
         if (!has(set, codePoint))
           continue
         for (const other of orbit(codePoint))
-          out = union(out, span(other))
+          added.push(at(other))
       }
-      return out
+      return added.length === 0
+        ? set
+        : merge([
+            ...set,
+            ...added,
+          ])
     },
   }
 }

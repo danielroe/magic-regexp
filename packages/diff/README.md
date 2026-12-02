@@ -23,9 +23,11 @@ diff(parse('a(?=b)'), parse('ab')) // { kind: 'unknown', reason: 'lookarounds ar
 
 ## What it compares
 
-Characters, classes and sets (including the `v`-mode operations), alternation, groups, greedy and lazy quantifiers, `^` and `$` with and without `m`, `\b` and `\B` with and without `i`, and the `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y` flags.
+Characters, classes and sets (including the `v`-mode operations), unicode property escapes, alternation, groups, greedy and lazy quantifiers, `^` and `$` with and without `m`, `\b` and `\B` with and without `i`, and the `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y` flags.
 
-Backreferences, lookarounds, unicode property escapes, class strings that are not exactly one character and classes that split the surrogate range return `unknown`, as does a comparison that needs more than `maxStates` product states.
+Backreferences, lookarounds, properties of strings, class strings that are not exactly one character and classes that split the surrogate range return `unknown`, as does a comparison that needs more than `maxStates` product states.
+
+A property's code points are read once, with one `RegExp` over every code point at a time, and kept for later comparisons.
 
 ## Public API
 
