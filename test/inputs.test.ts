@@ -1088,6 +1088,12 @@ describe('raw', () => {
     expectTypeOf(extractRegExp(grouped)).toEqualTypeOf<'([1-9])'>()
     expect(createRegExp(grouped).exec('7')?.[1]).toBe('7')
   })
+  it('assumes a pattern typed with a placeholder can capture', () => {
+    const pattern = '(a)z' as `${string}z`
+    const regexp = createRegExp(raw(pattern), exactly('b').grouped())
+    expect(regexp.exec('azb')?.[2]).toBe('b')
+    expectTypeOf(regexp.exec('azb')![2]).toEqualTypeOf<string | undefined>()
+  })
   it('keeps the capture groups of the pattern', () => {
     const regexp = createRegExp(raw('(a)(?<b>c)'))
     const match = regexp.exec('ac')!
