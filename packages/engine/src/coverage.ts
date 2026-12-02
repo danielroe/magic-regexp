@@ -1,11 +1,13 @@
 import type { AST } from '@eslint-community/regexpp'
 import type { Program } from './compile'
-import type { ExecOptions, ExecResult } from './exec'
-import type { EventSink, Trace } from './trace'
+import type { ExecIndices, ExecOptions, ExecResult } from './exec'
+import type { EventSink, ExecStatus, Trace } from './trace'
 
+import { RegExpSyntaxError } from '@eslint-community/regexpp'
 import { codePointAt, codePointBefore } from './characters'
-import { classMembers } from './compile'
-import { exec, toStartIndex } from './exec'
+import { classMembers, compile, UnsupportedError } from './compile'
+import { exec, toExecArray, toStartIndex } from './exec'
+import { parse } from './parse'
 import { EventKind, FAIL_OPTIONAL, FailReason, replay } from './trace'
 
 /**
@@ -68,6 +70,11 @@ export interface CoverageTally {
 export interface CoverageReport {
   /** Exec calls folded into the report, by outcome. Aborted calls contribute nothing else. */
   execs: { matched: number, failed: number, aborted: number }
+  /**
+   * Calls whose interpreter result differed from the native one the consumer passed as `expected`. A diverging call
+   * contributes nothing else, so a report says how much of the coverage it is missing.
+   */
+  diverged: number
   /** In source order. An enclosing unit comes before the units inside it. */
   units: CoverageUnit[]
   /** Every slot except `rejected` ones. */
@@ -76,12 +83,57 @@ export interface CoverageReport {
   rejection: CoverageTally
 }
 
+/** What native `RegExp.prototype.exec` returned for one call. */
+export interface ExpectedExec {
+  /** The result array, or `null` when nothing matched. */
+  result: RegExpExecArray | null
+  /** The value `RegExp.prototype.lastIndex` had after the call. */
+  lastIndex: number
+}
+
+export interface CoverageExecOptions extends Omit<ExecOptions, 'sink'> {
+  /**
+   * The result native `RegExp.prototype.exec` returned for the same call. When the interpreter disagrees with it, the call is
+   * tallied as diverged and contributes no coverage.
+   */
+  expected?: ExpectedExec
+}
+
 export interface Coverage {
   /** Run one exec call without storing a trace and fold it into the report. */
-  exec: (input: string, options?: Omit<ExecOptions, 'sink'>) => ExecResult
+  exec: (input: string, options?: CoverageExecOptions) => ExecResult
   /** Fold a recorded exec call into the report. */
   add: (trace: Trace) => void
   report: () => CoverageReport
+}
+
+/** A pattern the coverage set could not compile, once per source and flags. */
+export interface UnsupportedPattern {
+  source: string
+  flags: string
+}
+
+export interface CoverageSetReport {
+  /** One entry per pattern that compiled, in the order first used. */
+  patterns: { source: string, flags: string, report: CoverageReport }[]
+  /** Patterns the engine cannot measure, because of a feature it does not implement, a source its parser rejects or nesting it cannot follow. */
+  unsupported: UnsupportedPattern[]
+  /** Exec calls, summed over the patterns. */
+  execs: { matched: number, failed: number, aborted: number }
+  /** Diverging calls, summed over the patterns. */
+  diverged: number
+  match: CoverageTally
+  rejection: CoverageTally
+}
+
+/** Coverage for the patterns one consumer runs, compiled once per source and flags. */
+export interface CoverageSet {
+  /**
+   * Record one exec call of `source` with `flags`. Returns `null`, and tallies the pattern once as unsupported, when the engine
+   * cannot compile it.
+   */
+  exec: (source: string, flags: string, input: string, options?: CoverageExecOptions) => ExecResult | null
+  report: () => CoverageSetReport
 }
 
 const quantifierSlots = ['zero', 'one', 'min', 'max', 'many'] as const
@@ -262,10 +314,12 @@ export function createCoverage(program: Program): Coverage {
   }
 
   const execs = { matched: 0, failed: 0, aborted: 0 }
+  let diverged = 0
   const hits = new Uint32Array(nodes.length)
   const rejections = new Uint32Array(nodes.length)
   const passes = new Uint32Array(nodes.length * quantifierSlots.length)
   const hitStamp = new Uint32Array(nodes.length)
+  const rejectStamp = new Uint32Array(nodes.length)
   const passStamp = new Uint32Array(passes.length)
   /** One `reference` slot per pair of a backreference and a candidate group; a name can be referenced more than once. */
   const referenceBase = new Map<number, number>()
@@ -284,6 +338,12 @@ export function createCoverage(program: Program): Coverage {
   const references = new Uint32Array(referenceSlots)
   const referenceStamp = new Uint32Array(referenceSlots)
   let stamp = 0
+
+  /** Slots this call touched, committed when the call is folded into the report and dropped otherwise. */
+  const pendingHits: number[] = []
+  const pendingRejections: number[] = []
+  const pendingPasses: number[] = []
+  const pendingReferences: number[] = []
 
   let path = new Int32Array(256 * PATH)
   let pathLength = 0
@@ -334,14 +394,28 @@ export function createCoverage(program: Program): Coverage {
   function hit(node: number) {
     if (hitStamp[node] !== stamp) {
       hitStamp[node] = stamp
-      hits[node]!++
+      pendingHits.push(node)
+    }
+  }
+
+  function reject(node: number) {
+    if (rejectStamp[node] !== stamp) {
+      rejectStamp[node] = stamp
+      pendingRejections.push(node)
+    }
+  }
+
+  function pass(slot: number) {
+    if (passStamp[slot] !== stamp) {
+      passStamp[slot] = stamp
+      pendingPasses.push(slot)
     }
   }
 
   function reference(slot: number) {
     if (referenceStamp[slot] !== stamp) {
       referenceStamp[slot] = stamp
-      references[slot]!++
+      pendingReferences.push(slot)
     }
   }
 
@@ -353,16 +427,31 @@ export function createCoverage(program: Program): Coverage {
       offer(callLongest, pos - attemptStart, unit, body)
   }
 
-  /** `credited` is the units this call has rejected already: one unit can end the longest partial match of several body runs. */
-  function credit(context: Longest, credited: Set<number>) {
+  function credit(context: Longest) {
     for (const [unit, bodies] of context.units) {
-      if (!credited.has(unit)) {
-        credited.add(unit)
-        rejections[unit]!++
-      }
+      reject(unit)
       for (const body of bodies)
-        credit(body, credited)
+        credit(body)
     }
+  }
+
+  function commit() {
+    for (const node of pendingHits)
+      hits[node]!++
+    for (const node of pendingRejections)
+      rejections[node]!++
+    for (const slot of pendingPasses)
+      passes[slot]!++
+    for (const slot of pendingReferences)
+      references[slot]!++
+    discard()
+  }
+
+  function discard() {
+    pendingHits.length = 0
+    pendingRejections.length = 0
+    pendingPasses.length = 0
+    pendingReferences.length = 0
   }
 
   function fold(events: Int32Array) {
@@ -380,11 +469,7 @@ export function createCoverage(program: Program): Coverage {
           hit(id)
       }
       else if (node.type === 'Quantifier') {
-        const slot = id * quantifierSlots.length + quantifierSlot(node.min, node.max, aux)
-        if (passStamp[slot] !== stamp) {
-          passStamp[slot] = stamp
-          passes[slot]!++
-        }
+        pass(id * quantifierSlots.length + quantifierSlot(node.min, node.max, aux))
       }
       else if (node.type === 'CharacterClass' && !node.negate && isUnit(node)) {
         const text = input.slice(Math.min(events[i + 3]!, aux), Math.max(events[i + 3]!, aux))
@@ -478,20 +563,15 @@ export function createCoverage(program: Program): Coverage {
           pathLength -= PATH
         break
       case EventKind.accept:
-        execs.matched++
         fold(path.subarray(0, pathLength))
         foldBodies()
         commitExcluded()
         break
       case EventKind.end:
-        execs.failed++
         if (countsRejection)
-          credit(callLongest, new Set())
+          credit(callLongest)
         foldBodies()
         commitExcluded()
-        break
-      case EventKind.abort:
-        execs.aborted++
         break
     }
   }
@@ -503,7 +583,27 @@ export function createCoverage(program: Program): Coverage {
     callLongest.units.clear()
     matchedBodies.length = 0
     excluded.clear()
+    discard()
     countsRejection = !(searches && lastIndex > 0)
+  }
+
+  /** Commit the call, or drop what it staged when it was aborted or diverged from the native result. */
+  function finish(status: ExecStatus, expected?: ExpectedExec, result?: ExecResult) {
+    if (status === 'aborted') {
+      execs.aborted++
+      discard()
+      return
+    }
+    if (expected && !(result && sameCall(program, input, result, expected))) {
+      diverged++
+      discard()
+      return
+    }
+    if (status === 'match')
+      execs.matched++
+    else
+      execs.failed++
+    commit()
   }
 
   function span(node: AST.Node) {
@@ -516,14 +616,18 @@ export function createCoverage(program: Program): Coverage {
 
   return {
     exec(text, options = {}) {
-      begin(text, toStartIndex(options.lastIndex ?? 0))
-      return exec(program, text, { ...options, sink })
+      const { expected, ...rest } = options
+      begin(text, toStartIndex(rest.lastIndex ?? 0))
+      const result = exec(program, text, { ...rest, sink })
+      finish(result.status, expected, result)
+      return result
     },
     add(trace) {
       if (trace.truncated)
         throw new Error('Coverage needs a complete trace')
       begin(trace.input, trace.lastIndex)
       replay(trace, sink)
+      finish(trace.status)
     },
     report() {
       const units: CoverageUnit[] = []
@@ -656,7 +760,131 @@ export function createCoverage(program: Program): Coverage {
       }
       return {
         execs: { ...execs },
+        diverged,
         units,
+        match,
+        rejection,
+      }
+    },
+  }
+}
+
+function sameRecord(a: Record<string, unknown> | undefined, b: Record<string, unknown> | undefined): boolean {
+  if (a === b)
+    return true
+  if (!a || !b)
+    return false
+  const keys = Object.keys(a)
+  if (keys.length !== Object.keys(b).length)
+    return false
+  return keys.every(key => key in b && a[key] === b[key])
+}
+
+function sameSpan(a: readonly [number, number] | undefined, b: readonly [number, number] | undefined): boolean {
+  if (!a || !b)
+    return a === b
+  return a[0] === b[0] && a[1] === b[1]
+}
+
+function sameIndices(a: ExecIndices | undefined, b: RegExpIndicesArray | undefined): boolean {
+  if (!a || !b)
+    return a === b
+  if (a.length !== b.length)
+    return false
+  for (let index = 0; index < a.length; index++) {
+    if (!sameSpan(a[index], b[index]))
+      return false
+  }
+  const left = a.groups as Record<string, readonly [number, number] | undefined> | undefined
+  const right = b.groups as Record<string, readonly [number, number] | undefined> | undefined
+  if (!left || !right)
+    return left === right
+  const keys = Object.keys(left)
+  return keys.length === Object.keys(right).length
+    && keys.every(key => sameSpan(left[key], right[key]))
+}
+
+/** Whether the interpreter reproduced what native `exec` returned. */
+function sameCall(program: Program, input: string, result: ExecResult, expected: ExpectedExec): boolean {
+  const native = expected.result
+  if (result.status !== 'match')
+    return native === null && result.lastIndex === expected.lastIndex
+  if (!native || result.lastIndex !== expected.lastIndex)
+    return false
+  const array = toExecArray(program, input, result)
+  if (!array || array.index !== native.index || array.length !== native.length)
+    return false
+  for (let index = 0; index < array.length; index++) {
+    if (array[index] !== native[index])
+      return false
+  }
+  return sameRecord(array.groups, native.groups as Record<string, unknown> | undefined)
+    && sameIndices(array.indices, native.indices)
+}
+
+/** A pattern is unsupported when the engine cannot measure it, or when its parser rejects a source native accepts. */
+function unavailable(error: unknown): boolean {
+  return error instanceof UnsupportedError
+    || error instanceof RegExpSyntaxError
+    || error instanceof RangeError
+}
+
+/**
+ * Coverage for the patterns one consumer runs. The program of a pattern is compiled and kept on first use, keyed by its source
+ * and flags. A pattern the engine cannot compile is tallied once and skipped.
+ */
+export function createCoverageSet(): CoverageSet {
+  const entries = new Map<string, { source: string, flags: string, coverage: Coverage }>()
+  const unsupported: UnsupportedPattern[] = []
+  const skipped = new Set<string>()
+  return {
+    exec(source, flags, input, options) {
+      const key = `${flags}\u0000${source}`
+      let entry = entries.get(key)
+      if (!entry) {
+        if (skipped.has(key))
+          return null
+        try {
+          entry = {
+            source,
+            flags,
+            coverage: createCoverage(compile(parse(source, flags))),
+          }
+        }
+        catch (error) {
+          if (!unavailable(error))
+            throw error
+          skipped.add(key)
+          unsupported.push({ source, flags })
+          return null
+        }
+        entries.set(key, entry)
+      }
+      return entry.coverage.exec(input, options)
+    },
+    report() {
+      const patterns: CoverageSetReport['patterns'] = []
+      const execs = { matched: 0, failed: 0, aborted: 0 }
+      let diverged = 0
+      const match = { covered: 0, total: 0 }
+      const rejection = { covered: 0, total: 0 }
+      for (const { source, flags, coverage } of entries.values()) {
+        const pattern = coverage.report()
+        patterns.push({ source, flags, report: pattern })
+        execs.matched += pattern.execs.matched
+        execs.failed += pattern.execs.failed
+        execs.aborted += pattern.execs.aborted
+        diverged += pattern.diverged
+        match.covered += pattern.match.covered
+        match.total += pattern.match.total
+        rejection.covered += pattern.rejection.covered
+        rejection.total += pattern.rejection.total
+      }
+      return {
+        patterns,
+        unsupported: [...unsupported],
+        execs,
+        diverged,
         match,
         rejection,
       }

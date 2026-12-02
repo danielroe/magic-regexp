@@ -1,8 +1,11 @@
 import type { CaptureSpan } from '../src'
+import type { Outcome } from './support/outcome'
 
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
 import { capturesAt, compile, eventAt, exec, parents, parse, pathAt, supportedFeatures, toExecArray, trace } from '../src'
+import { nativeBug } from './support/native-bugs'
+import { engineOutcome } from './support/outcome'
 import { inputArbitrary, patternArbitrary } from './support/patterns'
 
 function record(source: string, input: string, flags = '', maxEvents?: number) {
@@ -144,7 +147,7 @@ describe('toExecArray', () => {
     expect(toExecArray(program, 'a', aborted)).toBeNull()
   })
 
-  it('equals what native exec returns for random patterns', { timeout: 20_000 }, () => {
+  it('equals what native exec returns for random patterns', { timeout: 10_000 + Number(process.env.ENGINE_FUZZ_RUNS || 2000) }, () => {
     const numRuns = Number(process.env.ENGINE_FUZZ_RUNS) || 2000
     fc.assert(fc.property(patternArbitrary(supportedFeatures), inputArbitrary(), fc.nat(11), ({ source, flags }, input, lastIndex) => {
       const program = compile(parse(source, flags))
@@ -153,8 +156,14 @@ describe('toExecArray', () => {
         return
       const regexp = new RegExp(source, flags)
       regexp.lastIndex = lastIndex
-      expect(toExecArray(program, input, result)).toEqual(regexp.exec(input))
-      expect(result.lastIndex).toBe(regexp.lastIndex)
+      try {
+        expect(toExecArray(program, input, result)).toEqual(regexp.exec(input))
+        expect(result.lastIndex).toBe(regexp.lastIndex)
+      }
+      catch (error) {
+        if (!nativeBug(program.parsed, input, lastIndex, engineOutcome(program, input, lastIndex) as Outcome))
+          throw error
+      }
     }), { seed: 1, numRuns })
   })
 })
