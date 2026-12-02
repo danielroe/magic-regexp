@@ -198,7 +198,7 @@ const cases: Case[] = [
     name: 'an empty class',
     source: '[]',
     steps: [
-      'nothing',
+      'no character can match this',
     ],
   },
   {

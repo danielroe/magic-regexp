@@ -171,7 +171,7 @@ export function explain(parsed: ParsedRegExp): Explanation {
 
       case 'CharacterClass':
         if (node.elements.length === 0)
-          return leaf(node.negate ? 'any character, including line breaks' : 'nothing')
+          return leaf(node.negate ? 'any character, including line breaks' : 'no character can match this')
         if (node.elements.length === 1 && !node.negate)
           return phraseOf(node.elements[0]!)
         return {
