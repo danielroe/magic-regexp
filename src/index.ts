@@ -8,7 +8,7 @@ import { exactly } from './core/inputs'
 
 /** The flags in the order a regular expression reports them. */
 type FlagString<Flags extends Flag>
-  = `${'d' extends Flags ? 'd' : ''}${'g' extends Flags ? 'g' : ''}${'i' extends Flags ? 'i' : ''}${'m' extends Flags ? 'm' : ''}${'s' extends Flags ? 's' : ''}${'u' extends Flags ? 'u' : ''}${'y' extends Flags ? 'y' : ''}`
+  = `${'d' extends Flags ? 'd' : ''}${'g' extends Flags ? 'g' : ''}${'i' extends Flags ? 'i' : ''}${'m' extends Flags ? 'm' : ''}${'s' extends Flags ? 's' : ''}${'u' extends Flags ? 'u' : ''}${'v' extends Flags ? 'v' : ''}${'y' extends Flags ? 'y' : ''}`
 
 /** Ignoring case leaves no literal text to rely on, so every group widens to `string`. */
 type CreatedWithFlags<V extends string, G extends Group[], T extends TextPart[], Flags extends Flag> = 'i' extends Flags
@@ -34,6 +34,7 @@ export const createRegExp: {
 
 export * from './core/flags'
 export * from './core/inputs'
+export type { InferGroups, InferString } from './core/types/infer'
 export type { MagicRegExp, MagicRegExpMatchArray }
 
 // Add additional overload to global String object types to allow for typed capturing groups

@@ -7,21 +7,16 @@ type Character = AST.Character
 type CharacterClass = AST.CharacterClass
 type CharacterClassElement = AST.CharacterClassElement
 type CharacterSet = AST.CharacterSet
+type ClassSetOperand = AST.ClassSetOperand
 type Element = AST.Element
 type Quantifier = AST.Quantifier
 type UnicodeProperty = Extract<CharacterSet, { kind: 'property' }>
 
 export type UnsupportedConstruct
   = | 'backreference-number'
-    | 'class-set-operation'
-    | 'class-string-disjunction'
     | 'complex-character-class'
-    | 'lazy-quantifier'
     | 'meta-character-escape'
-    | 'modifier'
     | 'assertion-placement'
-    | 'unicode-property'
-    | 'unicode-property-of-strings'
 
 class UnsupportedConstructError extends Error {
   readonly construct: UnsupportedConstruct
@@ -131,23 +126,13 @@ function buildChar(node: Character): string {
   unsupported('meta-character-escape', `Unsupported Meta Char: ${node.raw}`)
 }
 
-function unsupportedProperty(node: UnicodeProperty): never {
-  if (node.strings)
-    unsupported('unicode-property-of-strings', `Unsupported Unicode property of strings: ${node.raw}`)
-  unsupported('unicode-property', `Unsupported Unicode property: ${node.raw}`)
-}
-
-function assertSupportedClassElement(element: CharacterClassElement): void {
-  if (element.type === 'CharacterClass') {
-    for (const child of element.elements)
-      assertSupportedClassElement(child)
-  }
-  if (element.type === 'ClassStringDisjunction')
-    unsupported('class-string-disjunction', `Unsupported string disjunction in character class: ${element.raw}`)
-  if (element.type === 'ExpressionCharacterClass')
-    unsupported('class-set-operation', `Unsupported set operation in character class: ${element.raw}`)
-  if (element.type === 'CharacterSet' && element.kind === 'property')
-    unsupportedProperty(element)
+function buildProperty(node: UnicodeProperty): string {
+  const property = node.raw.includes('=')
+    ? `unicodeProperty('${node.key}', '${node.value}')`
+    : `unicodeProperty('${node.value ?? node.key}')`
+  if (node.negate)
+    return `not.${property}`
+  return property
 }
 
 function buildCharacterSet(node: CharacterSet): string {
@@ -165,13 +150,126 @@ function buildCharacterSet(node: CharacterSet): string {
       return node.negate ? 'not.wordChar' : 'wordChar'
 
     case 'property':
-      unsupportedProperty(node)
+      return buildProperty(node)
   }
 }
 
+function buildClassMember(node: CharacterClassElement): string {
+  switch (node.type) {
+    case 'Character':
+      switch (node.raw) {
+        case '\\t':
+          return 'tab'
+
+        case '\\n':
+          return 'linefeed'
+
+        case '\\r':
+          return 'carriageReturn'
+      }
+
+      return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+
+    case 'CharacterClassRange': {
+      const from = getSimpleChar(node.min)
+      const to = getSimpleChar(node.max)
+      if (from === null || to === null)
+        return unsupported('complex-character-class', `Unsupported character class element: ${node.raw}`)
+      return `charIn.from('${from}', '${to}')`
+    }
+
+    case 'CharacterSet':
+      return buildCharacterSet(node)
+
+    case 'CharacterClass':
+      return buildCharacterClass(node)
+
+    case 'ExpressionCharacterClass':
+      return buildSetExpression(node)
+
+    case 'ClassStringDisjunction':
+      return buildStringDisjunction(node)
+  }
+}
+
+/** A class element as an argument of a helper, including a plain character as a string literal. */
+function buildMemberArgument(node: ClassSetOperand): string {
+  if (node.type === 'Character') {
+    const char = getSimpleChar(node)
+    if (char !== null)
+      return `'${char}'`
+  }
+  return buildClassMember(node)
+}
+
+/** The arguments of `orString`: one string literal per alternative of a `\q{...}`. */
+function disjunctionStrings(node: AST.ClassStringDisjunction): string[] {
+  return node.alternatives.map(alternative => `'${alternative.elements
+    .map(element => escapeSimpleChar(String.fromCodePoint(element.value)))
+    .join('')}'`)
+}
+
+function buildStringDisjunction(node: AST.ClassStringDisjunction): string {
+  return `charIn.orString(${disjunctionStrings(node).join(', ')})`
+}
+
+/** Whether an expression is a `charIn` result, the only kind the set operations chain onto. */
+function isClassInput(expr: string): boolean {
+  return expr.startsWith('charIn') || expr.startsWith('charNotIn')
+}
+
+function buildSetOperand(node: ClassSetOperand): string {
+  if (node.type === 'ExpressionCharacterClass')
+    return buildSetExpression(node)
+  if (node.type === 'ClassStringDisjunction')
+    return buildStringDisjunction(node)
+
+  const member = buildMemberArgument(node)
+  return isClassInput(member)
+    ? member
+    : `charIn(${member})`
+}
+
+function buildSetExpression(node: AST.ExpressionCharacterClass): string {
+  const operands: ClassSetOperand[] = []
+  const operators: ('andChar' | 'notChar')[] = []
+  let current: AST.ClassIntersection | AST.ClassSubtraction | ClassSetOperand = node.expression
+
+  while (current.type === 'ClassIntersection' || current.type === 'ClassSubtraction') {
+    operators.unshift(current.type === 'ClassIntersection'
+      ? 'andChar'
+      : 'notChar')
+    operands.unshift(current.right)
+    current = current.left
+  }
+
+  let result = buildSetOperand(current)
+  for (let index = 0; index < operators.length; index++)
+    result += `.${operators[index]}(${buildMemberArgument(operands[index])})`
+
+  return node.negate
+    ? `charNotIn(${result})`
+    : result
+}
+
+function matchesAnyCharacter(node: CharacterClass): boolean {
+  if (node.negate)
+    return node.elements.length === 0
+
+  if (node.elements.length !== 2)
+    return false
+
+  const [first, second] = node.elements
+  return first.type === 'CharacterSet'
+    && second.type === 'CharacterSet'
+    && first.kind !== 'property'
+    && first.kind === second.kind
+    && first.negate !== second.negate
+}
+
 function buildCharacterClass(node: CharacterClass): string {
-  for (const element of node.elements)
-    assertSupportedClassElement(element)
+  if (matchesAnyCharacter(node))
+    return 'anyChar'
 
   const exprs = combineContinuousSimpleChars(node.elements)
 
@@ -203,6 +301,15 @@ function buildCharacterClass(node: CharacterClass): string {
           ? `not.letter.lowercase`
           : `letter.lowercase`
       }
+      else if (first.type === 'CharacterClassRange') {
+        const min = getSimpleChar(first.min)
+        const max = getSimpleChar(first.max)
+        if (min !== null && max !== null) {
+          return node.negate
+            ? `charNotIn.from('${min}', '${max}')`
+            : `charIn.from('${min}', '${max}')`
+        }
+      }
     }
   }
   else if (exprs.length === 2) {
@@ -217,43 +324,62 @@ function buildCharacterClass(node: CharacterClass): string {
     }
   }
 
-  unsupported('complex-character-class', 'Unsupported for Complex charactor class')
+  const members: string[] = []
+  const strings: string[] = []
+  for (const expr of exprs) {
+    if (typeof expr === 'string')
+      members.push(expr)
+    else if (expr.type === 'ClassStringDisjunction')
+      strings.push(...disjunctionStrings(expr))
+    else
+      members.push(buildClassMember(expr))
+  }
+
+  const helper = node.negate ? 'charNotIn' : 'charIn'
+  const classInput = members.length
+    ? `${helper}(${members.join(', ')})`
+    : helper
+  return strings.length
+    ? `${classInput}.orString(${strings.join(', ')})`
+    : classInput
 }
 
 function buildQuantifier(node: Quantifier): string {
   const expr = buildElement(node.element)
+  const fewest = node.greedy ? '' : '.fewest'
 
-  if (!node.greedy)
-    unsupported('lazy-quantifier', 'Unsupported for lazy quantifier')
+  // an exact count has a single repetition count to choose from, so laziness changes nothing,
+  // and `times` has no `fewest` form to express it with
+  if (node.min === node.max)
+    return chain(expr, `times(${node.min})`)
 
   // `raw` covers the quantified element too, so the quantifier text starts where the element ends
   switch (node.raw.slice(node.element.end - node.start)) {
     case '*':
-      return chain(expr, 'times.any()')
+    case '*?':
+      return chain(expr, `times.any${fewest}()`)
 
     case '+':
-      return `oneOrMore(${expr})`
+    case '+?':
+      return `oneOrMore${fewest}(${expr})`
 
     case '?':
-      return `maybe(${expr})`
+    case '??':
+      return `maybe${fewest}(${expr})`
   }
 
   const { min, max } = node
 
-  // {1}
-  if (min === max)
-    return chain(expr, `times(${min})`)
-
   // {1,}
-  else if (max === Infinity)
-    return chain(expr, `times.atLeast(${min})`)
+  if (max === Infinity)
+    return chain(expr, `times.atLeast${fewest}(${min})`)
 
   // {0,3}
   else if (min === 0)
-    return chain(expr, `times.atMost(${max})`)
+    return chain(expr, `times.atMost${fewest}(${max})`)
 
   // {1,3}
-  return chain(expr, `times.between(${min}, ${max})`)
+  return chain(expr, `times.between${fewest}(${min}, ${max})`)
 }
 
 function buildAssertion(node: Assertion): string {
@@ -273,6 +399,23 @@ function buildAssertion(node: Assertion): string {
     case 'lookahead':
       return chain('', `${node.negate ? 'notBefore' : 'before'}(${buildAlternatives(node.alternatives)})`)
   }
+}
+
+function modifierArguments(raw: string): string {
+  return [...'ims'].filter(flag => raw.includes(flag)).map(flag => `'${flag}'`).join(', ')
+}
+
+function buildGroup(node: AST.Group): string {
+  let result = chain(buildAlternatives(node.alternatives))
+  const { modifiers } = node
+  if (modifiers === null)
+    return result
+
+  if (modifiers.add.raw)
+    result = chain(result, `with(${modifierArguments(modifiers.add.raw)})`)
+  if (modifiers.remove?.raw)
+    result = chain(result, `without(${modifierArguments(modifiers.remove.raw)})`)
+  return result
 }
 
 function buildElement(element: Element): string {
@@ -303,12 +446,10 @@ function buildElement(element: Element): string {
       return buildCharacterSet(element)
 
     case 'ExpressionCharacterClass':
-      return unsupported('class-set-operation', `Unsupported set operation in character class: ${element.raw}`)
+      return buildSetExpression(element)
 
     case 'Group':
-      if (element.modifiers)
-        unsupported('modifier', `Unsupported inline modifiers: ${element.modifiers.raw}`)
-      return chain(buildAlternatives(element.alternatives))
+      return buildGroup(element)
 
     case 'Quantifier':
       return buildQuantifier(element)
@@ -465,6 +606,7 @@ function buildFlags(flags: string) {
         m: 'multiline',
         s: 'dotAll',
         u: 'unicode',
+        v: 'unicodeSets',
         y: 'sticky',
       }[flag] || `'${flag}'`
     )

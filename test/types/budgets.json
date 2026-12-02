@@ -9,12 +9,12 @@
   },
   "bench": {
     "and-chain-5.ts": {
-      "instantiations": 789,
-      "types": 699,
+      "instantiations": 816,
+      "types": 738,
       "symbols": 1308
     },
     "and-chain-20.ts": {
-      "instantiations": 1593,
+      "instantiations": 1634,
       "types": 1481,
       "symbols": 2546
     },
@@ -49,7 +49,7 @@
       "symbols": 4604
     },
     "example-docs.ts": {
-      "instantiations": 5506,
+      "instantiations": 5644,
       "types": 3315,
       "symbols": 8887
     },
@@ -145,6 +145,51 @@
     }
   },
   "fixtures": {
+    "a1-lazy-quantifiers.ts": {
+      "instantiations": 20835,
+      "types": 7725,
+      "symbols": 16846
+    },
+    "a2-unicode-properties.ts": {
+      "instantiations": 5531,
+      "types": 4973,
+      "symbols": 6837
+    },
+    "a3-set-operations.ts": {
+      "instantiations": 6810,
+      "types": 3435,
+      "symbols": 8231
+    },
+    "a4-inline-modifiers.ts": {
+      "instantiations": 13099,
+      "types": 4893,
+      "symbols": 11274
+    },
+    "a5-raw.ts": {
+      "instantiations": 13486,
+      "types": 4833,
+      "symbols": 11256
+    },
+    "a6-character-classes.ts": {
+      "instantiations": 6392,
+      "types": 2209,
+      "symbols": 8389
+    },
+    "a7-any-char.ts": {
+      "instantiations": 6586,
+      "types": 3034,
+      "symbols": 5306
+    },
+    "a8-stateful-test.ts": {
+      "instantiations": 1711,
+      "types": 1010,
+      "symbols": 2080
+    },
+    "c4-grouped-quantified.ts": {
+      "instantiations": 23025,
+      "types": 7967,
+      "symbols": 18029
+    },
     "groups.ts": {
       "instantiations": 33315,
       "types": 11788,
@@ -180,48 +225,26 @@
       "types": 6350,
       "symbols": 12860
     },
+    "t4-match-indices.ts": {
+      "instantiations": 4907,
+      "types": 2827,
+      "symbols": 5265
+    },
+    "t6-infer-string.ts": {
+      "instantiations": 13575,
+      "types": 4799,
+      "symbols": 12353
+    },
     "wide.ts": {
       "instantiations": 12301,
       "types": 4694,
       "symbols": 10101
-    }
-  },
-  "pending": {
-    "a1-lazy-quantifiers.ts": {
-      "instantiations": 26100
-    },
-    "a2-unicode-properties.ts": {
-      "instantiations": 13000
-    },
-    "a3-set-operations.ts": {
-      "instantiations": 8200
-    },
-    "a4-inline-modifiers.ts": {
-      "instantiations": 16400
-    },
-    "a5-raw.ts": {
-      "instantiations": 16700
-    },
-    "a6-character-classes.ts": {
-      "instantiations": 13600
-    },
-    "a7-any-char.ts": {
-      "instantiations": 8300
-    },
-    "a8-stateful-test.ts": {
-      "instantiations": 2200
-    },
-    "c4-grouped-quantified.ts": {
-      "instantiations": 28900
-    },
-    "t4-match-indices.ts": {
-      "instantiations": 6200
-    },
-    "t6-infer-string.ts": {
-      "instantiations": 17200
     },
     "x2-infer-groups.ts": {
-      "instantiations": 7000
+      "instantiations": 5604,
+      "types": 2880,
+      "symbols": 5927
     }
-  }
+  },
+  "pending": {}
 }

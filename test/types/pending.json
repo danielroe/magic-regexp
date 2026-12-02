@@ -1,14 +1,1 @@
-[
-  "a1-lazy-quantifiers.ts",
-  "a2-unicode-properties.ts",
-  "a3-set-operations.ts",
-  "a4-inline-modifiers.ts",
-  "a5-raw.ts",
-  "a6-character-classes.ts",
-  "a7-any-char.ts",
-  "a8-stateful-test.ts",
-  "c4-grouped-quantified.ts",
-  "t4-match-indices.ts",
-  "t6-infer-string.ts",
-  "x2-infer-groups.ts"
-]
+[]

@@ -245,8 +245,6 @@ describe('generated patterns', () => {
 
   it('capture the entire input when grouped', () => {
     fc.assert(fc.property(sample, ({ input, matches }) => {
-      // a quantified input captures its last repetition, as `(a)+` does
-      fc.pre(kindOf(input) !== 'quantified')
       const grouped = anchored(input.grouped())
       const name = uniqueGroupName()
       const named = anchored(input.as(name))

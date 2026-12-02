@@ -1,10 +1,10 @@
 /* eslint-disable ts/no-unused-expressions */
 
-import type { MagicRegExp, MagicRegExpMatchArray } from '../src'
+import type { InferGroups, InferString, Input, MagicRegExp, MagicRegExpMatchArray } from '../src'
 import { expectTypeOf } from 'expect-type'
 import { describe, expect, it } from 'vitest'
 
-import { anyOf, caseInsensitive, char, charIn, createRegExp, digit, exactly, global, maybe, multiline, oneOrMore } from '../src'
+import { anyOf, caseInsensitive, char, charIn, createRegExp, digit, exactly, global, maybe, multiline, oneOrMore, withIndices } from '../src'
 import { createInput } from '../src/core/internal'
 
 describe('magic-regexp', () => {
@@ -14,6 +14,13 @@ describe('magic-regexp', () => {
     expect(regExp.test('thing')).toBeTruthy()
     expect(regExp.lastIndex).toMatchInlineSnapshot('4')
     expectTypeOf(regExp).not.toEqualTypeOf(RegExp)
+  })
+  it('a global regexp remembers where its last match ended', () => {
+    const regExp = createRegExp('a', [global])
+    expect(regExp.test('a')).toBe(true)
+    expect(regExp.lastIndex).toBe(1)
+    expect(regExp.test('a')).toBe(false)
+    expect('a'.match(regExp)).toHaveLength(1)
   })
   it('collects flag type', () => {
     const re_array_flag = createRegExp('.', [global, multiline])
@@ -35,6 +42,17 @@ describe('magic-regexp', () => {
 describe('inputs', () => {
   it('createInput serializes to string', () => {
     expect(`${createInput('\\s')}`).toEqual('\\s')
+  })
+  it('createInput keeps the kind of the input it is given', () => {
+    const optional = createInput(digit).optionally()
+    expect(optional.toString()).toMatchInlineSnapshot(`"\\d?"`)
+    expectTypeOf(optional).toEqualTypeOf<Input<'\\d?', [], [string], 'quantified'>>()
+
+    expect(createInput('ab').optionally().toString()).toMatchInlineSnapshot(`"(?:ab)?"`)
+  })
+  it('createInput keeps a character class usable as a class member', () => {
+    expect(charIn(createInput(digit), '_').toString()).toMatchInlineSnapshot(`"[\\d_]"`)
+    expect(createInput(charIn('a')).orChar('b').toString()).toMatchInlineSnapshot(`"[ab]"`)
   })
   it('type infer group names when nesting createInput', () => {
     expectTypeOf(createRegExp(createInput(exactly('\\s').groupedAs('groupName')))).toEqualTypeOf<
@@ -223,6 +241,45 @@ describe('inputs', () => {
     expect(second!.groups).toEqual({ token: 'x' })
     expectTypeOf(first!.groups).toEqualTypeOf<{ token: 'x' } | undefined>()
   })
+  it('types the indices of a match made with the d flag', () => {
+    const pattern = [
+      exactly('a').groupedAs('first'),
+      maybe(exactly('b').grouped()),
+    ] as const
+    const indexed = createRegExp(...pattern, [withIndices])
+    const match = 'ab'.match(indexed)
+
+    if (!match)
+      return expect(match).toBeTruthy()
+    expect([...match.indices]).toEqual([
+      [0, 2],
+      [0, 1],
+      [1, 2],
+    ])
+    expect(match.indices.groups).toEqual({
+      first: [0, 1],
+    })
+    expectTypeOf(match.indices[1]).toEqualTypeOf<[number, number]>()
+    expectTypeOf(match.indices[2]).toEqualTypeOf<[number, number] | undefined>()
+    expectTypeOf(match.indices.groups.first).toEqualTypeOf<[number, number]>()
+
+    const partial = indexed.exec('a')!
+    expect([...partial.indices]).toEqual([
+      [0, 1],
+      [0, 1],
+      undefined,
+    ])
+    expectTypeOf(partial.indices[2]).toEqualTypeOf<[number, number] | undefined>()
+  })
+  it('types indices only when every pattern in a union has the d flag', () => {
+    const indexed = createRegExp('a', [withIndices])
+    const plain = createRegExp('a')
+    const either = plain as typeof indexed | typeof plain
+    const match = either.exec('a')!
+    expect('indices' in match).toBe(false)
+    expectTypeOf(match).not.toHaveProperty('indices')
+    expectTypeOf(indexed.exec('a')!.indices[0]).toEqualTypeOf<[number, number]>()
+  })
   it('can type-safe access matched array with hint for corresponding capture group', () => {
     const pattern = anyOf(
       exactly('foo|?').grouped(),
@@ -256,5 +313,28 @@ describe('inputs', () => {
     expectTypeOf(match[5]).toEqualTypeOf<string | undefined>()
     expectTypeOf(match[6]).toEqualTypeOf<string | undefined>()
     expectTypeOf(match[7]).toEqualTypeOf<never>()
+  })
+  it('infers the text and the groups of each pattern in a union', () => {
+    const texts = [
+      exactly('a', oneOrMore(digit)),
+      exactly('b'),
+    ] as const
+    expect(texts.map(text => createRegExp(text).source)).toEqual(['a\\d+', 'b'])
+    expectTypeOf<InferString<(typeof texts)[number]>>().toEqualTypeOf<`a${string}` | 'b'>()
+
+    const patterns = [
+      exactly('a', oneOrMore(digit)),
+      exactly('a', oneOrMore(digit)).groupedAs('token'),
+    ] as const
+    expect(patterns.map(pattern => createRegExp(pattern).source)).toEqual(['a\\d+', '(?<token>a\\d+)'])
+    // eslint-disable-next-line ts/no-empty-object-type
+    expectTypeOf<InferGroups<(typeof patterns)[number]>>().toEqualTypeOf<{} | { token: `a${string}` }>()
+  })
+  it('infers the groups of each alternative inside one pattern', () => {
+    const choice = exactly('a').groupedAs('left') as Input<'(?<left>a)', [['left', 'a']], ['a'], 'atom'> | Input<'(?<right>b)', [['right', 'b']], ['b'], 'atom'>
+    const regexp = createRegExp(exactly(choice))
+    expect(regexp.exec('a')?.groups).toEqual({ left: 'a' })
+    expectTypeOf<InferGroups<typeof regexp>>().toEqualTypeOf<{ left: 'a' } | { right: 'b' }>()
+    expectTypeOf<InferGroups<ReturnType<typeof exactly<[typeof choice]>>>>().toEqualTypeOf<{ left: 'a' } | { right: 'b' }>()
   })
 })

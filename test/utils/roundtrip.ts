@@ -81,21 +81,48 @@ function editsOf(input: string, alphabet: string[]): string[] {
 const MAX_INPUT_LENGTH = 64
 const MAX_INPUTS = 24
 
+/** The characters fast-check's `grapheme-ascii` unit produces. */
+const PRINTABLE_ASCII = Array.from({ length: 0x7F - 0x20 }, (_, index) => String.fromCharCode(0x20 + index))
+
+/**
+ * `stringMatching` produces a character for a negated class by retrying `grapheme-ascii` until one
+ * is outside the class, so it never terminates for a class that matches none of them.
+ */
+function stallsStringMatching(regex: RegExp): boolean {
+  const flags = regex.flags.replace(/[gy]/g, '')
+  let stalls = false
+
+  visitRegExpAST(parsePattern(regex.source, regex.flags), {
+    onCharacterClassEnter(node) {
+      if (!node.negate)
+        return
+
+      const single = new RegExp(`^(?:${node.raw})$`, flags)
+      if (!PRINTABLE_ASCII.some(character => single.test(character)))
+        stalls = true
+    },
+  })
+
+  return stalls
+}
+
 function inputsFor(regex: RegExp): string[] {
   const alphabet = alphabetOf(regex)
   const seed = hash(`${regex.source}/${regex.flags}`)
   const inputs = new Set<string>([''])
 
-  try {
-    const matching = fc.sample(fc.stringMatching(regex), { numRuns: 3, seed })
-    for (const sample of matching) {
-      inputs.add(sample)
-      for (const edit of editsOf(sample, alphabet))
-        inputs.add(edit)
+  if (!stallsStringMatching(regex)) {
+    try {
+      const matching = fc.sample(fc.stringMatching(regex), { numRuns: 3, seed })
+      for (const sample of matching) {
+        inputs.add(sample)
+        for (const edit of editsOf(sample, alphabet))
+          inputs.add(edit)
+      }
     }
-  }
-  catch {
-    // `stringMatching` rejects sticky patterns, `v`-mode patterns, lookbehind and backreferences
+    catch {
+      // `stringMatching` rejects sticky patterns, `v`-mode patterns, lookbehind and backreferences
+    }
   }
 
   const random = fc.sample(

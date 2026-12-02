@@ -7,22 +7,21 @@ const convert = (regex: RegExp) => _convert(regex, { argsOnly: true })
 describe('basic', () => {
   it('charIn', () => {
     expect(convert(/[abc]/)).toMatchInlineSnapshot(`"charIn('abc')"`)
-    expect(() => convert(/[abc\d]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
-    expect(() => convert(/[0-9]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
+    expect(convert(/[abc\d]/)).toMatchInlineSnapshot(`"charIn('abc', digit)"`)
+    expect(convert(/[0-9]/)).toMatchInlineSnapshot(`"charIn.from('0', '9')"`)
+    expect(convert(/[\w-]/)).toMatchInlineSnapshot(`"charIn(wordChar, '-')"`)
+    expect(convert(/[\t\d]/)).toMatchInlineSnapshot(`"charIn(tab, digit)"`)
+    expect(convert(/[\t\n\r]/)).toMatchInlineSnapshot(`"charIn(tab, linefeed, carriageReturn)"`)
+    expect(convert(/[\sA-Z]/)).toMatchInlineSnapshot(
+      `"charIn(whitespace, charIn.from('A', 'Z'))"`,
     )
   })
 
   it('charNotIn', () => {
     expect(convert(/[^abc]/)).toMatchInlineSnapshot(`"charNotIn('abc')"`)
-    expect(() => convert(/[^abc\d]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
-    expect(() => convert(/[^0-9]/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for Complex charactor class]`,
-    )
+    expect(convert(/[^abc\d]/)).toMatchInlineSnapshot(`"charNotIn('abc', digit)"`)
+    expect(convert(/[^0-9]/)).toMatchInlineSnapshot(`"charNotIn.from('0', '9')"`)
+    expect(convert(/[^\s\-]/)).toMatchInlineSnapshot(`"charNotIn(whitespace, '-')"`)
   })
 
   it('or', () => {
@@ -84,6 +83,74 @@ describe('basic', () => {
     expect(convert(/\W+/)).toMatchInlineSnapshot(`"oneOrMore(not.wordChar)"`)
   })
 
+  it('unicode properties', () => {
+    // sources the linter would rewrite to `\P{Letter}` and `\p{Letter}`
+    // eslint-disable-next-line regexp/negation
+    const negatedClass = '[^\\p{Letter}]'
+    // eslint-disable-next-line regexp/negation
+    const negatedProperty = '[^\\P{Letter}]'
+    expect(convert(/\p{Letter}/u)).toMatchInlineSnapshot(`"unicodeProperty('Letter'), [unicode]"`)
+    expect(convert(/\p{General_Category=Letter}/u)).toMatchInlineSnapshot(`"unicodeProperty('General_Category', 'Letter'), [unicode]"`)
+    expect(convert(/\P{Letter}/u)).toMatchInlineSnapshot(`"not.unicodeProperty('Letter'), [unicode]"`)
+    expect(convert(/\p{Script=Greek}/u)).toMatchInlineSnapshot(`"unicodeProperty('Script', 'Greek'), [unicode]"`)
+    expect(convert(/\p{scx=Latn}/u)).toMatchInlineSnapshot(`"unicodeProperty('scx', 'Latn'), [unicode]"`)
+    expect(convert(/\p{gc=Lu}/u)).toMatchInlineSnapshot(`"unicodeProperty('gc', 'Lu'), [unicode]"`)
+    expect(convert(/\p{Emoji}/u)).toMatchInlineSnapshot(`"unicodeProperty('Emoji'), [unicode]"`)
+    expect(convert(/\p{Letter}+/u)).toMatchInlineSnapshot(`"oneOrMore(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[\p{Letter}]/u)).toMatchInlineSnapshot(`"charIn(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(new RegExp(negatedClass, 'u'))).toMatchInlineSnapshot(`"charNotIn(unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[\P{Letter}]/u)).toMatchInlineSnapshot(`"charIn(not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(new RegExp(negatedProperty, 'u'))).toMatchInlineSnapshot(`"charNotIn(not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/[_\p{Letter}\d]/u)).toMatchInlineSnapshot(
+      `"charIn('_', unicodeProperty('Letter'), digit), [unicode]"`,
+    )
+  })
+
+  it('anyChar', () => {
+    /* eslint-disable regexp/match-any, regexp/no-dupe-characters-character-class, regexp/no-empty-character-class -- these class spellings are what is under test */
+    expect(convert(/[\s\S]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\S\s]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\d\D]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\w\W]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[^]/)).toMatchInlineSnapshot(`"anyChar"`)
+    expect(convert(/[\s\S]*/)).toMatchInlineSnapshot(`"anyChar.times.any()"`)
+    expect(convert(/([\s\S])/)).toMatchInlineSnapshot(`"anyChar.grouped()"`)
+    expect(convert(/[\s\Sabc]/)).toMatchInlineSnapshot(`"charIn(whitespace, not.whitespace, 'abc')"`)
+    expect(convert(/[^\s\S]/)).toMatchInlineSnapshot(`"charNotIn(whitespace, not.whitespace)"`)
+    expect(convert(/[\d\S]/)).toMatchInlineSnapshot(`"charIn(digit, not.whitespace)"`)
+    expect(convert(/[\d\d]/)).toMatchInlineSnapshot(`"charIn(digit, digit)"`)
+    expect(convert(/[\p{Letter}\P{Letter}]/u)).toMatchInlineSnapshot(`"charIn(unicodeProperty('Letter'), not.unicodeProperty('Letter')), [unicode]"`)
+    expect(convert(/./s)).toMatchInlineSnapshot(`"char, [dotAll]"`)
+    /* eslint-enable regexp/match-any, regexp/no-dupe-characters-character-class, regexp/no-empty-character-class */
+  })
+
+  it('character class set operations', () => {
+    /* eslint-disable regexp/no-useless-set-operand -- these class spellings are what is under test */
+    expect(convert(/[[a-z]&&[m-z]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).andChar(charIn.from('m', 'z')), [unicodeSets]"`)
+    expect(convert(/[[a-z]--[aeiou]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).notChar(charIn('aeiou')), [unicodeSets]"`)
+    expect(convert(/[[abc]&&[cde]]/v)).toMatchInlineSnapshot(`"charIn('abc').andChar(charIn('cde')), [unicodeSets]"`)
+    expect(convert(/[[abc]--[cde]]/v)).toMatchInlineSnapshot(`"charIn('abc').notChar(charIn('cde')), [unicodeSets]"`)
+    expect(convert(/[[[a-z]&&[m-z]]--[y]]/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).andChar(charIn.from('m', 'z')).notChar(charIn('y')), [unicodeSets]"`)
+    expect(convert(/[^[abc]&&[cde]]/v)).toMatchInlineSnapshot(`"charNotIn(charIn('abc').andChar(charIn('cde'))), [unicodeSets]"`)
+    expect(convert(/[[a-z]--[aeiou]]*/v)).toMatchInlineSnapshot(`"charIn(letter.lowercase).notChar(charIn('aeiou')).times.any(), [unicodeSets]"`)
+    /* eslint-enable regexp/no-useless-set-operand */
+  })
+
+  it('nested classes and string disjunctions', () => {
+    expect(convert(/[[a]]/v)).toMatchInlineSnapshot(`"charIn(charIn('a')), [unicodeSets]"`)
+    expect(convert(/[^[a]]/v)).toMatchInlineSnapshot(`"charNotIn(charIn('a')), [unicodeSets]"`)
+    expect(convert(/[a[bc]d]/v)).toMatchInlineSnapshot(`"charIn('a', charIn('bc'), 'd'), [unicodeSets]"`)
+    expect(convert(/[\q{abc|def}]/v)).toMatchInlineSnapshot(`"charIn.orString('abc', 'def'), [unicodeSets]"`)
+    expect(convert(/[xyz\q{abc|def}]/v)).toMatchInlineSnapshot(`"charIn('xyz').orString('abc', 'def'), [unicodeSets]"`)
+    expect(convert(/[^a[b]c]/v)).toMatchInlineSnapshot(`"charNotIn('a', charIn('b'), 'c'), [unicodeSets]"`)
+  })
+
+  it('properties of strings', () => {
+    expect(convert(/\p{RGI_Emoji}/v)).toMatchInlineSnapshot(`"unicodeProperty('RGI_Emoji'), [unicodeSets]"`)
+    expect(convert(/[\p{RGI_Emoji}]/v)).toMatchInlineSnapshot(`"charIn(unicodeProperty('RGI_Emoji')), [unicodeSets]"`)
+    expect(convert(/[[\p{RGI_Emoji}]]/v)).toMatchInlineSnapshot(`"charIn(charIn(unicodeProperty('RGI_Emoji'))), [unicodeSets]"`)
+  })
+
   it('char', () => {
     expect(convert(/\x3B/)).toMatchInlineSnapshot(`"';'"`)
     // built at runtime so static analysis doesn't read \42 as a back reference
@@ -102,9 +169,14 @@ describe('basic', () => {
   })
 
   it('lazy', () => {
-    expect(() => convert(/a+?/)).toThrowErrorMatchingInlineSnapshot(
-      `[Error: Unsupported for lazy quantifier]`,
-    )
+    expect(convert(/a*?/)).toMatchInlineSnapshot(`"exactly('a').times.any.fewest()"`)
+    expect(convert(/a+?/)).toMatchInlineSnapshot(`"oneOrMore.fewest('a')"`)
+    expect(convert(/a??/)).toMatchInlineSnapshot(`"maybe.fewest('a')"`)
+    expect(convert(/a{2,}?/)).toMatchInlineSnapshot(`"exactly('a').times.atLeast.fewest(2)"`)
+    expect(convert(/a{0,3}?/)).toMatchInlineSnapshot(`"exactly('a').times.atMost.fewest(3)"`)
+    expect(convert(/a{1,3}?/)).toMatchInlineSnapshot(`"exactly('a').times.between.fewest(1, 3)"`)
+    // eslint-disable-next-line regexp/no-useless-lazy
+    expect(convert(/a{2}?/)).toMatchInlineSnapshot(`"exactly('a').times(2)"`)
   })
 
   it('unsupported meta characters', () => {
@@ -222,6 +294,22 @@ describe('basic', () => {
     expect(convert(/(?<foo>abc)/)).toMatchInlineSnapshot(`"exactly('abc').as('foo')"`)
     // @ts-expect-error needs a capturing group name
     expect(convert(/(?<\u{03C0}>x)/u)).toMatchInlineSnapshot(`"exactly('x').as('π'), [unicode]"`)
+  })
+
+  it('modifiers', () => {
+    expect(convert(/(?i:a)/)).toMatchInlineSnapshot(`"exactly('a').with('i')"`)
+    expect(convert(/(?-i:a)/)).toMatchInlineSnapshot(`"exactly('a').without('i')"`)
+    expect(convert(/(?i-:a)/)).toMatchInlineSnapshot(`"exactly('a').with('i')"`)
+    expect(convert(/(?im-s:ab)/)).toMatchInlineSnapshot(`"exactly('ab').with('i', 'm').without('s')"`)
+    expect(convert(/(?sim:ab)/)).toMatchInlineSnapshot(`"exactly('ab').with('i', 'm', 's')"`)
+    expect(convert(/(?i:)/)).toMatchInlineSnapshot(`"exactly('').with('i')"`)
+  })
+
+  it('modifiers around groups and quantifiers', () => {
+    expect(convert(/(?i:(a))/)).toMatchInlineSnapshot(`"exactly('a').grouped().with('i')"`)
+    expect(convert(/(?i:ab)+/)).toMatchInlineSnapshot(`"oneOrMore(exactly('ab').with('i'))"`)
+    expect(convert(/(?m:a(?-s:b))/)).toMatchInlineSnapshot(`"exactly('a', exactly('b').without('s')).with('m')"`)
+    expect(convert(/a(?i:b)c/)).toMatchInlineSnapshot(`"'a', exactly('b').with('i'), 'c'"`)
   })
 })
 
