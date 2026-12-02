@@ -122,6 +122,11 @@ describe('inputs', () => {
       expect(new RegExp(`^(?:${negated})$`, 'v').test(character), `${negated} matches ${character}`).toBe(false)
     expect(new RegExp(`^(?:${negated})$`, 'v').test('y')).toBe(true)
   })
+  it('escapes a long class member', () => {
+    const input = charIn('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-')
+    expect(input.toString()).toMatchInlineSnapshot(`"[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\-]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\-]'>()
+  })
   it('charIn keeps a hyphen in a string a literal character', () => {
     const input = charIn('1-9')
     const anchored = new RegExp(`^(?:${input})$`)
