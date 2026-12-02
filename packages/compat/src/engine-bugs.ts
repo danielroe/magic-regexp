@@ -60,10 +60,8 @@ function astralClassIds(parsed: ParsedRegExp): number[] {
     if (!astral)
       continue
     for (let parent: AST.Node | null = node.parent; parent; parent = parent.parent) {
-      if (parent.type === 'CharacterClass' || parent.type === 'ExpressionCharacterClass') {
+      if (parent.type === 'CharacterClass' || parent.type === 'ExpressionCharacterClass')
         ids.add(parsed.ids.get(parent)!)
-        break
-      }
     }
   }
   return [...ids].sort((a, b) => a - b)

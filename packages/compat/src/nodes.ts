@@ -99,6 +99,9 @@ export function nodesByFeature(parsed: ParsedRegExp): Map<Feature, number[]> {
         add('duplicate-named-capture', id)
     }
   }
+  const duplicates = found.get('duplicate-named-capture')
+  if (duplicates)
+    duplicates.sort((a, b) => a - b)
 
   return found
 }
