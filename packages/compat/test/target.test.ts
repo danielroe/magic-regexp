@@ -30,6 +30,8 @@ describe('compareVersions', () => {
     expect(compareVersions('16.4', '16.3')).toBe(1)
     expect(compareVersions('16.3', '16.4')).toBe(-1)
     expect(compareVersions('16.4', '16.4')).toBe(0)
+    expect(compareVersions('16.4', '16')).toBe(1)
+    expect(compareVersions('16', '16.4')).toBe(-1)
     expect(compareVersions('15', '16.4')).toBe(-1)
     expect(compareVersions('0.10.0', '16')).toBe(-1)
     expect(compareVersions('16', '16.0.0')).toBe(0)

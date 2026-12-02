@@ -122,19 +122,23 @@ function checkReport(parsed: ParsedRegExp, report: CompatReport): void {
       case 'end-anchored-astral-class':
         expect(isAstrallyAnchored(parsed, bug.nodes)).toBe(true)
         break
-      case 'lazy-quantifier-before-assertion':
-        expect(bug.nodes.length % 2).toBe(0)
-        for (let index = 0; index < bug.nodes.length; index += 2) {
-          const quantifier = parsed.nodes[bug.nodes[index]!]!
-          const assertion = parsed.nodes[bug.nodes[index + 1]!]!
+      case 'lazy-quantifier-before-assertion': {
+        const quantifiers = bug.nodes.filter(id => parsed.nodes[id]!.type === 'Quantifier')
+        expect(quantifiers.length).toBeGreaterThan(0)
+        for (const id of quantifiers) {
+          const quantifier = parsed.nodes[id]!
           expect(quantifier.type === 'Quantifier' && !quantifier.greedy && quantifier.max === Infinity).toBe(true)
-          expect(assertion.type).toBe('Assertion')
-          if (quantifier.type !== 'Quantifier' || assertion.type !== 'Assertion')
+          if (quantifier.type !== 'Quantifier')
             break
           const { elements } = quantifier.parent
-          expect(elements.indexOf(assertion)).toBeGreaterThan(elements.indexOf(quantifier))
+          const assertion = elements.slice(elements.indexOf(quantifier) + 1).find(element => element.type === 'Assertion')
+          expect(assertion).toBeDefined()
+          expect(bug.nodes).toContain(parsed.ids.get(assertion!)!)
         }
+        for (const id of bug.nodes.filter(id => parsed.nodes[id]!.type !== 'Quantifier'))
+          expect(parsed.nodes[id]!.type).toBe('Assertion')
         break
+      }
     }
   }
 }

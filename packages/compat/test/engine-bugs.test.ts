@@ -92,6 +92,9 @@ describe('the end-anchored astral class', () => {
     expect(findEngineBugs(parse('[\\u{1F600}][\\u{1F601}]$', 'u')).map(bug => bug.nodes)).toEqual([
       [2, 4, 6],
     ])
+    expect(findEngineBugs(parse('[[\\u{1F600}]]$', 'v')).map(bug => bug.nodes)).toEqual([
+      [2, 3, 5],
+    ])
   })
 
   it('is not reported without an astral member, without an end anchor or outside unicode mode', () => {
@@ -118,6 +121,12 @@ describe('the lazy quantifier before an assertion', () => {
     ])
     expect(findEngineBugs(parse('a*?\\b')).map(bug => bug.nodes)).toEqual([
       [2, 4],
+    ])
+    expect(findEngineBugs(parse('a*?b*?\\b')).map(bug => bug.nodes)).toEqual([
+      [2, 4, 6],
+    ])
+    expect(findEngineBugs(parse('(?:a*?^)*?$')).map(bug => bug.nodes)).toEqual([
+      [2, 5, 7, 8],
     ])
   })
 

@@ -143,6 +143,19 @@ describe('duplicate named groups', () => {
       baseline: { status: 'newly', date: '2024-08-06' },
     })
     expect(report.unsupported.map(entry => entry.reason)).toEqual(['Duplicate named groups are newly available, since August 2024.'])
+    expect(entryFor(compat(parse('(?<x>a)(?<y>b)|(?<x>c)(?<y>d)')), 'duplicate-named-capture').nodes).toEqual([2, 5, 9, 12])
+  })
+})
+
+describe('strings in character classes', () => {
+  it('reports both string properties and string disjunctions as ES2024', () => {
+    const report = compat(parse('[\\p{RGI_Emoji}\\q{ab}]', 'v'))
+    expect(entryFor(report, 'class-string')).toMatchObject({
+      es: 'ES2024',
+      nodes: [3, 4],
+      baseline: { status: 'widely', date: '2023-09-18' },
+      browsers: { chrome: '112', safari: '17', node: '20.0.0' },
+    })
   })
 })
 
