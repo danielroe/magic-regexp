@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "data": "node --disable-warning=ExperimentalWarning scripts/generate-data.mts"
+    "data": "node --disable-warning=ExperimentalWarning scripts/generate-data.ts"
   },
   "dependencies": {
     "@eslint-community/regexpp": "4.12.4",
