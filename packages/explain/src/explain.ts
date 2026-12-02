@@ -201,8 +201,8 @@ export function explain(parsed: ParsedRegExp): Explanation {
 
   function setExpressionPhrase(node: AST.ClassIntersection | AST.ClassSubtraction, negate: boolean): Phrase {
     const words = node.type === 'ClassIntersection'
-      ? 'a character in both of these'
-      : 'a character in the first of these but not the second'
+      ? 'a match in both of these'
+      : 'a match in the first of these but not the second'
     return {
       text: [
         negate

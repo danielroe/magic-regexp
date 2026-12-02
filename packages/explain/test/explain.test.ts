@@ -239,7 +239,7 @@ const cases: Case[] = [
     source: '[[a-z]--[aeiou]]',
     flags: 'v',
     steps: [
-      'a character in the first of these but not the second',
+      'a match in the first of these but not the second',
       '  a character from a to z',
       '  one of these',
       '    the character a',
@@ -255,7 +255,7 @@ const cases: Case[] = [
     source: '[[a-z]&&[^aeiou]]',
     flags: 'v',
     steps: [
-      'a character in both of these',
+      'a match in both of these',
       '  a character from a to z',
       '  anything but one of these',
       '    the character a',
@@ -267,11 +267,25 @@ const cases: Case[] = [
     flagsLine: 'treating the pattern as Unicode text, with set operations in character classes',
   },
   {
+    name: 'an intersection of strings',
+    source: '[\\q{ab|cd}&&\\q{ab}]',
+    flags: 'v',
+    steps: [
+      'a match in both of these',
+      '  one of these strings',
+      '    the text "ab"',
+      '    the text "cd"',
+      '  one of these strings',
+      '    the text "ab"',
+    ],
+    flagsLine: 'treating the pattern as Unicode text, with set operations in character classes',
+  },
+  {
     name: 'a subtraction',
     source: '[\\w--\\d]',
     flags: 'v',
     steps: [
-      'a character in the first of these but not the second',
+      'a match in the first of these but not the second',
       '  a word character',
       '  a digit',
     ],
@@ -282,8 +296,8 @@ const cases: Case[] = [
     source: '[[a-z]--a--e]',
     flags: 'v',
     steps: [
-      'a character in the first of these but not the second',
-      '  a character in the first of these but not the second',
+      'a match in the first of these but not the second',
+      '  a match in the first of these but not the second',
       '    a character from a to z',
       '    the character a',
       '  the character e',
@@ -295,7 +309,7 @@ const cases: Case[] = [
     source: '[^[a-z]&&[^aeiou]]',
     flags: 'v',
     steps: [
-      'anything but a character in both of these',
+      'anything but a match in both of these',
       '  a character from a to z',
       '  anything but one of these',
       '    the character a',
