@@ -24,6 +24,68 @@ export interface ExecResult {
   steps: number
 }
 
+/** The `indices` array a `d` pattern adds to a `RegExpExecArray`, with the named spans attached. */
+export interface ExecIndices extends Array<readonly [start: number, end: number] | undefined> {
+  groups?: Record<string, readonly [start: number, end: number] | undefined>
+}
+
+/** What `RegExp.prototype.exec` returns for a match, with the input and the named groups the interpreter was compiled with. */
+export interface ExecArray extends Array<string | undefined> {
+  /** Offset the whole match starts at. */
+  index: number
+  input: string
+  groups: Record<string, string | undefined> | undefined
+  /** One span per element, `undefined` for a group that did not participate. Only with the `d` flag. */
+  indices?: ExecIndices
+}
+
+/**
+ * The result of one call as `RegExp.prototype.exec` would return it: the matched text followed by one entry per capture group,
+ * with `index`, `input`, `groups` and, for a `d` pattern, `indices`. `null` when the call did not match or was aborted.
+ */
+export function toExecArray(program: Program, input: string, result: ExecResult): ExecArray | null {
+  const { captures } = result
+  const { parsed } = program
+  if (result.status !== 'match' || !captures)
+    return null
+  const spans: (readonly [number, number] | undefined)[] = []
+  for (let index = 0; index < captures.length; index += 2) {
+    const start = captures[index]!
+    spans.push(start < 0
+      ? undefined
+      : [start, captures[index + 1]!])
+  }
+  const array = spans.map(span => span && input.slice(span[0], span[1])) as ExecArray
+  array.index = spans[0]![0]
+  array.input = input
+
+  let named: Record<string, string | undefined> | undefined
+  let namedSpans: Record<string, readonly [number, number] | undefined> | undefined
+  parsed.groups.forEach((group, index) => {
+    if (group.name === null)
+      return
+    named ??= Object.create(null) as Record<string, string | undefined>
+    namedSpans ??= Object.create(null) as Record<string, readonly [number, number] | undefined>
+    if (group.name in named && array[index + 1] === undefined)
+      return
+    named[group.name] = array[index + 1]
+    namedSpans[group.name] = spans[index + 1]
+  })
+  if (named)
+    array.groups = named
+  else
+    array.groups = undefined
+
+  if (parsed.flags.hasIndices) {
+    const indices = spans.slice() as ExecIndices
+    if (namedSpans)
+      indices.groups = namedSpans
+    array.indices = indices
+  }
+
+  return array
+}
+
 const FRAME = 6
 
 /** Word of a frame that says what kind of choice point it is. */
