@@ -80,6 +80,22 @@ const cases: Case[] = [
     ],
   },
   {
+    name: 'a space that is not the ordinary one',
+    source: 'a\\u2002b',
+    steps: [
+      'the character a',
+      'an en space',
+      'the character b',
+    ],
+  },
+  {
+    name: 'an unnamed separator',
+    source: '\\u2008',
+    steps: [
+      'the character U+2008',
+    ],
+  },
+  {
     name: 'a non-breaking space',
     source: '\\u00A0',
     steps: [
