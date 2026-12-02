@@ -67,7 +67,7 @@ type EscapeEachChar<T extends string, Previous extends string = Punctuator, Esca
     : Escaped
 
 /** A string escaped for a character class or a `\q{...}` string. */
-export type EscapeChar<T extends string> = [T] extends [NeedsEscape] ? EscapeEachChar<T> : T
+export type EscapeChar<T extends string> = T extends unknown ? [T] extends [NeedsEscape] ? EscapeEachChar<T> : T : never
 
 export type StripEscapes<T extends string> = T extends `${infer A}\\${infer B}` ? `${A}${B}` : T
 

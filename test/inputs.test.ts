@@ -122,6 +122,12 @@ describe('inputs', () => {
       expect(new RegExp(`^(?:${negated})$`, 'v').test(character), `${negated} matches ${character}`).toBe(false)
     expect(new RegExp(`^(?:${negated})$`, 'v').test('y')).toBe(true)
   })
+  it('escapes each member of a union', () => {
+    const start = '!' as '!' | 'a'
+    const input = charIn.from(start, 'z')
+    expect(input.toString()).toMatchInlineSnapshot(`"[\\x21-z]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[\\x21-z]' | '[a-z]'>()
+  })
   it('escapes a long class member', () => {
     const input = charIn('abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-')
     expect(input.toString()).toMatchInlineSnapshot(`"[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\-]"`)
