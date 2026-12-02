@@ -1,0 +1,22 @@
+{
+  "name": "@magic-regexp/compat",
+  "type": "module",
+  "private": true,
+  "description": "The ECMAScript edition, Baseline status and browser support of every feature a regular expression uses",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "data": "node --disable-warning=ExperimentalWarning scripts/generate-data.mts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*",
+    "@mdn/browser-compat-data": "8.1.11",
+    "fast-check": "4.11.0",
+    "vitest": "5.1.2"
+  }
+}
