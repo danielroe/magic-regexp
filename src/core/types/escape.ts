@@ -64,7 +64,7 @@ type NextPrevious<Char extends string, Previous extends string>
 type EscapeEachChar<T extends string, Previous extends string = Punctuator, Escaped extends string = ''>
   = T extends `${infer Head}${infer Rest}`
     ? EscapeEachChar<Rest, NextPrevious<Head, Previous>, `${Escaped}${EscapedChar<Head, Previous>}`>
-    : Escaped
+    : `${Escaped}${T}`
 
 /** A string escaped for a character class or a `\q{...}` string. */
 export type EscapeChar<T extends string> = T extends unknown ? [T] extends [NeedsEscape] ? EscapeEachChar<T> : T : never

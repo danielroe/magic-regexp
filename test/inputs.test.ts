@@ -140,6 +140,12 @@ describe('inputs', () => {
     expect(input.toString()).toMatchInlineSnapshot(`"[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\-]"`)
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<'[abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789\\-]'>()
   })
+  it('keeps the unknown end of a class member', () => {
+    const member = 'a-b' as `a-${string}`
+    const input = charIn(member)
+    expect(input.toString()).toMatchInlineSnapshot(`"[a\\-b]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[a\\-${string}]`>()
+  })
   it('charIn keeps a hyphen in a string a literal character', () => {
     const input = charIn('1-9')
     const anchored = new RegExp(`^(?:${input})$`)
