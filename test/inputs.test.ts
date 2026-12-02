@@ -146,6 +146,12 @@ describe('inputs', () => {
     expect(input.toString()).toMatchInlineSnapshot(`"[a\\-b]"`)
     expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[a\\-${string}]`>()
   })
+  it('widens a class member after a placeholder', () => {
+    const member = 'a!!' as `a${string}!`
+    const input = charIn(member)
+    expect(input.toString()).toMatchInlineSnapshot(`"[a!\\x21]"`)
+    expectTypeOf(extractRegExp(input)).toEqualTypeOf<`[a${string}]`>()
+  })
   it('charIn keeps a hyphen in a string a literal character', () => {
     const input = charIn('1-9')
     const anchored = new RegExp(`^(?:${input})$`)

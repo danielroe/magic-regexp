@@ -59,11 +59,14 @@ type NextPrevious<Char extends string, Previous extends string>
 
 /**
  * Escapes one character at a time. `Previous` starts as every punctuator, so that an escaped string
- * never starts with one and can follow another member of the same class.
+ * never starts with one and can follow another member of the same class. Past a placeholder, the
+ * escaping depends on characters the type does not know, so the rest is `string`.
  */
 type EscapeEachChar<T extends string, Previous extends string = Punctuator, Escaped extends string = ''>
   = T extends `${infer Head}${infer Rest}`
-    ? EscapeEachChar<Rest, NextPrevious<Head, Previous>, `${Escaped}${EscapedChar<Head, Previous>}`>
+    ? `${bigint}` extends Head
+      ? `${Escaped}${string}`
+      : EscapeEachChar<Rest, NextPrevious<Head, Previous>, `${Escaped}${EscapedChar<Head, Previous>}`>
     : `${Escaped}${T}`
 
 /** A string escaped for a character class or a `\q{...}` string. */
