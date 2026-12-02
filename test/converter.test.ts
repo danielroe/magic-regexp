@@ -65,11 +65,11 @@ describe('basic', () => {
   })
 
   it('numbered backreferences', () => {
-    expect(convert(/(a)\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('\\\\1')"`)
-    expect(convert(/(a)(b)\2\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), exactly('b').grouped(), raw('\\\\2'), raw('\\\\1')"`)
-    expect(convert(unmatchable('\\1(a)'))).toMatchInlineSnapshot(`"raw('\\\\1'), exactly('a').grouped()"`)
-    expect(convert(/(a)\1*/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('\\\\1').times.any()"`)
-    expect(convert(/(?<name>a)\1/)).toMatchInlineSnapshot(`"exactly('a').as('name'), raw('\\\\1')"`)
+    expect(convert(/(a)\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('(?:\\\\1)')"`)
+    expect(convert(/(a)(b)\2\1/)).toMatchInlineSnapshot(`"exactly('a').grouped(), exactly('b').grouped(), raw('(?:\\\\2)'), raw('(?:\\\\1)')"`)
+    expect(convert(unmatchable('\\1(a)'))).toMatchInlineSnapshot(`"raw('(?:\\\\1)'), exactly('a').grouped()"`)
+    expect(convert(/(a)\1*/)).toMatchInlineSnapshot(`"exactly('a').grouped(), raw('(?:\\\\1)').times.any()"`)
+    expect(convert(/(?<name>a)\1/)).toMatchInlineSnapshot(`"exactly('a').as('name'), raw('(?:\\\\1)')"`)
   })
 
   it('regex helpers', () => {
@@ -423,13 +423,14 @@ describe('generated code', () => {
 
   /* eslint-disable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range -- the escaped form is what is under test */
   it.each<[RegExp, string]>([
-    [/(a)\1/, '(a)\\1'],
-    [/(a)(b)\2\1/, '(a)(b)\\2\\1'],
+    [/(a)\1/, '(a)(?:\\1)'],
+    [/(a)(b)\2\1/, '(a)(b)(?:\\2)(?:\\1)'],
+    [/(a)\1\x30/, '(a)(?:\\1)0'],
     [
       unmatchable('\\1(a)'),
-      '\\1(a)',
+      '(?:\\1)(a)',
     ],
-    [/(?<name>a)\1/, '(?<name>a)\\1'],
+    [/(?<name>a)\1/, '(?<name>a)(?:\\1)'],
     [/[\b]/, '[\b]'],
     [/[\f]/, '[\f]'],
     [/[\v]/, '[\v]'],
@@ -456,6 +457,14 @@ describe('generated code', () => {
     expect(evaluate(_convert(regex)).source).toBe(source)
   })
   /* eslint-enable regexp/no-dupe-characters-character-class, regexp/no-escape-backspace, regexp/no-obscure-range */
+
+  it('keeps a digit after a numbered reference out of it', () => {
+    for (const regex of [/(a)\1\x30/, /(a)\1\x30/u]) {
+      const result = evaluate(_convert(regex))
+      expect(result.test('aa0')).toBe(true)
+      expect(result.test('aa')).toBe(false)
+    }
+  })
 
   it('keeps a numbered backreference pointing at its group', () => {
     const result = evaluate(_convert(/(a|b)\1/))

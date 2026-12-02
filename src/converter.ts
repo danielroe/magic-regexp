@@ -410,9 +410,10 @@ function buildElement(element: Element): string {
       return buildAssertion(element)
 
     case 'Backreference':
-      // every group is emitted in source order, so a number still addresses the same group
+      // every group is emitted in source order, so a number still addresses the same group. the
+      // non-capturing group keeps a digit that follows out of the reference.
       return typeof element.ref === 'number'
-        ? `raw('\\\\${element.ref}')`
+        ? `raw('(?:\\\\${element.ref})')`
         : chain('', `and.referenceTo('${element.ref}')`)
 
     case 'CapturingGroup':
