@@ -371,6 +371,22 @@ importers:
         specifier: 5.1.2
         version: 5.1.2(@types/node@26.6.11)(@vitest/coverage-v8@5.1.2)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.49.2)(yaml@2.9.1))
 
+  packages/samples:
+    dependencies:
+      '@eslint-community/regexpp':
+        specifier: 4.12.4
+        version: 4.12.4
+      '@magic-regexp/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@magic-regexp/regexp-arbitrary':
+        specifier: workspace:*
+        version: link:../regexp-arbitrary
+      fast-check:
+        specifier: 4.11.0
+        version: 4.11.0
+
   packages/standard-schema:
     devDependencies:
       expect-type:

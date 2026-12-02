@@ -1,0 +1,17 @@
+{
+  "name": "@magic-regexp/samples",
+  "type": "module",
+  "private": true,
+  "description": "Sample strings, matches and near-misses for a parsed regular expression",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*",
+    "fast-check": "4.11.0"
+  }
+}
