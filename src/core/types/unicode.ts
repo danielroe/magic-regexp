@@ -85,7 +85,7 @@ export type UnicodeGeneralCategory
     | 'Zp'
     | 'Zs'
 
-/** A binary property name or alias. The properties of strings in the list need the `v` flag. */
+/** A binary property name or alias. */
 export type UnicodeBinaryProperty
   = | 'AHex'
     | 'ASCII'
@@ -94,7 +94,6 @@ export type UnicodeBinaryProperty
     | 'Alphabetic'
     | 'Any'
     | 'Assigned'
-    | 'Basic_Emoji'
     | 'Bidi_C'
     | 'Bidi_Control'
     | 'Bidi_M'
@@ -127,7 +126,6 @@ export type UnicodeBinaryProperty
     | 'EPres'
     | 'Emoji'
     | 'Emoji_Component'
-    | 'Emoji_Keycap_Sequence'
     | 'Emoji_Modifier'
     | 'Emoji_Modifier_Base'
     | 'Emoji_Presentation'
@@ -166,11 +164,6 @@ export type UnicodeBinaryProperty
     | 'Pattern_White_Space'
     | 'QMark'
     | 'Quotation_Mark'
-    | 'RGI_Emoji'
-    | 'RGI_Emoji_Flag_Sequence'
-    | 'RGI_Emoji_Modifier_Sequence'
-    | 'RGI_Emoji_Tag_Sequence'
-    | 'RGI_Emoji_ZWJ_Sequence'
     | 'RI'
     | 'Radical'
     | 'Regional_Indicator'
@@ -192,6 +185,16 @@ export type UnicodeBinaryProperty
     | 'XID_Continue'
     | 'XID_Start'
     | 'space'
+
+/** A property of strings, which needs the `v` flag and has no negated form. */
+export type UnicodeStringProperty
+  = | 'Basic_Emoji'
+    | 'Emoji_Keycap_Sequence'
+    | 'RGI_Emoji'
+    | 'RGI_Emoji_Flag_Sequence'
+    | 'RGI_Emoji_Modifier_Sequence'
+    | 'RGI_Emoji_Tag_Sequence'
+    | 'RGI_Emoji_ZWJ_Sequence'
 
 /** A Script or Script_Extensions value, by short or long name. */
 export type UnicodeScript

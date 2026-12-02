@@ -536,6 +536,10 @@ describe('inputs', () => {
     const script = not.unicodeProperty('Script_Extensions', 'Latin')
     expect(new RegExp(script as any, 'u')).toMatchInlineSnapshot(`/\\\\P\\{Script_Extensions=Latin\\}/u`)
     expectTypeOf(extractRegExp(script)).toEqualTypeOf<'\\P{Script_Extensions=Latin}'>()
+
+    // @ts-expect-error a property of strings has no negated form
+    const strings = not.unicodeProperty('RGI_Emoji')
+    expect(() => new RegExp(`${strings}`, 'v')).toThrow(SyntaxError)
   })
   it('unicodeProperty as a character class member', () => {
     const input = charIn(unicodeProperty('Letter'), '_')

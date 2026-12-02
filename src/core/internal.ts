@@ -2,7 +2,7 @@ import type { EscapeChar } from './types/escape'
 import type { Group, GroupNames, OptionalGroups, UnmatchedGroups, WideGroups } from './types/groups'
 import type { Alternated, AlternativeText, AnyInput, InputSource, InputState, Sequenced } from './types/sources'
 import type { Alternatives, TextOf, TextPart } from './types/text'
-import type { UnicodeBinaryProperty, UnicodeGeneralCategory, UnicodeScript } from './types/unicode'
+import type { UnicodeBinaryProperty, UnicodeGeneralCategory, UnicodeScript, UnicodeStringProperty } from './types/unicode'
 import type { InputKind, Shape } from './wrap'
 
 import { joinSources } from './escape'
@@ -280,7 +280,7 @@ export interface CharInput<out T extends string> extends Input<`[${T}]`, [], [st
 
 /** A Unicode property escape, written as `\p{...}` or, for the negated form, `\P{...}`. */
 export interface UnicodeProperty<out Escape extends 'p' | 'P'> {
-  <Property extends UnicodeGeneralCategory | UnicodeBinaryProperty>(property: Property): Input<`\\${Escape}{${Property}}`, [], [string], 'atom'> & CharSet<`\\${Escape}{${Property}}`>
+  <Property extends UnicodeGeneralCategory | UnicodeBinaryProperty | (Escape extends 'p' ? UnicodeStringProperty : never)>(property: Property): Input<`\\${Escape}{${Property}}`, [], [string], 'atom'> & CharSet<`\\${Escape}{${Property}}`>
   <Key extends 'Script' | 'sc' | 'Script_Extensions' | 'scx', Value extends UnicodeScript>(key: Key, value: Value): Input<`\\${Escape}{${Key}=${Value}}`, [], [string], 'atom'> & CharSet<`\\${Escape}{${Key}=${Value}}`>
   <Key extends 'General_Category' | 'gc', Value extends UnicodeGeneralCategory>(key: Key, value: Value): Input<`\\${Escape}{${Key}=${Value}}`, [], [string], 'atom'> & CharSet<`\\${Escape}{${Key}=${Value}}`>
 }
