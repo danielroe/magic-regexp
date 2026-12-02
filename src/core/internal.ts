@@ -366,5 +366,5 @@ export function createInput<Value extends string, Kind extends InputKind = 'othe
 export function createInput(s: string | AnyInput, kind?: InputKind) {
   return typeof s === 'string'
     ? buildInput(s, kind)
-    : buildInput(s, kind ?? s[KIND])
+    : s
 }

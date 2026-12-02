@@ -50,6 +50,10 @@ describe('inputs', () => {
 
     expect(createInput('ab').optionally().toString()).toMatchInlineSnapshot(`"(?:ab)?"`)
   })
+  it('createInput keeps a character class usable as a class member', () => {
+    expect(charIn(createInput(digit), '_').toString()).toMatchInlineSnapshot(`"[\\d_]"`)
+    expect(createInput(charIn('a')).orChar('b').toString()).toMatchInlineSnapshot(`"[ab]"`)
+  })
   it('type infer group names when nesting createInput', () => {
     expectTypeOf(createRegExp(createInput(exactly('\\s').groupedAs('groupName')))).toEqualTypeOf<
       MagicRegExp<'/(?<groupName>\\\\s)/', [['groupName', '\\s']], never, ['\\s']>
