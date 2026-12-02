@@ -44,6 +44,7 @@
     "test": "vitest run",
     "test:budget": "node scripts/type-budget.mts",
     "test:coverage": "vitest run --coverage",
+    "test:size": "node scripts/size-budget.mts",
     "test:types": "tsc --noEmit"
   },
   "peerDependencies": {
