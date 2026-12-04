@@ -17,7 +17,7 @@ packages:
 overrides:
   nuxt: 4.7.1
   vite: 8.4.0
-  vue: 3.5.46
+  vue: 3.5.47
 
 allowBuilds:
   '@parcel/watcher': false
