@@ -12,45 +12,61 @@ import { compat } from '../src'
 
 const numRuns = Number(process.env.TOOLING_FUZZ_RUNS) || 300
 
+function canMatchAstral(node: AST.Node): boolean {
+  switch (node.type) {
+    case 'Character':
+      return node.value > 0xFFFF
+    case 'CharacterClassRange':
+      return node.max.value > 0xFFFF
+    case 'CharacterSet':
+      return node.kind === 'any' || node.kind === 'property' || node.negate
+    case 'CharacterClass':
+      return node.negate && node.elements.length > 0
+    case 'ExpressionCharacterClass':
+      return node.negate
+    default:
+      return false
+  }
+}
+
 function astralClassIds(parsed: ParsedRegExp): number[] {
-  const ids: number[] = []
-  for (const [id, node] of parsed.nodes.entries()) {
-    if (node.type !== 'CharacterClass' && node.type !== 'ExpressionCharacterClass')
+  const ids = new Set<number>()
+  for (const node of parsed.nodes) {
+    if (!canMatchAstral(node))
       continue
-    for (const candidate of parsed.nodes) {
-      const astral = candidate.type === 'Character'
-        ? candidate.value > 0xFFFF
-        : candidate.type === 'CharacterClassRange' && candidate.max.value > 0xFFFF
-      if (!astral)
-        continue
-      let enclosing: AST.Node | null = candidate.parent
-      while (enclosing && enclosing !== node) enclosing = enclosing.parent
-      if (enclosing === node) {
-        ids.push(id)
-        break
-      }
+    for (let parent: AST.Node | null = node; parent; parent = parent.parent) {
+      if (parent.type === 'CharacterClass' || parent.type === 'ExpressionCharacterClass')
+        ids.add(parsed.ids.get(parent)!)
     }
   }
-  return ids
+  return [
+    ...ids,
+  ]
 }
 
 function endAnchorIds(parsed: ParsedRegExp): number[] {
-  return parsed.pattern.alternatives.flatMap((alternative) => {
-    const last = alternative.elements.at(-1)
-    return last?.type === 'Assertion' && last.kind === 'end'
-      ? [
-          parsed.ids.get(last)!,
-        ]
-      : []
-  })
+  const ids: number[] = []
+  const collect = (node: AST.Node | undefined): void => {
+    if (!node)
+      return
+    if (node.type === 'Assertion') {
+      if (node.kind === 'end')
+        ids.push(parsed.ids.get(node)!)
+      return
+    }
+    if (node.type !== 'Group' && node.type !== 'CapturingGroup')
+      return
+    for (const alternative of node.alternatives) collect(alternative.elements.at(-1))
+  }
+  for (const alternative of parsed.pattern.alternatives) collect(alternative.elements.at(-1))
+  return ids
 }
 
-function isAstrallyAnchored(parsed: ParsedRegExp, bugIds: number[]): boolean {
-  const anchors = endAnchorIds(parsed)
-  const classes = astralClassIds(parsed)
-  return bugIds.every(id => anchors.includes(id) || classes.includes(id))
-    && bugIds.some(id => anchors.includes(id))
-    && bugIds.some(id => classes.includes(id))
+function topLevelAlternative(node: AST.Node): AST.Node {
+  let alternative = node
+  while (alternative.parent!.type !== 'Pattern')
+    alternative = alternative.parent!
+  return alternative
 }
 
 function checkReport(parsed: ParsedRegExp, report: CompatReport): void {
@@ -119,9 +135,15 @@ function checkReport(parsed: ParsedRegExp, report: CompatReport): void {
           return node.type === 'Assertion' && node.kind === 'word' && node.negate
         })).toBe(true)
         break
-      case 'end-anchored-astral-class':
-        expect(isAstrallyAnchored(parsed, bug.nodes)).toBe(true)
+      case 'end-anchored-astral-class': {
+        const anchors = endAnchorIds(parsed)
+        const classes = astralClassIds(parsed)
+        expect(anchors.length).toBeGreaterThan(0)
+        expect(classes.length).toBeGreaterThan(0)
+        const ids = new Set(anchors.concat(classes))
+        expect(bug.nodes).toEqual([...ids].sort((a, b) => a - b))
         break
+      }
       case 'lazy-quantifier-before-assertion': {
         const quantifiers = bug.nodes.filter(id => parsed.nodes[id]!.type === 'Quantifier')
         expect(quantifiers.length).toBeGreaterThan(0)
@@ -130,8 +152,8 @@ function checkReport(parsed: ParsedRegExp, report: CompatReport): void {
           expect(quantifier.type === 'Quantifier' && !quantifier.greedy && quantifier.max === Infinity).toBe(true)
           if (quantifier.type !== 'Quantifier')
             break
-          const { elements } = quantifier.parent
-          const assertion = elements.slice(elements.indexOf(quantifier) + 1).find(element => element.type === 'Assertion')
+          const assertion = parsed.nodes.filter(node => node.type === 'Assertion').find(node =>
+            topLevelAlternative(node) === topLevelAlternative(quantifier) && node.start >= quantifier.end)
           expect(assertion).toBeDefined()
           expect(bug.nodes).toContain(parsed.ids.get(assertion!)!)
         }

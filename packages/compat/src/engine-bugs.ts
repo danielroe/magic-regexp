@@ -25,7 +25,7 @@ const catalogue: Record<EngineBugId, Omit<EngineBug, 'nodes'>> = {
     fixedIn: '15.9',
     chrome: '159',
     node: null,
-    summary: 'The search start for an end-anchored class with an astral member can land inside a surrogate pair, so a match can be missed.',
+    summary: 'The search start for an end-anchored class that can match an astral code point can land inside a surrogate pair, so a match can be missed.',
   },
   'lazy-quantifier-before-assertion': {
     id: 'lazy-quantifier-before-assertion',
@@ -50,16 +50,31 @@ function isNegatedWordBoundary(node: AST.Node): boolean {
   return node.type === 'Assertion' && node.kind === 'word' && node.negate
 }
 
-/** The ids of classes that hold a code point above U+FFFF. */
+/** Whether a class or class member matches a code point above U+FFFF on its own. */
+function isAstralMember(node: AST.Node): boolean {
+  switch (node.type) {
+    case 'Character':
+      return node.value > 0xFFFF
+    case 'CharacterClassRange':
+      return node.max.value > 0xFFFF
+    case 'CharacterSet':
+      return node.kind === 'any' || node.kind === 'property' || node.negate
+    case 'CharacterClass':
+      return node.negate && node.elements.length > 0
+    case 'ExpressionCharacterClass':
+      return node.negate
+    default:
+      return false
+  }
+}
+
+/** The ids of classes that can match a code point above U+FFFF. */
 function astralClassIds(parsed: ParsedRegExp): number[] {
   const ids = new Set<number>()
   for (const node of parsed.nodes) {
-    const astral = node.type === 'Character'
-      ? node.value > 0xFFFF
-      : node.type === 'CharacterClassRange' && node.max.value > 0xFFFF
-    if (!astral)
+    if (!isAstralMember(node))
       continue
-    for (let parent: AST.Node | null = node.parent; parent; parent = parent.parent) {
+    for (let parent: AST.Node | null = node; parent; parent = parent.parent) {
       if (parent.type === 'CharacterClass' || parent.type === 'ExpressionCharacterClass')
         ids.add(parsed.ids.get(parent)!)
     }
@@ -67,31 +82,61 @@ function astralClassIds(parsed: ParsedRegExp): number[] {
   return [...ids].sort((a, b) => a - b)
 }
 
+/** The end assertions that finish each top-level alternative, looking inside trailing groups. */
+function endAnchorIds(parsed: ParsedRegExp): number[] {
+  const ids: number[] = []
+  const collect = (node: AST.Node | undefined): void => {
+    if (!node)
+      return
+    if (node.type === 'Assertion') {
+      if (node.kind === 'end')
+        ids.push(parsed.ids.get(node)!)
+      return
+    }
+    if (node.type !== 'Group' && node.type !== 'CapturingGroup')
+      return
+    for (const alternative of node.alternatives) collect(alternative.elements.at(-1))
+  }
+  for (const alternative of parsed.pattern.alternatives) collect(alternative.elements.at(-1))
+  return ids
+}
+
 /** The ids of unbounded lazy quantifiers and of the first assertion after each one. */
 function lazyQuantifierIds(parsed: ParsedRegExp): number[] {
+  const assertions = new Map<AST.Node, AST.Assertion[]>()
+  for (const node of parsed.nodes) {
+    if (node.type !== 'Assertion')
+      continue
+    const alternative = topLevelAlternative(node)
+    assertions.set(alternative, [
+      ...(assertions.get(alternative) ?? []),
+      node,
+    ])
+  }
+
   const ids: number[] = []
   for (const [id, node] of parsed.nodes.entries()) {
     if (node.type !== 'Quantifier' || node.greedy || node.max !== Infinity)
       continue
-    const { elements } = node.parent
-    const assertion = elements.slice(elements.indexOf(node) + 1).find(element => element.type === 'Assertion')
+    const assertion = assertions.get(topLevelAlternative(node))?.find(assertion => assertion.start >= node.end)
     if (assertion)
       ids.push(id, parsed.ids.get(assertion)!)
   }
   return ids
 }
 
+/** The alternative of the pattern that holds `node`, whose elements are matched in one pass. */
+function topLevelAlternative(node: AST.Node): AST.Node {
+  let alternative = node
+  while (alternative.parent!.type !== 'Pattern')
+    alternative = alternative.parent!
+  return alternative
+}
+
 /** The known engine bugs whose conditions the pattern meets. */
 export function findEngineBugs(parsed: ParsedRegExp): EngineBug[] {
   const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
-  const endAnchors = parsed.pattern.alternatives.flatMap((alternative) => {
-    const last = alternative.elements.at(-1)
-    return last?.type === 'Assertion' && last.kind === 'end'
-      ? [
-          parsed.ids.get(last)!,
-        ]
-      : []
-  })
+  const endAnchors = endAnchorIds(parsed)
   const astral = unicode
     ? astralClassIds(parsed)
     : []

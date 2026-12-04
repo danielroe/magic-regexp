@@ -94,7 +94,18 @@ A test fails when the committed table differs from what the script writes.
 
 ## Engine bugs
 
-`engineBugs` lists the V8 bugs that can change what this pattern matches, for patterns with the shape that can trigger them: modifier groups, a `\B` under `u` or `v`, an end-anchored unicode class with an astral member, and an unbounded lazy quantifier followed by an assertion. `fixedIn` is the first V8 version with the fix, and `chrome` and `node` are the first Chrome and Node versions that ship it (`node` is `null` when no Node release has it yet).
+`engineBugs` lists the V8 bugs that can change what this pattern matches, for patterns with the shape that can trigger them:
+
+| Bug | Reported when |
+| --- | --- |
+| `modifier-flag-leak` | the pattern has a `(?i:...)` group |
+| `unicode-search-in-surrogate-pair` | the pattern has `\B` and the `u` or `v` flag |
+| `end-anchored-astral-class` | the pattern has a class that can match a code point above U+FFFF (an astral member or range, a negated class with an element, or a class or property escape that reaches one) and an end assertion that finishes a top-level alternative, either directly or as the last element of trailing groups |
+| `lazy-quantifier-before-assertion` | the pattern has an unbounded lazy quantifier with an assertion later in the same alternative, inside a later group or after the groups around the quantifier |
+
+Both class and quantifier conditions over-approximate: every property escape counts as reaching an astral code point, and the assertion reported for a lazy quantifier is the first one after it anywhere in the alternative.
+
+`fixedIn` is the first V8 version with the fix, and `chrome` and `node` are the first Chrome and Node versions that ship it (`node` is `null` when no Node release has it yet).
 
 ## Tests
 

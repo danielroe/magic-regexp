@@ -97,10 +97,68 @@ describe('the end-anchored astral class', () => {
     ])
   })
 
+  it('reports a class that reaches an astral code point through a negated class, an escape or a property', () => {
+    expect(findEngineBugs(parse('[^a-z]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 6],
+    ])
+    expect(findEngineBugs(parse('[\\S]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 4],
+    ])
+    expect(findEngineBugs(parse('[\\W]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 4],
+    ])
+    expect(findEngineBugs(parse('[^\\d]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 4],
+    ])
+    expect(findEngineBugs(parse('[\\s\\S]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 5],
+    ])
+    expect(findEngineBugs(parse('[\\P{L}]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 4],
+    ])
+    expect(findEngineBugs(parse('[\\p{Emoji}]$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 4],
+    ])
+    expect(findEngineBugs(parse('[\\u{1F600}](?:$)', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 6],
+    ])
+    expect(findEngineBugs(parse('[\\u{1F600}]($)', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 6],
+    ])
+    expect(findEngineBugs(parse('[\\u{1F600}](?:x$|)', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 7],
+    ])
+    expect(findEngineBugs(parse('[^a-z]$', 'v')).map(bug => bug.nodes)).toEqual([
+      [2, 6],
+    ])
+    expect(findEngineBugs(parse('[^a--b]$', 'v')).map(bug => bug.nodes)).toEqual([
+      [2, 6],
+    ])
+    expect(findEngineBugs(parse('[[^a-z]]$', 'v')).map(bug => bug.nodes)).toEqual([
+      [2, 3, 7],
+    ])
+  })
+
+  it('reports every anchor a trailing group ends with', () => {
+    expect(findEngineBugs(parse('[\\u{1F600}](?:a$|b$)', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 7, 10],
+    ])
+    expect(findEngineBugs(parse('[\\u{1F600}](?:a$|b$)$', 'u')).map(bug => bug.nodes)).toEqual([
+      [2, 11],
+    ])
+  })
+
   it('is not reported without an astral member, without an end anchor or outside unicode mode', () => {
     expect(findEngineBugs(parse('[a-z]$', 'u'))).toEqual([])
     expect(findEngineBugs(parse('[\\u{1F600}]', 'u'))).toEqual([])
     expect(findEngineBugs(parse('[\\u{1F600}]$'))).toEqual([])
+    expect(findEngineBugs(parse('[\\d]$', 'u'))).toEqual([])
+    expect(findEngineBugs(parse('[a--b]$', 'v'))).toEqual([])
+    expect(findEngineBugs(parse('.$', 'u'))).toEqual([])
+    expect(findEngineBugs(parse('\\S$', 'u'))).toEqual([])
+    expect(findEngineBugs(parse('\\P{L}$', 'u'))).toEqual([])
+    expect(findEngineBugs(parse('[^]$', 'u'))).toEqual([])
+    expect(findEngineBugs(parse('[\\u{1F600}](?:x|y)', 'u'))).toEqual([])
   })
 })
 
@@ -130,10 +188,24 @@ describe('the lazy quantifier before an assertion', () => {
     ])
   })
 
+  it('reports an assertion inside a later group or after the group around the quantifier', () => {
+    expect(findEngineBugs(parse('[^]*?(?:x^)|')).map(bug => bug.nodes)).toEqual([
+      [2, 7],
+    ])
+    expect(findEngineBugs(parse('(?:[^]*?x)^|')).map(bug => bug.nodes)).toEqual([
+      [4, 7],
+    ])
+    expect(findEngineBugs(parse('[^]*?x(?:^)|')).map(bug => bug.nodes)).toEqual([
+      [2, 7],
+    ])
+  })
+
   it('is not reported for a greedy or bounded quantifier, or without an assertion after it', () => {
     expect(findEngineBugs(parse('[^]*x^|'))).toEqual([])
     expect(findEngineBugs(parse('[^]{0,5}?x^|'))).toEqual([])
     expect(findEngineBugs(parse('[^]*?x'))).toEqual([])
+    expect(findEngineBugs(parse('[^]*?x|^'))).toEqual([])
+    expect(findEngineBugs(parse('^(?:a*?b)'))).toEqual([])
   })
 })
 
