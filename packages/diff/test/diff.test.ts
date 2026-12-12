@@ -79,6 +79,10 @@ describe('unicode properties', () => {
     expect(diff(parse('\\p{Lu}', 'u'), parse('\\p{L}', 'u')).kind).toBe('different')
   })
 
+  it('matches the surrogate block exactly', () => {
+    expect(compare('\\p{Cs}', '[\\uD800-\\uDFFF]', 'u', 'u')).toEqual({ kind: 'equivalent' })
+  })
+
   it('reads `i` as simple case folding, so U+0130 stays in `Lu` alone', () => {
     expect(compare('\\p{Lu}', '\\p{Ll}', 'iu', 'iu')).toEqual({ kind: 'different', text: 'İ', matchedBy: 'before' })
   })

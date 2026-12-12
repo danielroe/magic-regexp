@@ -1,9 +1,9 @@
 import type { Interval, IntervalSet } from './intervals'
 
-import { at } from './intervals'
+import { at, merge } from './intervals'
 
-/** Every code point, in order, as one string. */
-let universe: string | null = null
+/** Each scanned range, as the string that holds it, the code point it starts at, and the units each of its code points takes. */
+let ranges: [string, number, number][] | null = null
 
 const properties = new Map<string, IntervalSet>()
 
@@ -20,32 +20,55 @@ export function propertyIntervals(escape: string, unicodeSets: boolean, ignoreCa
   const cached = properties.get(cache)
   if (cached)
     return cached
-  const regexp = new RegExp(`(?:${escape})+`, `g${flags}`)
-  const text = allCodePoints()
+  const runs = new RegExp(`(?:${escape})+`, `g${flags}`)
+  const one = new RegExp(`^(?:${escape})$`, flags)
   const intervals: Interval[] = []
-  for (let match = regexp.exec(text); match; match = regexp.exec(text))
-    intervals.push(at(match[0].codePointAt(0) as number, lastCodePoint(match[0])))
-  properties.set(cache, intervals)
-  return intervals
-}
-
-function allCodePoints(): string {
-  if (universe === null) {
-    const chunks: string[] = []
-    for (let start = 0; start <= 0x10FFFF; start += 0x1000) {
-      const chunk: number[] = []
-      for (let codePoint = start; codePoint < Math.min(start + 0x1000, 0x110000); codePoint++)
-        chunk.push(codePoint)
-      chunks.push(String.fromCodePoint(...chunk))
-    }
-    universe = chunks.join('')
+  for (const [text, base, units] of universes()) {
+    for (let match = runs.exec(text); match; match = runs.exec(text))
+      intervals.push(at(base + match.index / units, base + (match.index + match[0].length) / units - 1))
   }
-  return universe
+  for (let unit = 0xD800; unit <= 0xDFFF; unit++) {
+    if (one.test(String.fromCodePoint(unit)))
+      intervals.push(at(unit))
+  }
+  const set = merge(intervals)
+  properties.set(cache, set)
+  return set
 }
 
-function lastCodePoint(text: string): number {
-  const unit = text.charCodeAt(text.length - 1)
-  return unit >= 0xDC00 && unit <= 0xDFFF && text.length > 1
-    ? 0x10000 + (text.charCodeAt(text.length - 2) - 0xD800) * 0x400 + (unit - 0xDC00)
-    : unit
+/**
+ * The ranges to scan, leaving the surrogate block out of them: a lone surrogate would pair with the code point next to it, and
+ * the scan would see one character where there are two.
+ */
+function universes(): [string, number, number][] {
+  ranges ??= [
+    [
+      codePoints(0, 0xD7FF),
+      0,
+      1,
+    ],
+    [
+      codePoints(0xE000, 0xFFFF),
+      0xE000,
+      1,
+    ],
+    [
+      codePoints(0x10000, 0x10FFFF),
+      0x10000,
+      2,
+    ],
+  ]
+  return ranges
+}
+
+/** Every code point of the range, in order, as one string. */
+function codePoints(lo: number, hi: number): string {
+  const chunks: string[] = []
+  for (let start = lo; start <= hi; start += 0x1000) {
+    const chunk: number[] = []
+    for (let codePoint = start; codePoint < Math.min(start + 0x1000, hi + 1); codePoint++)
+      chunk.push(codePoint)
+    chunks.push(String.fromCodePoint(...chunk))
+  }
+  return chunks.join('')
 }

@@ -238,11 +238,11 @@ describe('folding', () => {
 })
 
 describe('a unicode property', () => {
-  function allCodePoints(): string {
+  function codePoints(lo: number, hi: number): string {
     const chunks: string[] = []
-    for (let start = 0; start <= 0x10FFFF; start += 0x1000) {
+    for (let start = lo; start <= hi; start += 0x1000) {
       const chunk: number[] = []
-      for (let codePoint = start; codePoint < Math.min(start + 0x1000, 0x110000); codePoint++)
+      for (let codePoint = start; codePoint < Math.min(start + 0x1000, hi + 1); codePoint++)
         chunk.push(codePoint)
       chunks.push(String.fromCodePoint(...chunk))
     }
@@ -251,15 +251,29 @@ describe('a unicode property', () => {
 
   /** The intervals a property matches, one code point at a time, the slow way the diff's scan is measured against. */
   function perCodePoint(source: string, flags: string): [number, number][] {
-    const text = allCodePoints()
     const regexp = new RegExp(source, `${flags}y`)
+    const single = new RegExp(`^(?:${source})$`, flags)
+    const matched: number[] = []
+    for (const [lo, hi] of [
+      [0, 0xD7FF],
+      [0xE000, 0xFFFF],
+      [0x10000, 0x10FFFF],
+    ] as const) {
+      const text = codePoints(lo, hi)
+      for (let codePoint = lo; codePoint <= hi; codePoint++) {
+        regexp.lastIndex = codePoint < 0x10000
+          ? codePoint - lo
+          : 2 * (codePoint - 0x10000)
+        if (regexp.test(text))
+          matched.push(codePoint)
+      }
+    }
+    for (let unit = 0xD800; unit <= 0xDFFF; unit++) {
+      if (single.test(String.fromCodePoint(unit)))
+        matched.push(unit)
+    }
     const out: [number, number][] = []
-    for (let codePoint = 0; codePoint <= 0x10FFFF; codePoint++) {
-      regexp.lastIndex = codePoint < 0x10000
-        ? codePoint
-        : 0x10000 + 2 * (codePoint - 0x10000)
-      if (!regexp.test(text))
-        continue
+    for (const codePoint of matched.sort((a, b) => a - b)) {
       const last = out[out.length - 1]
       if (last && last[1] + 1 === codePoint)
         last[1] = codePoint
@@ -274,9 +288,23 @@ describe('a unicode property', () => {
   }
 
   it('scans every code point in one pass, with the intervals a per-code-point scan finds', () => {
-    for (const escape of ['\\p{Lu}', '\\p{White_Space}', '\\p{Script=Greek}'])
+    for (const escape of [
+      '\\p{Lu}',
+      '\\p{White_Space}',
+      '\\p{Script=Greek}',
+      '\\p{Cs}',
+    ])
       expect(intervalsOf(propertyIntervals(escape, false, false))).toEqual(perCodePoint(escape, 'u'))
   }, 120_000)
+
+  it('keeps the surrogate block apart from the code points around it', () => {
+    expect(intervalsOf(propertyIntervals('\\p{Cs}', false, false))).toEqual([
+      [0xD800, 0xDFFF],
+    ])
+    expect(intervalsOf(propertyIntervals('\\p{Any}', false, false))).toEqual([
+      [0, 0x10FFFF],
+    ])
+  })
 
   it('reads the escape as written, with the `i` flag it was given', () => {
     expect(intervalsOf(propertyIntervals('\\P{Lu}', false, true))).toEqual(perCodePoint('\\P{Lu}', 'iu'))
