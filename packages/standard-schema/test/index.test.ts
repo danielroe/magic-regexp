@@ -148,6 +148,17 @@ describe('toStandardSchema', () => {
     expect(flagsOf(legacy, 'a')).toBe('')
   })
 
+  it('keeps an operator outside a class as literal text', () => {
+    const literals = toStandardSchema(raw('[a]&&[b].'))
+    expect(validate(literals, 'a&&bx')).toEqual({ value: 'a&&bx' })
+    expect(validate(literals, 'a&&b😀')).toHaveProperty('issues')
+    expect(flagsOf(literals, 'a&&b😀')).toBe('')
+
+    const leading = toStandardSchema(raw(']&&[a]'))
+    expect(validate(leading, ']&&a')).toEqual({ value: ']&&a' })
+    expect(flagsOf(leading, 'nope')).toBe('')
+  })
+
   it('keeps doubled punctuation inside a legacy class', () => {
     const ampersand = toStandardSchema(raw('[&&]'))
     expect(validate(ampersand, '&')).toEqual({ value: '&' })

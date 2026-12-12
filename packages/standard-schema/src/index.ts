@@ -15,8 +15,7 @@ const ESCAPE_FLAG: Record<string, Flag | undefined> = { p: 'u', P: 'u', q: 'v' }
  * nothing, and a class left unclosed, which `v` cannot read, keeps the pattern legacy.
  */
 function neededFlags(source: string): Flag[] {
-  // An operator between two classes is the only form `magic-regexp` emits for a set expression.
-  let sets = source.includes(']&&[') || source.includes(']--[')
+  let sets = false
   let classes = 0
   let nested = false
   let property = false
@@ -36,6 +35,10 @@ function neededFlags(source: string): Flag[] {
     }
     else if (char === ']') {
       classes = Math.max(0, classes - 1)
+    }
+    else if (classes > 0 && (char === '-' || char === '&') && source[index + 1] === char && source[index - 1] === ']') {
+      // An operator between two classes inside a class is the only form `magic-regexp` emits for a set expression.
+      sets = true
     }
   }
   if (sets || (nested && classes === 0)) {
