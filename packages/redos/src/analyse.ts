@@ -180,7 +180,7 @@ function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, cand
   const { attack, short: shortRepeats, long: longRepeats } = planned
   const shortSearch = searchSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
   const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)
-  if (!long.aborted && long.steps < shortSearch.steps * LONG_RATIO)
+  if (shortSearch.aborted || (!long.aborted && long.steps < shortSearch.steps * LONG_RATIO))
     return null
 
   const attempt = classifyGrowth(

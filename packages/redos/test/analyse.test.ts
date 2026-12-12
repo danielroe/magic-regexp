@@ -390,6 +390,10 @@ describe('options', () => {
     expect(analyse(parse('(?=(?:a?){1000000})a+'))).toEqual({ unsafe: false })
   })
 
+  it('says nothing when the short attack alone runs out of budget', () => {
+    expect(analyse(parse('.*.*=.*'), { maxSteps: 238 })).toEqual({ unsafe: false })
+  })
+
   it('says nothing when the step budget is too small to tell', () => {
     expect(analyse(parse('(a+)+b'), { maxSteps: 200 })).toEqual({ unsafe: false })
   })

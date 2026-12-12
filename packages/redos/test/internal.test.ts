@@ -2,6 +2,7 @@ import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { CharSet } from '../src/charset'
 
+import type { Measurement } from '../src/probe'
 import { compile, parse } from '@magic-regexp/engine'
 import { describe, expect, it } from 'vitest'
 import { attackSuffixes, attackText, prefixFor } from '../src/attack'
@@ -576,6 +577,14 @@ describe('probe', () => {
 
   it('reads nothing from a probe that runs out of budget at its smallest count', () => {
     expect(classifyGrowth(() => ({ steps: 200_001, aborted: true }), 200_000)).toBeNull()
+    const stopsAfterBaseline = (repeats: number): Measurement => ({
+      steps: repeats > 0
+        ? 201
+        : 1,
+      aborted: repeats > 0,
+    })
+    expect(classifyGrowth(stopsAfterBaseline, 200)).toBeNull()
+    expect(classifyGrowth(repeats => ({ steps: repeats ** 4, aborted: repeats > 2 }), 200)).toBeNull()
   })
 
   it('reads a probe that runs out of budget after one comparison', () => {
