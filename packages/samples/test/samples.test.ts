@@ -265,6 +265,23 @@ describe('the reasons and the nodes', () => {
     ])
   })
 
+  it('ignores a failure the match suffers too', { timeout: 30_000 }, () => {
+    const miss = samples(parse('(?!)|ab')).nearMisses.find(miss => miss.text === 'b')
+    expect(miss).toEqual({
+      text: 'b',
+      reason: 'one letter short',
+      nodes: [5],
+    })
+  })
+
+  it('names the atom that broke rather than the end of a repeat', { timeout: 30_000 }, () => {
+    expect(samples(parse('^a*b$')).nearMisses.find(miss => miss.text === 'a')?.nodes).toEqual([5])
+  })
+
+  it('names the character an edit removed inside an optional group', { timeout: 30_000 }, () => {
+    expect(samples(parse('^(?:ab)?c$')).nearMisses.find(miss => miss.text === 'bc')?.nodes).toEqual([6])
+  })
+
   it('does not claim an alternative the match does not take', { timeout: 30_000 }, () => {
     const farther = samples(parse('(?:a|ab)')).matches.find(match => match.text === 'ab')
     expect(farther?.reason).toBe('matches the whole pattern')

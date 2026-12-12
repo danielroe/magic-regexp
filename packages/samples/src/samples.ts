@@ -137,7 +137,7 @@ function findNearMisses(program: Program, matches: readonly Sample[], limit: num
         continue
       seen.add(text)
       attempts++
-      const verdict = verify(program, text, BUDGET, edit.at, exercised)
+      const verdict = verify(program, text, BUDGET, edit.at, exercised, match.text.slice(edit.at, edit.at + edit.size))
       if (verdict.matched || verdict.aborted)
         continue
       kept++
