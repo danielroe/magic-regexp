@@ -225,6 +225,15 @@ describe('the reasons and the nodes', () => {
     ])
   })
 
+  it('ignores a failure the match suffers too', { timeout: 30_000 }, () => {
+    const miss = samples(parse('(?!)|ab')).nearMisses.find(miss => miss.text === 'b')
+    expect(miss).toEqual({
+      text: 'b',
+      reason: 'one letter short',
+      nodes: [5],
+    })
+  })
+
   it('names a replacement of two characters', { timeout: 30_000 }, () => {
     const reasons = samples(parse('a?b+')).nearMisses.map(miss => miss.reason)
     expect(reasons).toEqual([

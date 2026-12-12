@@ -118,6 +118,7 @@ function findNearMisses(program: Program, matches: readonly Sample[], limit: num
   let attempts = 0
   for (const [index, match] of matches.entries()) {
     const list = edits(match.text, rng)
+    const exercised = new Set(match.nodes)
     const from = index * STEP % list.length
     let kept = 0
     for (let step = 0; step < list.length && kept < PER_MATCH && attempts < MAX_ATTEMPTS; step++) {
@@ -127,7 +128,7 @@ function findNearMisses(program: Program, matches: readonly Sample[], limit: num
         continue
       seen.add(text)
       attempts++
-      const verdict = verify(program, text, BUDGET, edit.at)
+      const verdict = verify(program, text, BUDGET, edit.at, exercised)
       if (verdict.matched || verdict.aborted)
         continue
       kept++

@@ -13,17 +13,26 @@ export interface Verdict {
 
 /**
  * Runs one `RegExp.prototype.test` shaped call under a step budget, so that a pattern that backtracks too far is reported
- * rather than waited for.
+ * rather than waited for. A failure of a node in `exercised` is preferred over one of a node outside it, since the latter
+ * had failed before the text was edited too.
  */
-export function verify(program: Program, text: string, budget: number, at = 0): Verdict {
+export function verify(program: Program, text: string, budget: number, at = 0, exercised?: ReadonlySet<number>): Verdict {
   let broke = 0
   let closest = Infinity
+  let nearest = 0
+  let fallback = Infinity
   const result = exec(program, text, {
     maxSteps: budget,
     sink: (_index, kind, node, pos) => {
       if (kind !== EventKind.fail)
         return
       const gap = Math.abs(pos - at)
+      if (gap < fallback) {
+        fallback = gap
+        nearest = node
+      }
+      if (exercised !== undefined && !exercised.has(node))
+        return
       if (gap < closest) {
         closest = gap
         broke = node
@@ -33,6 +42,8 @@ export function verify(program: Program, text: string, budget: number, at = 0): 
   return {
     matched: result.status === 'match',
     aborted: result.status === 'aborted',
-    broke,
+    broke: broke === 0
+      ? nearest
+      : broke,
   }
 }
