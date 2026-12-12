@@ -2,7 +2,7 @@
 export interface RedosOptions {
   /** Events one probe may emit before the interpreter stops it. Defaults to `200000`. */
   maxSteps?: number
-  /** Longest attack string to build, in UTF-16 code units. Defaults to `64`. */
+  /** Longest attack string a report carries, in UTF-16 code units. Defaults to `64`. */
   maxLength?: number
 }
 

@@ -64,7 +64,7 @@ miss: `(?=a+b)` really is quadratic, and is not reported.
 | option | default | |
 | --- | --- | --- |
 | `maxSteps` | `200000` | events one probe may emit before the interpreter stops it |
-| `maxLength` | `64` | longest attack string to build, in UTF-16 code units |
+| `maxLength` | `64` | longest attack string a report carries, in UTF-16 code units |
 
 ## API
 
