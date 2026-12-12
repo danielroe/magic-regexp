@@ -235,14 +235,7 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
         ? not(inner)
         : inner
     }
-    let result: SetNode | null = null
-    for (const element of node.elements) {
-      const one = elementSet(element)
-      result = result
-        ? or(result, one)
-        : one
-    }
-    const combined = result ?? leaf([], false)
+    const combined = orAll(node.elements.map(element => elementSet(element))) ?? leaf([], false)
     return node.negate
       ? not(combined)
       : combined
@@ -273,6 +266,23 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
     }
     return classSet(node)
   }
+}
+
+/** One node for the union of all of them, paired up so that a long class does not make a tree as deep as its source. */
+function orAll(nodes: readonly SetNode[]): SetNode | null {
+  if (nodes.length === 0)
+    return null
+  let layer = [...nodes]
+  while (layer.length > 1) {
+    const next: SetNode[] = []
+    for (let index = 0; index < layer.length; index += 2) {
+      next.push(index + 1 < layer.length
+        ? or(layer[index], layer[index + 1])
+        : layer[index])
+    }
+    layer = next
+  }
+  return layer[0]
 }
 
 class Builder {

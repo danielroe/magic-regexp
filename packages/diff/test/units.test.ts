@@ -364,6 +364,14 @@ describe('classes', () => {
     expect(diff(parse('[^a--a]', 'v'), parse('[\\s\\S]', 'v'))).toEqual({ kind: 'equivalent' })
   })
 
+  it('reads a class with thousands of elements', () => {
+    expect(diff(parse(`[${'a'.repeat(20000)}]`), parse('b'))).toEqual({
+      kind: 'different',
+      text: 'a',
+      matchedBy: 'before',
+    })
+  })
+
   it('reads the escapes that stand for a class', () => {
     expect(diff(parse('\\d'), parse('[0-9]'))).toEqual({ kind: 'equivalent' })
     expect(diff(parse('\\s'), parse(String.raw`[\t\n\v\f\r \u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]`))).toEqual({ kind: 'equivalent' })
