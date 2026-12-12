@@ -320,8 +320,13 @@ describe('analyse', () => {
     expect(analyse(parse('a+b', 'y'))).toEqual({ unsafe: false })
   })
 
-  it('reports nothing it cannot quote', () => {
-    expect(analyse(parse('`+b'))).toEqual({ unsafe: false })
+  it('reports a part it cannot quote without quoting it', () => {
+    const report = analyse(parse('`+b'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.cause).toBe('retries')
+    expect(report.node).toBe(2)
+    expect(report.reason).toBe('This part of the pattern is tried again from every later position, so a run of the characters it repeats with nothing the rest of the pattern accepts after it takes about four times as long each time it doubles.')
   })
 
   it('is deterministic', () => {

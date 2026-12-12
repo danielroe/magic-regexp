@@ -665,6 +665,16 @@ describe('reason', () => {
     })).toBe('`.*.*` is tried again from every later position, and one attempt at a run of `.` with no `b` after it already grows faster than the run, so the whole call takes about eight times as long each time it doubles.')
   })
 
+  it('names no part of the source when a part holds a backtick', () => {
+    expect(buildReason({
+      ...base,
+      kind: 'nested',
+      trigger: '(`+)+',
+      pump: '`+',
+      growth: { growth: 'exponential' },
+    })).toBe('This part of the pattern repeats a repeat, so the work for a run of the characters it repeats with nothing the rest of the pattern accepts after it roughly doubles the work with each extra character.')
+  })
+
   it('describes each kind of repeat', () => {
     expect(buildReason({
       ...base,

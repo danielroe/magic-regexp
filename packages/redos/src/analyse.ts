@@ -208,9 +208,6 @@ function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, cand
     : followingLiteral(candidate.quantifier, parsed, facts)
   const trigger = parsed.source.slice(candidate.from, candidate.to)
   const pump = parsed.source.slice(attack.pumpNode.start, attack.pumpNode.end)
-  // The reason puts each part between backticks, and a part that carries one of its own cannot be quoted that way.
-  if ([trigger, pump, follow].some(part => part?.includes('`')))
-    return null
   return {
     unsafe: true,
     reason: buildReason({

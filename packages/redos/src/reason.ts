@@ -35,12 +35,24 @@ function perDoubling(growth: Growth): string {
     : `takes about ${doubling(growth.degree)} times as long each time it doubles`
 }
 
-/** One sentence that names the responsible part of the pattern and what a run of the pump costs. */
+function runOf(input: ReasonInput): string {
+  if (input.follow)
+    return `a run of \`${input.pump}\` with no \`${input.follow}\` after it`
+  return `a run of \`${input.pump}\` with nothing the rest of the pattern accepts after it`
+}
+
+/**
+ * One sentence that names the responsible part of the pattern and what a run of the pump costs.
+ * A part that holds a backtick cannot be quoted, so the sentence then names no part of the source.
+ */
 export function buildReason(input: ReasonInput): string {
-  const trigger = `\`${input.trigger}\``
-  const run = input.follow
-    ? `a run of \`${input.pump}\` with no \`${input.follow}\` after it`
-    : `a run of \`${input.pump}\` with nothing the rest of the pattern accepts after it`
+  const quotable = ![input.trigger, input.pump, input.follow].some(part => part?.includes('`'))
+  const trigger = quotable
+    ? `\`${input.trigger}\``
+    : 'This part of the pattern'
+  const run = quotable
+    ? runOf(input)
+    : 'a run of the characters it repeats with nothing the rest of the pattern accepts after it'
 
   if (input.kind === 'retries') {
     return input.cause === 'retries'
