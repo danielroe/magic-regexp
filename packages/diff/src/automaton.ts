@@ -98,10 +98,20 @@ export function reasonFor(node: AST.Node): string | null {
   return null
 }
 
+/** The deepest nesting the traversals below can walk without exhausting the stack. */
+const MAX_DEPTH = 1000
+
 /** Why the diff cannot compare the pattern at all, or `null` when it can. */
 export function unsupportedReason(parsed: ParsedRegExp): string | null {
   const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
+  const depths = new Map<AST.Node, number>()
+  let deepest = 0
   for (const node of parsed.nodes) {
+    const depth = node.type === 'Pattern'
+      ? 0
+      : (depths.get(node.parent as AST.Node) as number) + 1
+    depths.set(node, depth)
+    deepest = Math.max(deepest, depth)
     if (unicode && node.type === 'Assertion' && node.kind === 'word')
       return 'word boundaries in unicode mode are outside what the diff can compare'
     if (node.type === 'ClassStringDisjunction' && parsed.flagsAt(node).ignoreCase)
@@ -110,7 +120,9 @@ export function unsupportedReason(parsed: ParsedRegExp): string | null {
     if (reason)
       return reason
   }
-  return null
+  return deepest > MAX_DEPTH
+    ? 'the patterns are too large to compare'
+    : null
 }
 
 /**

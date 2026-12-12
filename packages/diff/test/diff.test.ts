@@ -159,6 +159,13 @@ describe('syntax the comparison cannot model', () => {
       expect(diff(parse('a'), parse('b'), { maxStates })).toEqual({ kind: 'unknown', reason: 'the patterns are too large to compare' })
   })
 
+  it('refuses a set expression nested deeper than it can walk', () => {
+    expect(diff(parse(`[a${'&&a'.repeat(2000)}]`, 'v'), parse('a', 'v'))).toEqual({
+      kind: 'unknown',
+      reason: 'the patterns are too large to compare',
+    })
+  })
+
   it('refuses classes that split the surrogate range', () => {
     const reason = 'classes that tell lone surrogate code units apart are outside what the diff can compare'
     expect(compare('[\\uD800-\\uD801]', '.', '', 'u')).toEqual({ kind: 'unknown', reason })
