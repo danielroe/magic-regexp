@@ -108,10 +108,11 @@ function lazyQuantifierIds(parsed: ParsedRegExp): number[] {
     if (node.type !== 'Assertion')
       continue
     const alternative = topLevelAlternative(node)
-    assertions.set(alternative, [
-      ...(assertions.get(alternative) ?? []),
-      node,
-    ])
+    const collected = assertions.get(alternative)
+    if (collected)
+      collected.push(node)
+    else
+      assertions.set(alternative, [node])
   }
 
   const ids: number[] = []
