@@ -1,0 +1,16 @@
+{
+  "name": "@magic-regexp/redos",
+  "type": "module",
+  "private": true,
+  "description": "ReDoS detection for regular expressions, with attack strings and step counts from the tracing interpreter",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*"
+  }
+}

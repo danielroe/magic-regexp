@@ -374,6 +374,19 @@ importers:
         specifier: workspace:*
         version: link:../regexp-arbitrary
 
+  packages/redos:
+    dependencies:
+      '@eslint-community/regexpp':
+        specifier: 4.12.4
+        version: 4.12.4
+      '@magic-regexp/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@magic-regexp/regexp-arbitrary':
+        specifier: workspace:*
+        version: link:../regexp-arbitrary
+
   packages/regexp-arbitrary:
     dependencies:
       '@eslint-community/regexpp':
