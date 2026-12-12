@@ -41,11 +41,11 @@ export function prefixFor(target: AST.Node, facts: FactsApi, avoid: ReadonlySet<
       if (text.length > MAX_PREFIX)
         return null
     }
-    else if (parent.type === 'Quantifier') {
+    else if (parent.type === 'Quantifier' && parent.min > 1) {
       const part = facts.shortest(parent.element, avoid)
       if (!part)
         return null
-      if (text.length + part.length * Math.max(parent.min - 1, 0) > MAX_PREFIX)
+      if (text.length + part.length * (parent.min - 1) > MAX_PREFIX)
         return null
       if (part.length) {
         for (let count = 0; count < parent.min - 1; count++)

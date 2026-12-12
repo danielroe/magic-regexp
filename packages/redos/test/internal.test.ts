@@ -474,6 +474,16 @@ describe('attack', () => {
     expect(prefixFor(quantifiers[1]!, facts, nothing)).toBe('a')
   })
 
+  it('samples an enclosing body only when an earlier iteration is required', () => {
+    const optional = parse('(?:(a+)+b{100})?c')
+    const optionalQuantifiers = optional.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(optionalQuantifiers[1]!, createFacts(optional), nothing)).toBe('')
+
+    const repeated = parse('(?:[\\uD800](a+)+){2}')
+    const repeatedQuantifiers = repeated.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(repeatedQuantifiers[1]!, createFacts(repeated), nothing)).toBeNull()
+  })
+
   it('skips enclosing iterations that add nothing to the prefix', () => {
     const parsed = parse('(?:(?:)|(a+)+){1000000000}')
     const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
