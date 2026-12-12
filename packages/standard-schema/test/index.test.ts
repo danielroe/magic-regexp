@@ -148,6 +148,19 @@ describe('toStandardSchema', () => {
     expect(flagsOf(legacy, 'a')).toBe('')
   })
 
+  it('keeps doubled punctuation inside a legacy class', () => {
+    const ampersand = toStandardSchema(raw('[&&]'))
+    expect(validate(ampersand, '&')).toEqual({ value: '&' })
+    expect(flagsOf(ampersand, 'a')).toBe('')
+
+    const dashes = toStandardSchema(raw('[--a]'))
+    expect(validate(dashes, '-')).toEqual({ value: '-' })
+    expect(validate(dashes, 'a')).toEqual({ value: 'a' })
+    expect(validate(dashes, '&')).toHaveProperty('issues')
+
+    expect(() => toStandardSchema(raw('[a--b]'))).toThrow()
+  })
+
   it('keeps a Unicode property next to a legacy class', () => {
     const mixed = toStandardSchema(exactly(unicodeProperty('Letter'), raw('[[]')))
     expect(validate(mixed, 'a[')).toEqual({ value: 'a[' })

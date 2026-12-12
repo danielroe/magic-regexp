@@ -11,12 +11,13 @@ const ESCAPE_FLAG: Record<string, Flag | undefined> = { p: 'u', P: 'u', q: 'v' }
 /**
  * The flags the pattern needs: `v` for set syntax (`\q{...}`, an operator between classes, or a
  * balanced class inside a class), `u` for a Unicode property, and none otherwise. Escapes are skipped
- * and classes counted, so text that only looks like set notation (`a--b`, `[\[]`) adds nothing, and
- * a class left unclosed, which `v` cannot read, keeps the pattern legacy.
+ * and classes counted, so text that only looks like set notation (`a--b`, `[\[]`, `[&&]`) adds
+ * nothing, and a class left unclosed, which `v` cannot read, keeps the pattern legacy.
  */
 function neededFlags(source: string): Flag[] {
+  // An operator between two classes is the only form `magic-regexp` emits for a set expression.
+  let sets = source.includes(']&&[') || source.includes(']--[')
   let classes = 0
-  let sets = false
   let nested = false
   let property = false
   for (let index = 0; index < source.length; index++) {
@@ -35,9 +36,6 @@ function neededFlags(source: string): Flag[] {
     }
     else if (char === ']') {
       classes = Math.max(0, classes - 1)
-    }
-    else if (classes > 0 && (char === '-' || char === '&') && source[index + 1] === char) {
-      sets = true
     }
   }
   if (sets || (nested && classes === 0)) {
