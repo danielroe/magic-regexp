@@ -67,10 +67,9 @@ function decompose(point: number): number[] {
 
 /** The most readable code point in the interval: one a pattern writes, then printable ASCII, then anything. */
 function choose(lo: number, hi: number, literals: readonly number[]): number {
-  for (const value of literals) {
-    if (value >= lo && value <= hi)
-      return value
-  }
+  const written = lowerBound(literals, lo)
+  if (written < literals.length && literals[written] <= hi)
+    return literals[written]
   const ascii = firstWithin(lo, hi, printable.low, printable.high)
   if (ascii >= 0)
     return ascii
@@ -89,9 +88,23 @@ function firstWithin(lo: number, hi: number, low: number, high: number): number 
     : Math.max(lo, low)
 }
 
+/** The first index of the sorted values whose value is not below `value`. */
+function lowerBound(values: readonly number[], value: number): number {
+  let low = 0
+  let high = values.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (values[middle] < value)
+      low = middle + 1
+    else
+      high = middle
+  }
+  return low
+}
+
 function ranking(point: number, literals: readonly number[]): number {
-  const written = literals.indexOf(point)
-  if (written >= 0)
+  const written = lowerBound(literals, point)
+  if (written < literals.length && literals[written] === point)
     return written
   if (point >= printable.low && point <= printable.high)
     return literals.length + point - printable.low

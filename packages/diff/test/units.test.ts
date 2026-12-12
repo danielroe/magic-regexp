@@ -364,6 +364,17 @@ describe('classes', () => {
     expect(diff(parse('[^a--a]', 'v'), parse('[\\s\\S]', 'v'))).toEqual({ kind: 'equivalent' })
   })
 
+  it('reads a class string with thousands of alternatives', () => {
+    const alternatives = Array.from({ length: 5000 }, (_, index) => `\\q{\\u{${(0x10000 + 2 * index).toString(16)}}}`).join('')
+    const start = performance.now()
+    expect(diff(parse(`[${alternatives}]`, 'v'), parse(String.raw`\u{10000}`, 'v'))).toEqual({
+      kind: 'different',
+      text: '𐀂',
+      matchedBy: 'before',
+    })
+    expect(performance.now() - start).toBeLessThan(500)
+  })
+
   it('reads a class with thousands of elements', () => {
     expect(diff(parse(`[${'a'.repeat(20000)}]`), parse('b'))).toEqual({
       kind: 'different',
