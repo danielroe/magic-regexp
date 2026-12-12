@@ -1,4 +1,5 @@
 import type { AST } from '@eslint-community/regexpp'
+import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { CharSet } from './charset'
 import type { FactsApi } from './facts'
 
@@ -6,7 +7,7 @@ import { childNodes } from '@magic-regexp/engine'
 import { intersect, isEmpty, noChar, union } from './charset'
 
 /** Why a quantifier is worth a probe. */
-export type CandidateKind = 'nested' | 'alternation' | 'sequence'
+export type CandidateKind = 'nested' | 'alternation' | 'sequence' | 'retries'
 
 /** A set a pump character can come from, and the node to quote when the set is used. */
 export interface PumpSource {
@@ -201,4 +202,64 @@ export function findCandidates(parsed: { nodes: readonly AST.Node[] }, facts: Fa
     })
   }
   return found.slice(0, limit)
+}
+
+/**
+ * Whether every attempt at the quantifier starts at offset 0, so retrying from a later position costs nothing.
+ */
+function startsAnchored(node: AST.Node, parsed: ParsedRegExp): boolean {
+  let anchored = false
+  for (let current: AST.Node | null | undefined = node; current && current.type !== 'Pattern'; current = current.parent) {
+    if (current.type !== 'Alternative')
+      continue
+    const first = current.elements[0]
+    if (first?.type === 'Assertion' && first.kind === 'start' && !parsed.flagsAt(first).multiline)
+      anchored = true
+  }
+  return anchored
+}
+
+function insideLookaround(node: AST.Node): boolean {
+  for (let current: AST.Node | null | undefined = node.parent; current && current.type !== 'Pattern'; current = current.parent) {
+    if (current.type === 'Assertion' && (current.kind === 'lookahead' || current.kind === 'lookbehind'))
+      return true
+  }
+  return false
+}
+
+/**
+ * Unbounded quantifiers whose run every attempt has to scan, so a failing search repeats it from each later position.
+ *
+ * A sticky search only tries `lastIndex`. The interpreter decides whether the repetition costs anything: a run the rest of
+ * the pattern accepts ends the search at the first attempt.
+ */
+export function findRetriesCandidates(
+  parsed: ParsedRegExp,
+  facts: FactsApi,
+  limit = 8,
+): Candidate[] {
+  if (parsed.flags.sticky)
+    return []
+  const found: Candidate[] = []
+  for (const node of parsed.nodes) {
+    if (found.length >= limit)
+      break
+    if (!isUnbounded(node) || facts.of(node.element).maxLength === 0)
+      continue
+    if (insideLookaround(node) || startsAnchored(node, parsed))
+      continue
+    found.push({
+      kind: 'retries',
+      quantifier: node,
+      from: node.start,
+      to: node.end,
+      pumps: [
+        {
+          set: facts.consumed(node.element),
+          node: node.element,
+        },
+      ],
+    })
+  }
+  return found
 }
