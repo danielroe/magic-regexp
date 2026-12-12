@@ -5,7 +5,7 @@ import type { CharSet } from '../src/charset'
 import { compile, parse } from '@magic-regexp/engine'
 import { describe, expect, it } from 'vitest'
 import { attackSuffixes, attackText, prefixFor } from '../src/attack'
-import { findCandidates } from '../src/candidates'
+import { findCandidates, findRetriesCandidates } from '../src/candidates'
 import { anyChar, charSetOf, complement, fold, intersect, isEmpty, noChar, sampleChar, subtract, union } from '../src/charset'
 import { createFacts } from '../src/facts'
 import { analyse } from '../src/index'
@@ -229,6 +229,20 @@ describe('facts', () => {
     expect(createFacts(named).shortest(first(named, 'Backreference'), nothing)).toEqual([120])
   })
 
+  it('treats a reference to a group it sits in as empty', () => {
+    const parsed = parse('(a\\1)+b')
+    const reference = first(parsed, 'Backreference')
+    const facts = createFacts(parsed)
+    expect(facts.of(reference)).toEqual({
+      nullable: true,
+      minLength: 0,
+      maxLength: Number.POSITIVE_INFINITY,
+      first: noChar,
+    })
+    expect(facts.shortest(reference, nothing)).toEqual([])
+    expect(analyse(parsed).unsafe).toBe(true)
+  })
+
   it('has no sample for a reference no group answers', () => {
     const facts = createFacts(parse('(a)'))
     const orphan = { type: 'Backreference', ref: 9 } as unknown as AST.Backreference
@@ -355,6 +369,48 @@ describe('candidates', () => {
   it('stops at its limit', () => {
     const parsed = parse('(a+)+b'.repeat(9))
     expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(8)
+  })
+
+  it('proposes the repeats a failing search tries again', () => {
+    const parsed = parse('a+b')
+    const candidates = findRetriesCandidates(parsed, createFacts(parsed))
+    expect(candidates).toHaveLength(1)
+    expect(candidates[0]!.kind).toBe('retries')
+    expect(candidates[0]!.quantifier).toBe(parsed.nodes[2])
+  })
+
+  it('leaves a repeat alone when every attempt starts at the same offset', () => {
+    const anchored = parse('^a+b')
+    expect(findRetriesCandidates(anchored, createFacts(anchored))).toEqual([])
+    const grouped = parse('^(a+)b')
+    expect(findRetriesCandidates(grouped, createFacts(grouped))).toEqual([])
+    const multiline = parse('^a+b', 'm')
+    expect(findRetriesCandidates(multiline, createFacts(multiline))).toHaveLength(1)
+    const sticky = parse('a+b', 'y')
+    expect(findRetriesCandidates(sticky, createFacts(sticky))).toEqual([])
+  })
+
+  it('leaves a repeat inside a lookaround alone', () => {
+    const sources = [
+      '(?=a+)b',
+      '(?<=a+)b',
+      '(?!a+)b',
+      '(?<!a+)b',
+    ]
+    for (const source of sources) {
+      const parsed = parse(source)
+      expect(findRetriesCandidates(parsed, createFacts(parsed))).toEqual([])
+    }
+  })
+
+  it('leaves a zero-width repeat alone when looking for retries', () => {
+    const parsed = parse('(?=a)*b')
+    expect(findRetriesCandidates(parsed, createFacts(parsed))).toEqual([])
+  })
+
+  it('stops its retries scan at the same limit', () => {
+    const parsed = parse('a+b'.repeat(9))
+    expect(findRetriesCandidates(parsed, createFacts(parsed))).toHaveLength(8)
   })
 })
 
@@ -488,6 +544,7 @@ describe('reason', () => {
     pump: '.',
     follow: null,
     kind: 'sequence',
+    cause: 'backtracking',
   } as const
 
   it('names a square, a cube and a higher power', () => {
@@ -503,6 +560,36 @@ describe('reason', () => {
       ...base,
       growth: { growth: 'polynomial', degree: 4 },
     })).toContain('4th power')
+  })
+
+  it('describes a repeat that every attempt scans again', () => {
+    const retries = {
+      ...base,
+      cause: 'retries',
+      kind: 'retries',
+      follow: 'b',
+    } as const
+    expect(buildReason({
+      ...retries,
+      growth: { growth: 'polynomial', degree: 2 },
+    })).toBe('`.*.*` is tried again from every later position, so a run of `.` with no `b` after it takes about four times as long each time it doubles.')
+    expect(buildReason({
+      ...retries,
+      growth: { growth: 'polynomial', degree: 3 },
+    })).toContain('about eight times')
+    expect(buildReason({
+      ...retries,
+      growth: { growth: 'polynomial', degree: 4 },
+    })).toContain('about 16 times')
+    expect(buildReason({
+      ...retries,
+      growth: { growth: 'exponential' },
+    })).toContain('roughly doubles')
+    expect(buildReason({
+      ...retries,
+      cause: 'backtracking',
+      growth: { growth: 'polynomial', degree: 3 },
+    })).toBe('`.*.*` is tried again from every later position, and one attempt at a run of `.` with no `b` after it already grows faster than the run, so the whole call takes about eight times as long each time it doubles.')
   })
 
   it('describes each kind of repeat', () => {
@@ -546,6 +633,19 @@ describe('analyse internals', () => {
     if (!report.unsafe)
       throw new Error('expected an unsafe report')
     expect(report.short.text).toBe('aaaaa')
+  })
+
+  it('reports the repeat that is slow, not the first one the scan proposed', () => {
+    const nested = analyse(parse('(?:ab|ac)+d|(x+)+y'))
+    if (!nested.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(nested.cause).toBe('backtracking')
+    expect(nested.short.text).toBe('xxxx')
+
+    const sequence = analyse(parse('a+(?:ab)+a+c'))
+    if (!sequence.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(sequence.reason).toContain('`a+` is tried again')
   })
 
   it('moves past a candidate the interpreter rejects', () => {

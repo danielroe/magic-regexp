@@ -23,6 +23,7 @@ function checkReport(parsed: ParsedRegExp, report: RedosReport): void {
 
   expect(parsed.nodes[report.node]).toBeDefined()
   expect(['exponential', 'polynomial']).toContain(report.growth)
+  expect(['backtracking', 'retries']).toContain(report.cause)
   if (report.growth === 'polynomial') {
     expect(report.degree).toBeGreaterThanOrEqual(2)
   }
@@ -48,21 +49,28 @@ function checkReport(parsed: ParsedRegExp, report: RedosReport): void {
 describe('property', () => {
   it('never throws and keeps every invariant', () => {
     let unsafe = 0
+    let backtracking = 0
+    let retries = 0
     const started = performance.now()
     fc.assert(
       fc.property(regexpArbitrary(), ({ source, flags }) => {
         const parsed = parse(source, flags)
         const report = analyse(parsed)
         checkReport(parsed, report)
-        if (report.unsafe)
+        if (report.unsafe) {
           unsafe++
+          if (report.cause === 'backtracking')
+            backtracking++
+          else
+            retries++
+        }
         expect(analyse(parsed)).toEqual(report)
       }),
       { numRuns: runs, seed },
     )
     const elapsed = performance.now() - started
     // eslint-disable-next-line no-console
-    console.log(`${runs} runs in ${Math.round(elapsed)}ms (${(elapsed / runs).toFixed(2)}ms per pattern), ${unsafe} unsafe (${(100 * unsafe / runs).toFixed(1)}%)`)
+    console.log(`${runs} runs in ${Math.round(elapsed)}ms (${(elapsed / runs).toFixed(2)}ms per pattern), ${unsafe} unsafe (${(100 * unsafe / runs).toFixed(1)}%): ${backtracking} backtracking, ${retries} retries`)
   })
 
   it('never reports a pattern built to be linear', () => {
