@@ -32,7 +32,7 @@ export function missReason(text: string, edit: Edit): string {
     case 'replace':
       return edit.size === 1
         ? `${withArticle(named(edit.text))} in place of ${withArticle(named(taken))}`
-        : 'two characters swapped'
+        : `${withArticle(named(edit.text))} in place of two characters`
   }
 }
 

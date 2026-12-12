@@ -203,6 +203,17 @@ describe('the reasons and the nodes', () => {
       },
     ])
   })
+
+  it('names a replacement of two characters', { timeout: 30_000 }, () => {
+    const reasons = samples(parse('a?b+')).nearMisses.map(miss => miss.reason)
+    expect(reasons).toEqual([
+      'one letter short',
+      'two characters missing',
+      '"." in place of a letter',
+      'a letter in place of two characters',
+      'a digit in place of two characters',
+    ])
+  })
 })
 
 describe('near misses', () => {
