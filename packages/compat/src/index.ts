@@ -40,10 +40,13 @@ export function compat(parsed: ParsedRegExp, options: CompatOptions = {}): Compa
   for (const feature of Object.keys(featureSupport) as Feature[]) {
     if (!parsed.features.has(feature))
       continue
+    const support = featureSupport[feature]
     const entry: FeatureCompat = {
       feature,
       nodes: nodes.get(feature)!,
-      ...featureSupport[feature],
+      es: support.es,
+      baseline: { ...support.baseline },
+      browsers: { ...support.browsers },
     }
     features.push(entry)
     const reason = unsupportedReason(entry, target)

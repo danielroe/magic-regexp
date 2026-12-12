@@ -183,3 +183,20 @@ describe('a negated word boundary under u', () => {
     expect(compat(parse('\\B')).engineBugs).toEqual([])
   })
 })
+
+describe('repeated reports', () => {
+  it('keeps the support table out of reach of a caller', () => {
+    const target = {
+      browsers: { safari: '16.3' },
+    }
+    const first = entryFor(compat(parse('(?<=a)b'), { target }), 'lookbehind')
+    first.browsers.safari = '1'
+    first.baseline.status = 'limited'
+    const second = entryFor(compat(parse('(?<=a)b'), { target }), 'lookbehind')
+    expect(second.browsers.safari).toBe('16.4')
+    expect(second.baseline.status).toBe('widely')
+    expect(compat(parse('(?<=a)b'), { target }).unsupported.map(entry => entry.reason)).toEqual([
+      'Lookbehind needs Safari 16.4 or later.',
+    ])
+  })
+})
