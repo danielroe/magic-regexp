@@ -1,4 +1,4 @@
-import type { ParsedRegExp, Program } from '@magic-regexp/engine'
+import type { Program } from '@magic-regexp/engine'
 
 import { EventKind, exec, FAIL_OPTIONAL } from '@magic-regexp/engine'
 
@@ -32,7 +32,7 @@ export function verify(program: Program, text: string, budget: number, at = 0, e
         return
       const gap = Math.abs(pos - at)
       const onPath = exercised === undefined || exercised.has(node)
-      if (gap < namedGap && onPath && character(program.parsed, node) === edited) {
+      if (gap < namedGap && onPath && holds(program, node, edited)) {
         namedGap = gap
         named = node
       }
@@ -61,10 +61,13 @@ export function verify(program: Program, text: string, budget: number, at = 0, e
   }
 }
 
-/** The text a node stands for when it is a single character, or `undefined` for any other node. */
-function character(parsed: ParsedRegExp, node: number): string | undefined {
-  const ast = parsed.nodes[node]
-  return ast?.type === 'Character'
-    ? String.fromCodePoint(ast.value)
-    : undefined
+/** Whether the node stands for `edited`: a character equal to it, or a set that accepts it. */
+function holds(program: Program, node: number, edited: string): boolean {
+  if (edited === '')
+    return false
+  const ast = program.parsed.nodes[node]
+  if (ast?.type === 'Character')
+    return String.fromCodePoint(ast.value) === edited
+  const set = program.sets[node]
+  return set !== undefined && set.hasText(edited)
 }

@@ -286,6 +286,11 @@ describe('the reasons and the nodes', () => {
     expect(samples(parse('^(?:a(?!)|ab)$')).nearMisses.find(miss => miss.text === 'b')?.nodes).toEqual([9])
   })
 
+  it('names a set that the edit emptied', { timeout: 30_000 }, () => {
+    expect(samples(parse('^(?:[0]a)?b$')).nearMisses.find(miss => miss.text === 'ab')?.nodes).toEqual([6])
+    expect(samples(parse('^\\d*[a-z]$')).nearMisses.find(miss => miss.text === 'x03e')?.nodes).toEqual([4])
+  })
+
   it('does not claim an alternative the match does not take', { timeout: 30_000 }, () => {
     const farther = samples(parse('(?:a|ab)')).matches.find(match => match.text === 'ab')
     expect(farther?.reason).toBe('matches the whole pattern')
