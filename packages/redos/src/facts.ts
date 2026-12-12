@@ -94,16 +94,12 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
         return sequenceFacts(node.elements)
       case 'Quantifier': {
         const element = of(node.element)
-        const min = node.min
-        const max = node.max === Number.POSITIVE_INFINITY
-          ? Number.POSITIVE_INFINITY
-          : node.max
         return {
-          nullable: min === 0 || element.nullable,
-          minLength: element.minLength * min,
-          maxLength: max === Number.POSITIVE_INFINITY
-            ? Number.POSITIVE_INFINITY
-            : element.maxLength * max,
+          nullable: node.min === 0 || element.nullable,
+          minLength: element.minLength * node.min,
+          maxLength: element.maxLength === 0
+            ? 0
+            : element.maxLength * node.max,
           first: element.first,
         }
       }

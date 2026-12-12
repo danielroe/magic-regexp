@@ -220,6 +220,14 @@ describe('facts', () => {
     expect(facts.consumed(parsed.pattern)).toEqual(range(97, 99))
   })
 
+  it('gives a repeat of a zero-width body no width', () => {
+    const parsed = parse('(?:)*(?:a){2,}')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(facts.of(quantifiers[0]!).maxLength).toBe(0)
+    expect(facts.of(quantifiers[1]!).maxLength).toBe(Number.POSITIVE_INFINITY)
+  })
+
   it('treats a backreference as the group it names', () => {
     const numbered = parse('(a+)\\1')
     const numberedFacts = createFacts(numbered)
