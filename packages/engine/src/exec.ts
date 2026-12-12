@@ -24,6 +24,67 @@ export interface ExecResult {
   steps: number
 }
 
+/** The `indices` array a `d` pattern adds to a `RegExpExecArray`, with the named spans attached. */
+export interface ExecIndices extends Array<readonly [start: number, end: number] | undefined> {
+  groups?: Record<string, readonly [start: number, end: number] | undefined>
+}
+
+/** What `RegExp.prototype.exec` returns for a match, with the input and the named groups the interpreter was compiled with. */
+export interface ExecArray extends Array<string | undefined> {
+  /** Offset the whole match starts at. */
+  index: number
+  input: string
+  groups: Record<string, string | undefined> | undefined
+  /** One span per element, `undefined` for a group that did not participate. Only with the `d` flag. */
+  indices?: ExecIndices
+}
+
+/**
+ * The result of one call as `RegExp.prototype.exec` would return it: the matched text followed by one entry per capture group,
+ * with `index`, `input`, `groups` and, for a `d` pattern, `indices`. `null` when the call did not match or was aborted.
+ */
+export function toExecArray(program: Program, input: string, result: ExecResult): ExecArray | null {
+  const { captures } = result
+  const { parsed } = program
+  if (result.status !== 'match' || !captures)
+    return null
+  const spans: (readonly [number, number] | undefined)[] = []
+  for (let index = 0; index < captures.length; index += 2) {
+    const start = captures[index]!
+    spans.push(start < 0
+      ? undefined
+      : [start, captures[index + 1]!])
+  }
+  const array = spans.map(span => span && input.slice(span[0], span[1])) as ExecArray
+  array.index = spans[0]![0]
+  array.input = input
+
+  let named: Record<string, string | undefined> | undefined
+  let namedSpans: Record<string, readonly [number, number] | undefined> | undefined
+  parsed.groups.forEach((group, index) => {
+    if (group.name === null)
+      return
+    named ??= Object.create(null) as Record<string, string | undefined>
+    namedSpans ??= Object.create(null) as Record<string, readonly [number, number] | undefined>
+    if (group.name in named && array[index + 1] === undefined)
+      return
+    named[group.name] = array[index + 1]
+    namedSpans[group.name] = spans[index + 1]
+  })
+  if (named)
+    array.groups = named
+  else
+    array.groups = undefined
+
+  if (parsed.flags.hasIndices) {
+    const indices = spans.slice() as ExecIndices
+    indices.groups = namedSpans
+    array.indices = indices
+  }
+
+  return array
+}
+
 const FRAME = 6
 
 /** Word of a frame that says what kind of choice point it is. */
@@ -50,6 +111,25 @@ function isLineTerminator(unit: number): boolean {
 /** Equality of two characters, for a backreference that does not fold. */
 function sameUnit(a: number, b: number): boolean {
   return a === b
+}
+
+/** Whether the text of `length` code units at `pos` belongs to a set that can match strings, without cutting a surrogate pair in half. */
+function acceptsText(input: string, pos: number, backward: boolean, length: number, unicode: boolean, hasText: (text: string) => boolean): boolean {
+  const end = backward
+    ? pos - length
+    : pos + length
+  return !(unicode && isPairTail(input, end))
+    && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
+}
+
+/** The longest text of at most `length` code units that a set matches at `pos`, `-1` when it matches nothing. */
+function longestAccepted(input: string, pos: number, backward: boolean, length: number, unicode: boolean, hasText: (text: string) => boolean): number {
+  let candidate = length
+  while (candidate > 0 && !acceptsText(input, pos, backward, candidate, unicode, hasText))
+    candidate--
+  return candidate === 0 && !hasText('')
+    ? -1
+    : candidate
 }
 
 /** Run one `RegExp.prototype.exec` call against `input`. */
@@ -83,13 +163,9 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       : -1
   }
 
-  /** The character that ends at `at`. `-1` when there is none. */
+  /** The character that ends at `at`, for the unicode modes. `-1` when there is none. */
   function charBefore(at: number): number {
-    if (unicode)
-      return codePointBefore(input, at)
-    return at > 0 && at <= length
-      ? input.charCodeAt(at - 1)
-      : -1
+    return codePointBefore(input, at)
   }
 
   /** The pair start, when `lastIndex` names a position between the two units of a surrogate pair. */
@@ -133,10 +209,12 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
   function emit(kind: number, node: number, at: number, aux: number) {
     const index = steps++
     if (index >= maxSteps) {
-      sink?.(index, EventKind.abort, 0, at, 0)
+      if (sink !== undefined)
+        sink(index, EventKind.abort, 0, at, 0)
       throw aborted
     }
-    sink?.(index, kind, node, at, aux)
+    if (sink !== undefined)
+      sink(index, kind, node, at, aux)
   }
 
   /**
@@ -200,13 +278,28 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
       switch (code[pc]) {
         case Op.char: {
           const backward = code[pc + 4] === Direction.backward
-          const character = backward
-            ? charBefore(pos)
-            : charAt(pos)
+          let character: number
+          if (unicode) {
+            character = backward
+              ? charBefore(pos)
+              : charAt(pos)
+          }
+          else {
+            character = backward
+              ? (pos > 0 && pos <= length
+                  ? input.charCodeAt(pos - 1)
+                  : -1)
+              : (pos >= 0 && pos < length
+                  ? input.charCodeAt(pos)
+                  : -1)
+          }
           if (character === code[pc + 2]) {
+            const width = character > 0xFFFF
+              ? 2
+              : 1
             const next = backward
-              ? pos - characterWidth(character)
-              : pos + characterWidth(character)
+              ? pos - width
+              : pos + width
             emit(EventKind.match, code[pc + 1]!, pos, next)
             pos = next
             pc += 5
@@ -220,13 +313,35 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
         case Op.set: {
           const node = code[pc + 1]!
           const backward = code[pc + 3] === Direction.backward
-          const character = backward
-            ? charBefore(pos)
-            : charAt(pos)
-          if (character !== -1 && sets[node]!.has(character)) {
+          let character: number
+          if (unicode) {
+            character = backward
+              ? charBefore(pos)
+              : charAt(pos)
+          }
+          else {
+            character = backward
+              ? (pos > 0 && pos <= length
+                  ? input.charCodeAt(pos - 1)
+                  : -1)
+              : (pos >= 0 && pos < length
+                  ? input.charCodeAt(pos)
+                  : -1)
+          }
+          const matcher = sets[node]!
+          const ascii = matcher.ascii
+          const accepted = character < 0
+            ? false
+            : character < 128 && ascii[4] === 1
+              ? (ascii[character >> 5]! & (1 << (character & 31))) !== 0
+              : matcher.has(character)
+          if (accepted) {
+            const width = character > 0xFFFF
+              ? 2
+              : 1
             const next = backward
-              ? pos - characterWidth(character)
-              : pos + characterWidth(character)
+              ? pos - width
+              : pos + width
             emit(EventKind.match, node, pos, next)
             pos = next
             pc += 4
@@ -249,30 +364,13 @@ export function exec(program: Program, input: string, options: ExecOptions = {})
           const reg = code[pc + 4]!
           const backward = code[pc + 3] === Direction.backward
           const { hasText } = sets[node]!
-          /** Whether the set matches the `length` code units at the position, which must not cut a surrogate pair in half. */
-          const accepted = (length: number) => {
-            const end = backward
-              ? pos - length
-              : pos + length
-            return !(unicode && isPairTail(input, end))
-              && hasText(input.slice(Math.min(pos, end), Math.max(pos, end)))
-          }
-          /** The longest text of at most `length` code units that the set matches here, `-1` when it matches nothing. */
-          const longestAtMost = (length: number) => {
-            let candidate = length
-            while (candidate > 0 && !accepted(candidate))
-              candidate--
-            return candidate === 0 && !hasText('')
-              ? -1
-              : candidate
-          }
-          const length = longestAtMost(regs[reg]!)
+          const length = longestAccepted(input, pos, backward, regs[reg]!, unicode, hasText)
           if (length < 0) {
             emit(EventKind.fail, node, pos, FailReason.mismatch | optional(code[pc + 2]!))
             failed = true
             break
           }
-          const next = longestAtMost(length - 1)
+          const next = longestAccepted(input, pos, backward, length - 1, unicode, hasText)
           set(reg, next)
           if (next >= 0)
             push(pc, node)

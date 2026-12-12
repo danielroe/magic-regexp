@@ -150,10 +150,14 @@ export function replay(trace: Trace, sink: EventSink): void {
   }
 }
 
-/** Decode the event at `index`. */
-export function eventAt(trace: Trace, index: number): TraceEvent {
+function assertIndex(trace: Trace, index: number): void {
   if (!Number.isInteger(index) || index < 0 || index >= trace.length)
     throw new RangeError(`No event at index ${index}`)
+}
+
+/** Decode the event at `index`. */
+export function eventAt(trace: Trace, index: number): TraceEvent {
+  assertIndex(trace, index)
   const word = trace.events[index * WORDS]!
   const node = word >> 4
   const pos = trace.events[index * WORDS + 1]!
@@ -221,4 +225,115 @@ export function parents(trace: Trace): Int32Array {
     }
   }
   return parent
+}
+
+/**
+ * Indices of the events on the current path after the event at `index`, from the root of its attempt down to `index`. A
+ * `backtrack` drops every entry above the event it returns to, so the path never holds an abandoned branch.
+ *
+ * @throws {RangeError} when `index` is not the index of a stored event.
+ */
+export function pathAt(trace: Trace, index: number): Int32Array {
+  assertIndex(trace, index)
+  const { events } = trace
+  const path: number[] = []
+  let attempt = -1
+  for (let i = 0; i <= index; i++) {
+    const kind = events[i * WORDS]! & 15
+    if (kind === EventKind.attempt) {
+      attempt = i
+      path.length = 0
+      path.push(i)
+    }
+    else if (kind === EventKind.end) {
+      path.length = 0
+      path.push(i)
+    }
+    else if (kind === EventKind.backtrack) {
+      const to = events[i * WORDS + 2]!
+      while (path.length && path[path.length - 1] !== to)
+        path.pop()
+      path.push(i)
+    }
+    else if (kind === EventKind.reject) {
+      path.length = 0
+      path.push(attempt, i)
+    }
+    else {
+      path.push(i)
+    }
+  }
+  return Int32Array.from(path)
+}
+
+/** The span a capturing group holds in the capture state of a step. */
+export interface CaptureSpan {
+  /** Node id of the capturing group. */
+  node: number
+  /** Input offset the group opened at. */
+  start: number
+  /** Input offset the group closed at. */
+  end: number
+}
+
+/**
+ * Capture state after the event at `index`: every group on the current path that holds a span, in node order. A group
+ * inside a quantifier is unset again when a later iteration of that quantifier starts, and a group inside a negative
+ * lookaround is unset again when the body matches, which fails the assertion.
+ *
+ * @throws {RangeError} when `index` is not the index of a stored event.
+ */
+export function capturesAt(trace: Trace, index: number): CaptureSpan[] {
+  const path = pathAt(trace, index)
+  const { events } = trace
+  const open = new Map<number, CaptureSpan & { at: number }>()
+  const iterations = new Map<number, number>()
+  /** The lookarounds whose body is being folded, innermost last, with the path position of their `look` event. */
+  const looks: { node: number, at: number }[] = []
+  for (const at of path) {
+    const word = events[at * WORDS]!
+    const kind = word & 15
+    const node = word >> 4
+    if (kind === EventKind.capture) {
+      const pos = events[at * WORDS + 1]!
+      const entered = events[at * WORDS + 2]!
+      open.set(node, {
+        node,
+        start: Math.min(entered, pos),
+        end: Math.max(entered, pos),
+        at,
+      })
+    }
+    else if (kind === EventKind.iter) {
+      const previous = iterations.get(node)
+      if (previous !== undefined) {
+        for (const [group, span] of open) {
+          if (span.at > previous)
+            open.delete(group)
+        }
+        for (const [quantifier, start] of iterations) {
+          if (start > previous)
+            iterations.delete(quantifier)
+        }
+      }
+      iterations.set(node, at)
+    }
+    else if (kind === EventKind.look) {
+      looks.push({ node, at })
+    }
+    else if ((kind === EventKind.match || kind === EventKind.fail) && looks[looks.length - 1]?.node === node) {
+      const look = looks.pop()!
+      if (kind === EventKind.fail && (events[at * WORDS + 2]! & 3) === FailReason.negated) {
+        for (const [group, span] of open) {
+          if (span.at > look.at)
+            open.delete(group)
+        }
+      }
+    }
+  }
+  return [
+    ...open.values(),
+  ]
+    .map(({ node, start, end }) => ({ node, start, end }))
+    .sort((a, b) => a.node - b.node)
 }
