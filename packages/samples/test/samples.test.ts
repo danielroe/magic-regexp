@@ -3,6 +3,7 @@ import type { SamplesOptions } from '../src'
 import { compile, createCoverage, exec, parse } from '@magic-regexp/engine'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SEED, samples } from '../src'
+import { axes, plans } from '../src/plan'
 import { alternativeHits, check, distance } from './support'
 
 const CASES: [source: string, flags?: string][] = [
@@ -104,6 +105,12 @@ describe('the options', () => {
   it('gives up on a huge repetition count instead of running it', { timeout: 30_000 }, () => {
     expect(samples(parse('(?:){4294967295}'))).toEqual({ matches: [], nearMisses: [] })
     expect(samples(parse('(?:abcdefgh|i){4294967295}'))).toEqual({ matches: [], nearMisses: [] })
+  })
+
+  it('stops building plans at the limit', { timeout: 30_000 }, () => {
+    const wide = parse(`(?:${Array.from({ length: 200 }, (_, index) => `a${index}|`).join('')}z)`)
+    expect(plans(axes(wide))).toHaveLength(48)
+    expect(plans(axes(parse('(?:a|b)'.repeat(100))))).toHaveLength(48)
   })
 
   it('rounds a fractional limit down', () => {

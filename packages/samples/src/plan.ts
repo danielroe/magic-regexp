@@ -71,7 +71,7 @@ export function plans(list: readonly Axis[]): Plan[] {
   }
 
   const width = list.reduce((most, axis) => Math.max(most, axis.values.length), 0)
-  for (let index = 1; index < width; index++) {
+  for (let index = 1; index < width && result.length < MAX_PLANS; index++) {
     const plan = blank()
     for (const axis of list)
       set(plan, axis, axis.values[index % axis.values.length]!)
@@ -80,13 +80,17 @@ export function plans(list: readonly Axis[]): Plan[] {
 
   for (const axis of list) {
     for (const value of axis.values) {
+      if (result.length === MAX_PLANS)
+        break
       const plan = blank()
       set(plan, axis, value)
       add(plan)
     }
+    if (result.length === MAX_PLANS)
+      break
   }
 
-  return result.slice(0, MAX_PLANS)
+  return result
 }
 
 function blank(): Plan {
