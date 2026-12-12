@@ -348,6 +348,19 @@ describe('candidates', () => {
     expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('alternation')
   })
 
+  it('tells interleaved branch sets from overlapping ones', () => {
+    const interleaved = parse('(?:[ace]|[bdf])+')
+    expect(findCandidates(interleaved, createFacts(interleaved))).toEqual([])
+    const overlapping = parse('(?:[ace]|x|[e-g])+')
+    expect(findCandidates(overlapping, createFacts(overlapping))[0]!.kind).toBe('alternation')
+  })
+
+  it('checks a group of many disjoint branches', () => {
+    const branches = Array.from({ length: 10_000 }, (_, index) => `\\u{${(0x4E00 + index).toString(16)}}`).join('|')
+    const parsed = parse(`(?:${branches})*`, 'u')
+    expect(findCandidates(parsed, createFacts(parsed))).toEqual([])
+  })
+
   it('proposes repeats in one sequence', () => {
     const parsed = parse('.*.*=.*')
     expect(findCandidates(parsed, createFacts(parsed))[0]!.kind).toBe('sequence')

@@ -53,12 +53,14 @@ function ambiguousAlternatives(node: AST.Node, facts: FactsApi): boolean {
   const alternatives = alternativesOf(node)
   if (!alternatives || alternatives.length < 2)
     return false
-  for (let index = 1; index < alternatives.length; index++) {
-    const first = facts.of(alternatives[index]!).first
-    for (let other = 0; other < index; other++) {
-      if (!isEmpty(intersect(facts.of(alternatives[other]!).first, first)))
-        return true
-    }
+  // The ranges of one set never overlap each other, so any overlap in the sweep is between two alternatives.
+  const ranges = alternatives.flatMap(alternative => facts.of(alternative).first)
+  ranges.sort((a, b) => a[0] - b[0])
+  let reach = -1
+  for (const [lo, hi] of ranges) {
+    if (lo <= reach)
+      return true
+    reach = Math.max(reach, hi)
   }
   return false
 }
