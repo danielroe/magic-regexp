@@ -65,9 +65,13 @@ function slope(before: number, after: number): number {
  *
  * A doubling costs four times as much in a quadratic pattern and eight in a cubic one, so a ratio that itself grows with the
  * pump count is exponential. The probe that runs out of budget only bounds its own ratio from below, which still says whether
- * the growth is speeding up.
+ * the growth is speeding up. The cost of the attack without any pump is taken off every count first, so a fixed overhead does
+ * not bend the ratios.
  */
 export function classifyGrowth(measure: (repeats: number) => Measurement, maxSteps: number): Growth | null {
+  const baseline = measure(0)
+  if (baseline.aborted)
+    return null
   const steps: number[] = []
   let aborted = false
   for (const repeats of PROBE_REPEATS) {
@@ -76,7 +80,7 @@ export function classifyGrowth(measure: (repeats: number) => Measurement, maxSte
       aborted = true
       break
     }
-    steps.push(measurement.steps)
+    steps.push(measurement.steps - baseline.steps)
   }
 
   if (steps.length < 2)
@@ -86,7 +90,7 @@ export function classifyGrowth(measure: (repeats: number) => Measurement, maxSte
   for (let index = 1; index < counted.length; index++)
     slopes.push(slope(counted[index - 1]!, counted[index]!))
   if (aborted) {
-    const bound = slope(counted[counted.length - 1]!, maxSteps + 1)
+    const bound = slope(counted[counted.length - 1]!, maxSteps + 1 - baseline.steps)
     if (slopes.length === 1 || bound > slopes[slopes.length - 1]!)
       slopes.push(bound)
   }

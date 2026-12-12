@@ -556,7 +556,7 @@ describe('probe', () => {
       16: 65536,
       32: 2 ** 32,
     }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'exponential' })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: false }), 200_000)).toEqual({ growth: 'exponential' })
   })
 
   it('reads polynomial growth', () => {
@@ -567,7 +567,7 @@ describe('probe', () => {
       16: 4096,
       32: 32768,
     }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 3 })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 3 })
   })
 
   it('reads no growth', () => {
@@ -580,17 +580,17 @@ describe('probe', () => {
 
   it('reads a probe that runs out of budget after one comparison', () => {
     const steps: Record<number, number> = { 2: 10, 4: 100 }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 8 }), 200_000)).toEqual({ growth: 'exponential' })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: repeats === 8 }), 200_000)).toEqual({ growth: 'exponential' })
   })
 
   it('reads an explosion that only shows at a high pump count', () => {
     const steps: Record<number, number> = { 2: 4, 4: 8, 8: 16 }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'exponential' })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'exponential' })
   })
 
   it('ignores a budget that only bounds its own ratio', () => {
     const steps: Record<number, number> = { 2: 4, 4: 1024, 8: 190_000 }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: repeats === 16 }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
   })
 
   it('reads a growth steeper than it can name', () => {
@@ -601,7 +601,13 @@ describe('probe', () => {
       16: 68719476736,
       32: 2 ** 45,
     }
-    expect(classifyGrowth(repeats => ({ steps: steps[repeats]!, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
+    expect(classifyGrowth(repeats => ({ steps: steps[repeats] ?? 0, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 8 })
+  })
+
+  it('takes the cost without a pump off every count', () => {
+    expect(classifyGrowth(repeats => ({ steps: 4096 + repeats ** 3, aborted: false }), 200_000)).toEqual({ growth: 'polynomial', degree: 3 })
+    expect(classifyGrowth(repeats => ({ steps: 4096 + 2 ** repeats, aborted: repeats > 16 }), 200_000)).toEqual({ growth: 'exponential' })
+    expect(classifyGrowth(repeats => ({ steps: 200_001, aborted: repeats === 0 }), 200_000)).toBeNull()
   })
 })
 
