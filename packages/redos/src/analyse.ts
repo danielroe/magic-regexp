@@ -160,15 +160,22 @@ function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, cand
   )
   if (shortRepeats < 1)
     return null
+  const longRepeats = Math.min(maxRepeats, LONG_MAX_REPEATS)
+  const shortSearch = searchSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
+  const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)
+  if (!long.aborted && long.steps < shortSearch.steps * LONG_RATIO)
+    return null
 
   const attempt = classifyGrowth(
     repeats => attemptSteps(program, attackText(attack, repeats), limits.maxSteps),
     limits.maxSteps,
   )
-  const search = classifyGrowth(
-    repeats => searchSteps(program, attackText(attack, repeats), limits.maxSteps),
-    limits.maxSteps,
-  )
+  const search = attempt?.growth === 'exponential'
+    ? attempt
+    : classifyGrowth(
+        repeats => searchSteps(program, attackText(attack, repeats), limits.maxSteps),
+        limits.maxSteps,
+      )
   const classification = mergeGrowth(attempt, search)
   if (!classification || (candidate.kind !== 'retries' && !attempt))
     return null
@@ -176,11 +183,7 @@ function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, cand
     ? 'backtracking'
     : 'retries'
 
-  const longRepeats = Math.min(maxRepeats, LONG_MAX_REPEATS)
   const short = positionSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
-  const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)
-  if (!long.aborted && long.steps < short.steps * LONG_RATIO)
-    return null
 
   // In a sequence candidate the element after the first repeat is part of the run the pump feeds, not a terminator.
   const follow = candidate.kind === 'sequence'
