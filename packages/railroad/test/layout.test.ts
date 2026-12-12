@@ -406,6 +406,8 @@ describe('quantifiers', () => {
     expect(labels('a{2,5}')).toEqual(['2 to 5 times'])
     expect(labels('a{2,}')).toEqual(['2 or more times'])
     expect(labels('a{0,}')).toEqual(['0 or more times'])
+    expect(labels('a{0}')).toEqual(['never'])
+    expect(labels('a{0,0}')).toEqual(['never'])
   })
 
   it('marks laziness', () => {
@@ -437,6 +439,13 @@ describe('quantifiers', () => {
     const paths = layout(parse('a?')).paths.map(path => path.kind)
     expect(paths).toContain('bypass')
     expect(paths).not.toContain('loop')
+  })
+
+  it('draws neither a bypass nor a loop back for a count of zero', () => {
+    const paths = layout(parse('a{0}')).paths.map(path => path.kind)
+    expect(paths).not.toContain('bypass')
+    expect(paths).not.toContain('loop')
+    expect(paths).toEqual(['rail', 'rail', 'rail', 'rail'])
   })
 
   it('adds a loop back but no bypass for one or more', () => {

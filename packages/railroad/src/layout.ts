@@ -215,7 +215,7 @@ function buildQuantifier(node: AST.Quantifier, inner: Block, context: Context): 
     return inner
 
   const id = idOf(node, context)
-  const bypass = node.min === 0
+  const bypass = node.min === 0 && node.max !== 0
   const repeats = node.max > 1
   const label = quantifierLabel(node.min, node.max, !node.greedy)
   const { width, inset } = span(inner.width, label, context.settings, INSET)
@@ -287,7 +287,10 @@ function buildQuantifier(node: AST.Quantifier, inner: Block, context: Context): 
 
 function quantifierLabel(min: number, max: number, lazy: boolean): string {
   let text: string
-  if (max === Infinity) {
+  if (max === 0) {
+    text = 'never'
+  }
+  else if (max === Infinity) {
     text = `${min} or more times`
   }
   else if (min === max) {
