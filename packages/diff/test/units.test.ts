@@ -336,6 +336,7 @@ describe('the automaton', () => {
 
   it('gives up once it needs more states than it may have', () => {
     expect(toAutomaton(parse('a{0,100}'), 10)).toBeNull()
+    expect(toAutomaton(parse('a'), 0)).toBeNull()
   })
 
   it('refuses a node type it does not know', () => {

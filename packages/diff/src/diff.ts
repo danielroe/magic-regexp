@@ -9,7 +9,7 @@ import { search } from './search'
 
 /** What `diff` may spend on a comparison. */
 export interface DiffOptions {
-  /** States of the product automaton the search may visit before giving up. */
+  /** States of the product automaton the search may visit before giving up. Fewer than one is read as one. */
   maxStates?: number
 }
 
@@ -43,7 +43,7 @@ export function diff(before: ParsedRegExp, after: ParsedRegExp, options: DiffOpt
   if (before.source === after.source && flagString(before) === flagString(after))
     return { kind: 'equivalent' }
 
-  const limit = options.maxStates ?? DECIDING_STATES
+  const limit = Math.max(1, options.maxStates ?? DECIDING_STATES)
   const reason = unsupportedReason(before) ?? unsupportedReason(after)
   if (reason)
     return { kind: 'unknown', reason }

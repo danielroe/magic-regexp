@@ -148,6 +148,8 @@ describe('syntax the comparison cannot model', () => {
       kind: 'unknown',
       reason: 'the patterns are too large to compare',
     })
+    for (const maxStates of [0, -5])
+      expect(diff(parse('a'), parse('b'), { maxStates })).toEqual({ kind: 'unknown', reason: 'the patterns are too large to compare' })
   })
 
   it('refuses classes that split the surrogate range', () => {

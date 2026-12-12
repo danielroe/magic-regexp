@@ -119,7 +119,7 @@ export function unsupportedReason(parsed: ParsedRegExp): string | null {
 export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | null {
   const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
   const max = unicode ? 0x10FFFF : 0xFFFF
-  const builder = new Builder(limit)
+  const builder = new Builder(Math.max(1, limit))
   const boundaries = parsed.nodes.filter(node => node.type === 'Assertion' && node.kind === 'word')
   const start = builder.state()
   const entry = builder.state()
