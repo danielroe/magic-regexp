@@ -159,17 +159,18 @@ describe('toStandardSchema', () => {
     expect(flagsOf(leading, 'nope')).toBe('')
   })
 
-  it('keeps doubled punctuation inside a legacy class', () => {
-    const ampersand = toStandardSchema(raw('[&&]'))
-    expect(validate(ampersand, '&')).toEqual({ value: '&' })
-    expect(flagsOf(ampersand, 'a')).toBe('')
+  it('reads an operator inside a class as set syntax', () => {
+    const intersection = toStandardSchema(raw('[a&&b]'))
+    expect(validate(intersection, 'a')).toHaveProperty('issues')
+    expect(validate(intersection, '&')).toHaveProperty('issues')
+    expect(flagsOf(intersection, 'a')).toBe('v')
 
-    const dashes = toStandardSchema(raw('[--a]'))
-    expect(validate(dashes, '-')).toEqual({ value: '-' })
-    expect(validate(dashes, 'a')).toEqual({ value: 'a' })
-    expect(validate(dashes, '&')).toHaveProperty('issues')
+    const subtraction = toStandardSchema(raw('[a--b]'))
+    expect(validate(subtraction, 'a')).toEqual({ value: 'a' })
+    expect(flagsOf(subtraction, '&')).toBe('v')
 
-    expect(() => toStandardSchema(raw('[a--b]'))).toThrow()
+    expect(() => toStandardSchema(raw('[&&]'))).toThrow()
+    expect(() => toStandardSchema(raw('[--a]'))).toThrow()
   })
 
   it('keeps a Unicode property next to a legacy class', () => {
