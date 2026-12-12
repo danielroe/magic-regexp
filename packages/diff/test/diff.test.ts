@@ -93,15 +93,18 @@ describe('word boundaries', () => {
     ['\\b', '\\B', '', ''],
     ['\\bfoo\\b', 'foo', '', ''],
     ['(?:^|\\b)a', 'a', 'm', 'm'],
-    ['\\b', '\\b', 'iu', 'u'],
   ])('reads the boundary in %s against %s', (before, after, beforeFlags, afterFlags) => {
     expect(compare(before, after, beforeFlags, afterFlags).kind).toBe('different')
   })
 
   it('knows what a boundary does not change', () => {
     expect(compare('\\b\\w+\\b', '\\w+')).toEqual({ kind: 'equivalent' })
-    expect(compare('\\bſ', 'ſ', 'u', 'u')).toEqual({ kind: 'different', text: 'ſ', matchedBy: 'after' })
-    expect(compare('\\b', '\\b', 'iu', 'u')).toEqual({ kind: 'different', text: 'ſ', matchedBy: 'before' })
+  })
+
+  it('refuses a boundary in unicode mode, where the engine and the runtime disagree', () => {
+    const reason = 'word boundaries in unicode mode are outside what the diff can compare'
+    expect(compare('\\b', '\\b', 'iu', 'u')).toEqual({ kind: 'unknown', reason })
+    expect(compare('\\bſ', 'ſ', 'u', 'u')).toEqual({ kind: 'unknown', reason })
   })
 })
 

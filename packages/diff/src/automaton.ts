@@ -100,7 +100,10 @@ export function reasonFor(node: AST.Node): string | null {
 
 /** Why the diff cannot compare the pattern at all, or `null` when it can. */
 export function unsupportedReason(parsed: ParsedRegExp): string | null {
+  const unicode = parsed.flags.unicode || parsed.flags.unicodeSets
   for (const node of parsed.nodes) {
+    if (unicode && node.type === 'Assertion' && node.kind === 'word')
+      return 'word boundaries in unicode mode are outside what the diff can compare'
     const reason = reasonFor(node)
     if (reason)
       return reason
