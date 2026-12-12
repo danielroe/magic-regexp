@@ -117,6 +117,15 @@ describe('unsupportedReason for a browser target', () => {
       .toBe('Lookbehind needs Chrome 62 or later. Lookbehind needs Safari 16.4 or later.')
   })
 
+  it('skips a browser whose target version is undefined', () => {
+    expect(unsupportedReason(entry(), {
+      browsers: { safari: undefined },
+    })).toBeNull()
+    expect(unsupportedReason(entry(), {
+      browsers: { chrome: '1', safari: undefined },
+    })).toBe('Lookbehind needs Chrome 62 or later.')
+  })
+
   it('names a browser that has no support at all', () => {
     const missing = entry({
       browsers: { ...base.browsers, safari: null },

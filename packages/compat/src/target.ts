@@ -77,7 +77,9 @@ export function unsupportedReason(entry: FeatureCompat, target: CompatTarget): s
   }
 
   const reasons: string[] = []
-  for (const [browser, version] of Object.entries(target.browsers) as [Browser, string][]) {
+  for (const [browser, version] of Object.entries(target.browsers) as [Browser, string | undefined][]) {
+    if (version === undefined)
+      continue
     const required = entry.browsers[browser]
     if (required !== null && compareVersions(required, version) <= 0)
       continue
