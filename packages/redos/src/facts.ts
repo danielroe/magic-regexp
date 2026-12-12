@@ -37,7 +37,7 @@ export interface FactsApi {
    * `null` when no character can be sampled, or when the string would be longer than the sample limit.
    */
   shortest: (node: AST.Node, avoid: ReadonlySet<number>) => readonly number[] | null
-  /** A character one of the node's own atoms matches, for when `consumed` has been widened past what it names. */
+  /** A character one of the node's own consuming atoms matches, for when `consumed` has been widened past what it names. */
   member: (node: AST.Node) => number | null
 }
 
@@ -59,6 +59,7 @@ function referencedGroup(parsed: ParsedRegExp, node: AST.Backreference): AST.Cap
 export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   const cache = new Map<AST.Node, Facts>()
   const consumedCache = new Map<AST.Node, CharSet>()
+  const memberCache = new Map<AST.Node, number | null>()
   const shortestCache = new WeakMap<ReadonlySet<number>, Map<AST.Node, readonly number[] | null>>()
 
   function of(node: AST.Node): Facts {
@@ -324,6 +325,14 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   }
 
   function member(node: AST.Node): number | null {
+    if (memberCache.has(node))
+      return memberCache.get(node)!
+    const codePoint = computeMember(node)
+    memberCache.set(node, codePoint)
+    return codePoint
+  }
+
+  function computeMember(node: AST.Node): number | null {
     switch (node.type) {
       case 'Character':
       case 'CharacterClass':
@@ -339,6 +348,8 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
           ? member(group)
           : null
       }
+      case 'Assertion':
+        return null
       default:
         for (const child of childNodes(node)) {
           const codePoint = member(child)

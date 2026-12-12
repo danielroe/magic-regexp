@@ -100,14 +100,18 @@ function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp, fact
 function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): Planned[] {
   const pumps: { pump: string, node: AST.Node }[] = []
   for (const source of candidate.pumps) {
-    const codePoint = source.set === anyChar
-      ? facts.member(source.node)
-      : sampleChar(source.set)
-    if (codePoint !== null) {
-      pumps.push({
-        pump: String.fromCodePoint(codePoint),
-        node: source.node,
-      })
+    const codePoints = [
+      sampleChar(source.set),
+    ]
+    if (source.set === anyChar)
+      codePoints.unshift(facts.member(source.node))
+    for (const codePoint of codePoints) {
+      if (codePoint !== null) {
+        pumps.push({
+          pump: String.fromCodePoint(codePoint),
+          node: source.node,
+        })
+      }
     }
   }
   const body = facts.shortest(candidate.quantifier.element, new Set())

@@ -322,13 +322,21 @@ describe('facts', () => {
     expect(createFacts(alternation).of(alternation.pattern).first).toEqual(anyChar)
   })
 
-  it('finds a character one of the node\'s own atoms matches', () => {
+  it('finds a character one of the node\'s own consuming atoms matches', () => {
     const parsed = parse('(?:(?=x)[\\uD800]|b)(c)\\1(\\2)')
     const facts = createFacts(parsed)
-    expect(facts.member(parsed.nodes[2]!)).toBe(0x78)
+    expect(facts.member(parsed.nodes[2]!)).toBe(0x62)
     expect(facts.member(first(parsed, 'Backreference'))).toBe(0x63)
     const unset = parse('(\\1)')
     expect(createFacts(unset).member(unset.pattern)).toBeNull()
+  })
+
+  it('looks for a member in each capture once however many references repeat it', () => {
+    let source = '([\\uD800])'
+    for (let level = 2; level <= 40; level++)
+      source += `(\\${level - 1}\\${level - 1})`
+    const parsed = parse(`${source}(?:\\40|z)`)
+    expect(createFacts(parsed).member(parsed.pattern)).toBe(0x7A)
   })
 
   it('counts the characters a backreference can match', () => {
