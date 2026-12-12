@@ -157,6 +157,10 @@ describe('syntax the comparison cannot model', () => {
     })
     for (const maxStates of [0, -5])
       expect(diff(parse('a'), parse('b'), { maxStates })).toEqual({ kind: 'unknown', reason: 'the patterns are too large to compare' })
+    expect(diff(parse('a{1000000}'), parse('b'), { maxStates: Number.NaN })).toEqual({
+      kind: 'unknown',
+      reason: 'the patterns are too large to compare',
+    })
   })
 
   it('refuses a set expression nested deeper than it can walk', () => {

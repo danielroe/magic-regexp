@@ -9,7 +9,7 @@ import { search } from './search'
 
 /** What `diff` may spend on a comparison. */
 export interface DiffOptions {
-  /** States of the product automaton the search may visit before giving up. Fewer than one is read as one. */
+  /** States of the product automaton the search may visit before giving up. Fewer than one is read as one, and a value that is not a number falls back to the default. */
   maxStates?: number
 }
 
@@ -43,7 +43,7 @@ export function diff(before: ParsedRegExp, after: ParsedRegExp, options: DiffOpt
   if (before.source === after.source && flagString(before) === flagString(after))
     return { kind: 'equivalent' }
 
-  const limit = Math.max(1, options.maxStates ?? DECIDING_STATES)
+  const limit = stateLimit(options.maxStates)
   const reason = unsupportedReason(before) ?? unsupportedReason(after)
   if (reason)
     return { kind: 'unknown', reason }
@@ -64,6 +64,14 @@ export function diff(before: ParsedRegExp, after: ParsedRegExp, options: DiffOpt
   if (outcome.kind === 'too-large')
     return { kind: 'unknown', reason: 'the patterns are too large to compare' }
   return outcome
+}
+
+/** How many states a comparison may visit: at least one, and the default when the option is not a number. */
+function stateLimit(maxStates: number | undefined): number {
+  const requested = maxStates ?? DECIDING_STATES
+  return Math.max(1, Number.isNaN(requested)
+    ? DECIDING_STATES
+    : requested)
 }
 
 function flagString(parsed: ParsedRegExp): string {
