@@ -150,6 +150,7 @@ describe('toStandardSchema', () => {
 
   it('throws when the input is not a valid pattern', () => {
     expect(() => toStandardSchema(raw('('))).toThrow()
+    expect(() => toStandardSchema(raw(')|(?:'))).toThrow()
     expect(() => toStandardSchema(raw('\\p{NotAProperty}'))).toThrow()
   })
 })

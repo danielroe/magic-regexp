@@ -47,7 +47,12 @@ function neededFlags(source: string): Flag[] {
   return []
 }
 
+/**
+ * Anchors the pattern. The bare pattern is built first, because the wrapper turns a source such as
+ * `)|(?:` into one that compiles and matches every string.
+ */
 function anchor(input: Input, flags: Flag[]): RegExp {
+  createRegExp(input, flags)
   return createRegExp(raw('^(?:'), input, raw(')$'), flags)
 }
 
