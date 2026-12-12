@@ -339,6 +339,13 @@ describe('the automaton', () => {
     expect(toAutomaton(parse('a'), 0)).toBeNull()
   })
 
+  it('stops building as soon as the budget runs out, however long the count is', () => {
+    const start = performance.now()
+    expect(toAutomaton(parse('a{1000000000}b'), 10)).toBeNull()
+    expect(toAutomaton(parse('(?:a{1000000000}){1000000000}'), 10)).toBeNull()
+    expect(performance.now() - start).toBeLessThan(1000)
+  })
+
   it('refuses a node type it does not know', () => {
     expect(reasonFor({ type: 'RegExpLiteral' } as AST.Node)).toBe('the pattern uses syntax the diff does not model')
     expect(reasonFor(parse('a').nodes[0]!)).toBeNull()

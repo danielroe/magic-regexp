@@ -147,6 +147,8 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
   }
 
   function build(node: Buildable, from: number, to: number): void {
+    if (builder.overflow)
+      return
     if (node.type === 'Pattern' || node.type === 'CapturingGroup' || node.type === 'Group') {
       for (const alternative of node.alternatives) build(alternative, from, to)
       return
@@ -166,7 +168,7 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
     }
     if (node.type === 'Quantifier') {
       let current = from
-      for (let count = 0; count < node.min; count++) {
+      for (let count = 0; count < node.min && !builder.overflow; count++) {
         const next = builder.state()
         build(node.element as Buildable, current, next)
         current = next
@@ -180,7 +182,7 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
         build(node.element as Buildable, body, head)
       }
       else {
-        for (let count = node.min; count < node.max; count++) {
+        for (let count = node.min; count < node.max && !builder.overflow; count++) {
           builder.link(current, to)
           const next = builder.state()
           build(node.element as Buildable, current, next)
