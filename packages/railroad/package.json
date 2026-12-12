@@ -1,0 +1,16 @@
+{
+  "name": "@magic-regexp/railroad",
+  "type": "module",
+  "private": true,
+  "description": "Railroad diagram geometry and SVG for a parsed regular expression",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@eslint-community/regexpp": "4.12.4",
+    "@magic-regexp/engine": "workspace:*"
+  },
+  "devDependencies": {
+    "@magic-regexp/regexp-arbitrary": "workspace:*"
+  }
+}

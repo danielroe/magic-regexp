@@ -345,6 +345,19 @@ importers:
         specifier: 4.11.0
         version: 4.11.0
 
+  packages/railroad:
+    dependencies:
+      '@eslint-community/regexpp':
+        specifier: 4.12.4
+        version: 4.12.4
+      '@magic-regexp/engine':
+        specifier: workspace:*
+        version: link:../engine
+    devDependencies:
+      '@magic-regexp/regexp-arbitrary':
+        specifier: workspace:*
+        version: link:../regexp-arbitrary
+
   packages/regexp-arbitrary:
     dependencies:
       '@eslint-community/regexpp':
@@ -3430,6 +3443,9 @@ packages:
 
   '@vue/server-renderer@3.5.47':
     resolution: {integrity: sha512-WoHtOIi0msvWk85150TcCEWdKfeEcPO2wo8yQ0lWi1UWiNjiVWi+5ZKYhO4gHe4D5Nb0uBVBzZJOtJfS+JAstA==}
+
+  '@vue/shared@3.5.46':
+    resolution: {integrity: sha512-P1WePbdzHrcIciWtmY2Im9EFhdakd3rZxYqvalOa3SfoxtF35Q8Uhmj1tKn6bWP4utcOpN8ao6BoJUItq0Uf+g==}
 
   '@vue/shared@3.5.47':
     resolution: {integrity: sha512-MrIBiAoWPEs9NBg2ZElTghaUMDfpVL+Zbogw31saY9vmHXShBncOAUzuYkAVASRWB3AsDhgCcn8L9LDG7Lez2Q==}
@@ -8983,7 +8999,7 @@ snapshots:
 
   '@nuxt/schema@4.7.1':
     dependencies:
-      '@vue/shared': 3.5.47
+      '@vue/shared': 3.5.46
       defu: 6.1.7
       nostics: 1.4.0
       pathe: 2.0.3
@@ -10606,6 +10622,8 @@ snapshots:
       '@vue/compiler-ssr': 3.5.47
       '@vue/runtime-dom': 3.5.47
       '@vue/shared': 3.5.47
+
+  '@vue/shared@3.5.46': {}
 
   '@vue/shared@3.5.47': {}
 
