@@ -101,6 +101,11 @@ describe('the options', () => {
     expect(samples(parse('(?=abc)'), { maxLength: 3 }).matches.map(match => match.text)).toEqual(['abc'])
   })
 
+  it('gives up on a huge repetition count instead of running it', { timeout: 30_000 }, () => {
+    expect(samples(parse('(?:){4294967295}'))).toEqual({ matches: [], nearMisses: [] })
+    expect(samples(parse('(?:abcdefgh|i){4294967295}'))).toEqual({ matches: [], nearMisses: [] })
+  })
+
   it('rounds a fractional limit down', () => {
     expect(samples(parse('\\d+'), { limit: 1.5 }).matches).toHaveLength(1)
   })

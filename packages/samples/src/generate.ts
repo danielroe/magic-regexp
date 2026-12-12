@@ -22,6 +22,9 @@ export interface Generated {
   nodes: number[]
 }
 
+/** Most quantifier iterations one string may run, so that a quantifier over an empty element is given up on rather than run billions of times. */
+const MAX_ITERATIONS = 10_000
+
 interface Run {
   plan: Plan
   maxLength: number
@@ -30,6 +33,9 @@ interface Run {
   choices: Choice[]
   /** Iterations of quantifiers entered so far, which moves an alternation on to its next alternative. */
   shift: number
+  /** Quantifier iterations run so far, and whether that has passed {@link MAX_ITERATIONS}. */
+  iterations: number
+  over: boolean
 }
 
 /**
@@ -45,10 +51,12 @@ export function generate(context: Context, plan: Plan, maxLength: number): Gener
     nodes: new Set(),
     choices: [],
     shift: 0,
+    iterations: 0,
+    over: false,
   }
   alternates(context, run, writer, context.parsed.pattern)
   const text = writer.text()
-  return text === null
+  return text === null || run.over
     ? null
     : {
         text,
@@ -117,6 +125,10 @@ function writeElement(context: Context, run: Run, writer: Writer, node: AST.Elem
         run.nodes.add(nodeId)
       const shift = run.shift
       for (let index = 0; index < count; index++) {
+        if (++run.iterations > MAX_ITERATIONS) {
+          run.over = true
+          break
+        }
         run.shift = shift + index
         writeElement(context, run, writer, node.element)
       }
