@@ -296,6 +296,17 @@ describe('facts', () => {
     expect(createFacts(parsed).shortest(first(parsed, 'CharacterClass'), nothing)).toBeNull()
   })
 
+  it('samples nothing longer than its limit', () => {
+    const parsed = parse('a{65}(?:b{100000}){100000}(?:){1000000000}')
+    const facts = createFacts(parsed)
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(facts.shortest(quantifiers[0]!, nothing)).toBeNull()
+    expect(facts.shortest(quantifiers[1]!, nothing)).toBeNull()
+    expect(facts.shortest(quantifiers[3]!, nothing)).toEqual([])
+    expect(createFacts(parsed, 65).shortest(quantifiers[0]!, nothing)).toHaveLength(65)
+    expect(facts.shortest(parse('a{40}b{40}').pattern, nothing)).toBeNull()
+  })
+
   it('samples an optional quantifier of an unsampleable element', () => {
     const parsed = parse('[\\uD800]*[\\uD800]+')
     const facts = createFacts(parsed)
@@ -453,6 +464,12 @@ describe('attack', () => {
     const facts = createFacts(parsed)
     const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
     expect(prefixFor(quantifiers[1]!, facts, nothing)).toBe('a')
+  })
+
+  it('skips enclosing iterations that add nothing to the prefix', () => {
+    const parsed = parse('(?:(?:)|(a+)+){1000000000}')
+    const quantifiers = parsed.nodes.filter(node => node.type === 'Quantifier')
+    expect(prefixFor(quantifiers[1]!, createFacts(parsed), nothing)).toBe('')
   })
 
   it('gives up when the enclosing iterations are too long', () => {
@@ -658,6 +675,14 @@ describe('analyse internals', () => {
   it('gives up when the prefix is too long to attack', () => {
     expect(analyse(parse(`${'a'.repeat(40)}(a+)+b`))).toEqual({ unsafe: false })
     expect(analyse(parse(`${'a'.repeat(20)}(a+)+b`))).toEqual({ unsafe: false })
+  })
+
+  it('analyses a repeat of a huge bounded repeat', () => {
+    const report = analyse(parse('(?:a{1000000})+b'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.cause).toBe('retries')
+    expect(report.short.text).toBe('aaaa!')
   })
 
   it('gives up when the long attack is not clearly worse', () => {

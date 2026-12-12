@@ -44,7 +44,7 @@ export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): Redos
   if (!Number.isInteger(maxLength) || maxLength < 1)
     throw new RangeError(`maxLength must be a positive integer, got ${maxLength}`)
 
-  const facts = createFacts(parsed)
+  const facts = createFacts(parsed, maxLength)
   const program = compile(parsed)
   const candidates = [
     ...findCandidates(parsed, facts),
@@ -149,6 +149,18 @@ function investigate(parsed: ParsedRegExp, program: Program, facts: FactsApi, ca
 }
 
 function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, attack: Attack, limits: Limits): RedosUnsafe | null {
+  const base = attack.prefix.length + attack.suffix.length
+  const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
+  if (maxRepeats < 2)
+    return null
+  const shortRepeats = Math.min(
+    SHORT_MAX_REPEATS,
+    maxRepeats,
+    Math.floor((SHORT_MAX_LENGTH - base) / attack.pump.length),
+  )
+  if (shortRepeats < 1)
+    return null
+
   const attempt = classifyGrowth(
     repeats => attemptSteps(program, attackText(attack, repeats), limits.maxSteps),
     limits.maxSteps,
@@ -164,17 +176,6 @@ function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, cand
     ? 'backtracking'
     : 'retries'
 
-  const base = attack.prefix.length + attack.suffix.length
-  const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
-  if (maxRepeats < 2)
-    return null
-  const shortRepeats = Math.min(
-    SHORT_MAX_REPEATS,
-    maxRepeats,
-    Math.floor((SHORT_MAX_LENGTH - base) / attack.pump.length),
-  )
-  if (shortRepeats < 1)
-    return null
   const longRepeats = Math.min(maxRepeats, LONG_MAX_REPEATS)
   const short = positionSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
   const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)

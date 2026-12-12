@@ -22,7 +22,10 @@ export interface FactsApi {
   of: (node: AST.Node) => Facts
   /** Every character any leaf of the node can match, over-approximated. */
   consumed: (node: AST.Node) => CharSet
-  /** The shortest string the node matches, as code points, preferring characters `avoid` does not name. */
+  /**
+   * The shortest string the node matches, as code points, preferring characters `avoid` does not name.
+   * `null` when no character can be sampled, or when the string would be longer than the sample limit.
+   */
   shortest: (node: AST.Node, avoid: ReadonlySet<number>) => number[] | null
 }
 
@@ -40,8 +43,8 @@ function referencedGroup(parsed: ParsedRegExp, node: AST.Backreference): AST.Cap
     : undefined
 }
 
-/** Build the facts and sample strings for one parsed pattern. */
-export function createFacts(parsed: ParsedRegExp): FactsApi {
+/** Build the facts and sample strings for one parsed pattern, sampling no string longer than `maxSample` code points. */
+export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   const cache = new Map<AST.Node, Facts>()
 
   function of(node: AST.Node): Facts {
@@ -206,6 +209,8 @@ export function createFacts(parsed: ParsedRegExp): FactsApi {
           if (!part)
             return null
           text.push(...part)
+          if (text.length > maxSample)
+            return null
         }
         return text
       }
@@ -216,6 +221,10 @@ export function createFacts(parsed: ParsedRegExp): FactsApi {
             ? []
             : null
         }
+        if (!element.length)
+          return []
+        if (element.length * node.min > maxSample)
+          return null
         const text: number[] = []
         for (let index = 0; index < node.min; index++)
           text.push(...element)

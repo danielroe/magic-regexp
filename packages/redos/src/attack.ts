@@ -45,10 +45,12 @@ export function prefixFor(target: AST.Node, facts: FactsApi, avoid: ReadonlySet<
       const part = facts.shortest(parent.element, avoid)
       if (!part)
         return null
-      for (let count = 0; count < parent.min - 1; count++)
-        text.push(...part)
-      if (text.length > MAX_PREFIX)
+      if (text.length + part.length * Math.max(parent.min - 1, 0) > MAX_PREFIX)
         return null
+      if (part.length) {
+        for (let count = 0; count < parent.min - 1; count++)
+          text.push(...part)
+      }
     }
   }
   return String.fromCodePoint(...text)
