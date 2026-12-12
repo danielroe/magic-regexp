@@ -369,12 +369,13 @@ describe('options', () => {
     expect(analyse(parse('(a+)+b'), { maxLength: 6 })).toEqual({ unsafe: false })
   })
 
-  it('reports what a tiny step budget confirms', () => {
-    const report = analyse(parse('(a+)+b'), { maxSteps: 8 })
-    if (!report.unsafe)
-      throw new Error('expected an unsafe report')
-    expect(report.short.steps).toBeLessThanOrEqual(9)
-    expect(report.long.aborted).toBe(true)
+  it('says nothing when even the smallest probe runs out of budget', () => {
+    expect(analyse(parse('(a+)+b'), { maxSteps: 8 })).toEqual({ unsafe: false })
+    expect(analyse(parse('a+'), { maxSteps: 1 })).toEqual({ unsafe: false })
+  })
+
+  it('reports a fixed cost that fills the step budget as safe', () => {
+    expect(analyse(parse('(?=(?:a?){1000000})a+'))).toEqual({ unsafe: false })
   })
 
   it('says nothing when the step budget is too small to tell', () => {

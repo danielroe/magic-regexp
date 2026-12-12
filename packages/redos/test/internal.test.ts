@@ -532,8 +532,8 @@ describe('probe', () => {
     expect(classifyGrowth(() => ({ steps: 10, aborted: false }), 200_000)).toBeNull()
   })
 
-  it('reads a probe that runs out of budget at its smallest count', () => {
-    expect(classifyGrowth(() => ({ steps: 200_001, aborted: true }), 200_000)).toEqual({ growth: 'exponential' })
+  it('reads nothing from a probe that runs out of budget at its smallest count', () => {
+    expect(classifyGrowth(() => ({ steps: 200_001, aborted: true }), 200_000)).toBeNull()
   })
 
   it('reads a probe that runs out of budget after one comparison', () => {
