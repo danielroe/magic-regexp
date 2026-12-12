@@ -104,6 +104,8 @@ export function unsupportedReason(parsed: ParsedRegExp): string | null {
   for (const node of parsed.nodes) {
     if (unicode && node.type === 'Assertion' && node.kind === 'word')
       return 'word boundaries in unicode mode are outside what the diff can compare'
+    if (node.type === 'ClassStringDisjunction' && parsed.flagsAt(node).ignoreCase)
+      return 'class strings under the i flag are outside what the diff can compare'
     const reason = reasonFor(node)
     if (reason)
       return reason
@@ -262,7 +264,7 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
         for (const element of alternative.elements)
           text = union(text, span(element.value))
       }
-      return leaf(text, parsed.flagsAt(node).ignoreCase)
+      return leaf(text, false)
     }
     return classSet(node)
   }

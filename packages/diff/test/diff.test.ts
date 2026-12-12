@@ -143,6 +143,13 @@ describe('syntax the comparison cannot model', () => {
     expect(compare('[\\q{a}]', 'a', 'v', 'v')).toEqual({ kind: 'equivalent' })
   })
 
+  it('refuses class strings under the `i` flag', () => {
+    expect(compare('[\\q{A}]', '[\\q{a}]', 'iv', 'iv')).toEqual({
+      kind: 'unknown',
+      reason: 'class strings under the i flag are outside what the diff can compare',
+    })
+  })
+
   it('refuses patterns too large to search', () => {
     expect(diff(parse('a{0,3000}'), parse('a{0,3001}'), { maxStates: 100 })).toEqual({
       kind: 'unknown',

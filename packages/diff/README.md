@@ -25,7 +25,7 @@ diff(parse('a(?=b)'), parse('ab')) // { kind: 'unknown', reason: 'lookarounds ar
 
 Characters, classes and sets (including the `v`-mode operations), unicode property escapes, alternation, groups, greedy and lazy quantifiers, `^` and `$` with and without `m`, `\b` and `\B` with and without `i`, and the `d`, `g`, `i`, `m`, `s`, `u`, `v` and `y` flags.
 
-Backreferences, lookarounds, properties of strings, word boundaries in unicode mode, class strings that are not exactly one character and classes that split the surrogate range return `unknown`, as does a comparison that needs more than `maxStates` product states. Word boundaries are refused in unicode mode because the runtime and the engine disagree about them next to a surrogate pair, so no text can satisfy both.
+Backreferences, lookarounds, properties of strings, word boundaries in unicode mode, class strings that are not exactly one character or that sit under `i`, and classes that split the surrogate range return `unknown`, as does a comparison that needs more than `maxStates` product states. Word boundaries are refused in unicode mode because the runtime and the engine disagree about them next to a surrogate pair, so no text can satisfy both.
 
 A property's code points are read once, with one `RegExp` over every code point at a time, and kept for later comparisons.
 
