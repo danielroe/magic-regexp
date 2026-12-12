@@ -254,8 +254,7 @@ const preferredSamples = [
 
 /**
  * A character the set holds, preferring a familiar printable one that `avoid` does not name.
- * `avoid` is only a preference: a set whose members are all named there still gives one up. Surrogates are never returned,
- * so the result is one code unit in every mode.
+ * `avoid` is only a preference: a set whose members are all named there still gives one up. Surrogates are never returned.
  */
 export function sampleChar(set: CharSet, avoid: ReadonlySet<number> = new Set()): number | null {
   for (const codePoint of preferredSamples) {
@@ -265,7 +264,13 @@ export function sampleChar(set: CharSet, avoid: ReadonlySet<number> = new Set())
   for (const [lo, hi] of set) {
     for (let codePoint = Math.max(lo, 0x20); codePoint <= hi; codePoint++) {
       if (codePoint >= SURROGATES[0] && codePoint <= SURROGATES[1])
-        break
+        codePoint = SURROGATES[1]
+      else if (!avoid.has(codePoint))
+        return codePoint
+    }
+  }
+  for (const [lo, hi] of set) {
+    for (let codePoint = lo; codePoint <= Math.min(hi, 0x1F); codePoint++) {
       if (!avoid.has(codePoint))
         return codePoint
     }
@@ -279,7 +284,7 @@ function firstMember(set: CharSet): number | null {
     if (lo < SURROGATES[0])
       return lo
     if (hi > SURROGATES[1])
-      return SURROGATES[1] + 1
+      return Math.max(lo, SURROGATES[1] + 1)
   }
   return null
 }

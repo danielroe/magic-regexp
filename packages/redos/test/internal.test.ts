@@ -109,6 +109,13 @@ describe('charset', () => {
     expect(sampleChar(noChar)).toBeNull()
   })
 
+  it('samples an unavoided member wherever the set holds one', () => {
+    expect(sampleChar(range(0, 1), new Set([0]))).toBe(1)
+    const lowSurrogateNeighbours = new Set(Array.from({ length: 0x800 }, (_, index) => 0xD000 + index))
+    expect(sampleChar(range(0xD000, 0xE100), lowSurrogateNeighbours)).toBe(0xE000)
+    expect(sampleChar(range(0x1F600), new Set([0x1F600]))).toBe(0x1F600)
+  })
+
   it('reads the set of an atom', () => {
     const cases: [string, string, CharSet][] = [
       [
