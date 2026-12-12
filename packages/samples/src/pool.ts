@@ -64,11 +64,8 @@ const MAX_ACCEPTED = 8
 export function createPool(parsed: ParsedRegExp, program: Program, rng: Rng): Pool {
   const literal: string[] = []
   for (const node of parsed.nodes) {
-    if (node.type === 'Character') {
-      const char = String.fromCodePoint(node.value)
-      if (LETTERS.includes(char) || CAPITALS.includes(char) || DIGITS.includes(char))
-        literal.push(char)
-    }
+    if (node.type === 'Character')
+      literal.push(String.fromCodePoint(node.value))
   }
 
   const chars = [

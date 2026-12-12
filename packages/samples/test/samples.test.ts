@@ -171,6 +171,11 @@ describe('the matches', () => {
     expect(samples(parse('colou?r')).matches.map(match => match.text)).toEqual(['colour', 'color'])
     expect(samples(parse('ab*c')).matches.map(match => match.text)).toEqual(['abc', 'abbbc', 'ac'])
   })
+
+  it('offers a character the pattern names outside ASCII', { timeout: 30_000 }, () => {
+    expect(samples(parse('^[☃]?$')).matches.map(match => match.text)).toEqual(['☃', ''])
+    expect(samples(parse('[\\u2603]')).matches.map(match => match.text)).toEqual(['☃'])
+  })
 })
 
 describe('a pattern that offers no alternative', () => {
