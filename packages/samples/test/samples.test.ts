@@ -4,7 +4,14 @@ import { compile, createCoverage, exec, parse } from '@magic-regexp/engine'
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SEED, samples } from '../src'
 import { axes, plans } from '../src/plan'
+import { createPool, MAX_LITERALS, MAX_PROBES } from '../src/pool'
+import { createRng } from '../src/rng'
 import { alternativeHits, check, distance } from './support'
+
+/** A pattern of `sets` sets that accept none of the pool, followed by `literals` characters that no symbol in it matches. */
+function longPattern(sets: number, literals: number): string {
+  return '\\p{Script=Cherokee}'.repeat(sets) + Array.from({ length: literals }, (_, index) => `\\u${(0x2600 + index).toString(16)}`).join('')
+}
 
 const CASES: [source: string, flags?: string][] = [
   ['\\d+'],
@@ -111,6 +118,28 @@ describe('the options', () => {
     const wide = parse(`(?:${Array.from({ length: 200 }, (_, index) => `a${index}|`).join('')}z)`)
     expect(plans(axes(wide))).toHaveLength(48)
     expect(plans(axes(parse('(?:a|b)'.repeat(100))))).toHaveLength(48)
+  })
+
+  it('keeps the pool small however many characters a pattern names', { timeout: 30_000 }, () => {
+    const source = longPattern(1, 1000)
+    const parsed = parse(source, 'u')
+    const pool = createPool(parsed, compile(parsed), createRng(DEFAULT_SEED))
+    for (const node of parsed.nodes) {
+      if (node.type === 'CharacterSet' || node.type === 'CharacterClass' || node.type === 'ExpressionCharacterClass')
+        pool.pick(node)
+    }
+    expect(pool.probes()).toBeLessThanOrEqual(MAX_LITERALS + 200)
+  })
+
+  it('stops probing once the pool has spent its budget', { timeout: 30_000 }, () => {
+    const parsed = parse(longPattern(1000, 1), 'u')
+    const pool = createPool(parsed, compile(parsed), createRng(DEFAULT_SEED))
+    for (const node of parsed.nodes) {
+      if (node.type === 'CharacterSet' || node.type === 'CharacterClass' || node.type === 'ExpressionCharacterClass')
+        pool.pick(node)
+    }
+    expect(pool.probes()).toBe(MAX_PROBES)
+    expect(samples(parsed)).toEqual({ matches: [], nearMisses: [] })
   })
 
   it('rounds a fractional limit down', () => {

@@ -91,6 +91,8 @@ function elements(context: Context, run: Run, writer: Writer, alternative: AST.A
 }
 
 function writeElement(context: Context, run: Run, writer: Writer, node: AST.Element): void {
+  if (writer.failed())
+    return
   switch (node.type) {
     case 'Character':
       writer.write(String.fromCodePoint(node.value))

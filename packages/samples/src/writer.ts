@@ -11,6 +11,8 @@ export interface Writer {
   behind: (text: string) => void
   /** Gives up on this text, whatever is written later. */
   fail: () => void
+  /** Whether the text has already broken a rule, so writing more cannot make it valid. */
+  failed: () => boolean
   /** Offset the next `write` goes to. */
   cursor: () => number
   /** The character written just before the cursor, if any. */
@@ -29,8 +31,6 @@ export function createWriter(maxLength: number): Writer {
   let ok = true
 
   function put(start: number, text: string) {
-    if (!ok)
-      return
     for (let index = 0; index < text.length; index++) {
       const key = start + index
       const unit = text[index]!
@@ -65,6 +65,7 @@ export function createWriter(maxLength: number): Writer {
     fail() {
       ok = false
     },
+    failed: () => !ok,
     cursor: () => at,
     last: () => cells.get(at - 1),
     slice(start, end) {

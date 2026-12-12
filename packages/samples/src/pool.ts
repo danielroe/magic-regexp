@@ -11,6 +11,8 @@ export interface Pool {
    * left out when the set offers another text, so that a repetition does not read as one character repeated.
    */
   pick: (node: AST.CharacterSet | AST.CharacterClass | AST.ExpressionCharacterClass, avoid?: string) => string | undefined
+  /** Candidates probed against set members so far, which {@link MAX_PROBES} bounds. */
+  probes: () => number
 }
 
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz'
@@ -61,11 +63,28 @@ const TEXTS = [
 /** How many accepted candidates a set is picked from, so that one sample does not read the whole pool. */
 const MAX_ACCEPTED = 8
 
+/** Most of the characters a pattern names that the pool keeps, so that a long pattern does not lengthen every probe. */
+export const MAX_LITERALS = 64
+
+/**
+ * Most candidates probed against set members in one call. Each set keeps a cache of what it rejected, so a pattern with
+ * many sets over a long pool would otherwise cost memory in proportion to the product of the two.
+ */
+export const MAX_PROBES = 100_000
+
 export function createPool(parsed: ParsedRegExp, program: Program, rng: Rng): Pool {
   const literal: string[] = []
+  const seen = new Set<string>()
   for (const node of parsed.nodes) {
-    if (node.type === 'Character')
-      literal.push(String.fromCodePoint(node.value))
+    if (literal.length === MAX_LITERALS)
+      break
+    if (node.type !== 'Character')
+      continue
+    const text = String.fromCodePoint(node.value)
+    if (seen.has(text))
+      continue
+    seen.add(text)
+    literal.push(text)
   }
 
   const chars = [
@@ -79,8 +98,10 @@ export function createPool(parsed: ParsedRegExp, program: Program, rng: Rng): Po
     ]),
   ]
   const accepted = new Map<number, string[]>()
+  let probes = 0
 
   return {
+    probes: () => probes,
     pick(node, avoid) {
       const id = parsed.ids.get(node)!
       let found = accepted.get(id)
@@ -93,6 +114,9 @@ export function createPool(parsed: ParsedRegExp, program: Program, rng: Rng): Po
               ...TEXTS,
               ...chars,
             ]) {
+          if (probes === MAX_PROBES)
+            break
+          probes++
           if (set.hasText(text))
             found.push(text)
           if (found.length === MAX_ACCEPTED)
