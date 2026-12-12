@@ -68,6 +68,26 @@ describe('coverage with an expected result', () => {
     })
   })
 
+  it('treats a matching NaN `lastIndex` as agreement', () => {
+    for (const input of ['a', 'b']) {
+      const coverage = createCoverage(compile(parse('a')))
+      const regexp = /a/
+      regexp.lastIndex = Number.NaN
+      const native = regexp.exec(input)
+      const result = coverage.exec(input, {
+        lastIndex: Number.NaN,
+        expected: { result: native, lastIndex: regexp.lastIndex },
+      })
+      expect(result.lastIndex).toBeNaN()
+      expect(coverage.report()).toMatchObject({
+        diverged: 0,
+        execs: input === 'a'
+          ? { matched: 1, failed: 0, aborted: 0 }
+          : { matched: 0, failed: 1, aborted: 0 },
+      })
+    }
+  })
+
   it('tallies a differing match index, capture, named group or index', () => {
     const coverage = createCoverage(compile(parse('(?<k>a)', 'dg')))
     const base = () => /(?<k>a)/d.exec('a')!

@@ -830,12 +830,17 @@ function sameIndices(a: ExecIndices | undefined, b: RegExpIndicesArray | undefin
     && keys.every(key => sameSpan(left[key], right[key]))
 }
 
+/** Equality of two `lastIndex` values, where two `NaN` values count as equal because native leaves a `NaN` in place. */
+function sameLastIndex(a: number, b: number): boolean {
+  return a === b || (Number.isNaN(a) && Number.isNaN(b))
+}
+
 /** Whether the interpreter reproduced what native `exec` returned. */
 function sameCall(program: Program, input: string, result: ExecResult, expected: ExpectedExec): boolean {
   const native = expected.result
   if (result.status !== 'match')
-    return native === null && result.lastIndex === expected.lastIndex
-  if (!native || result.lastIndex !== expected.lastIndex)
+    return native === null && sameLastIndex(result.lastIndex, expected.lastIndex)
+  if (!native || !sameLastIndex(result.lastIndex, expected.lastIndex))
     return false
   const array = toExecArray(program, input, result)
   if (!array || array.index !== native.index || array.length !== native.length)
