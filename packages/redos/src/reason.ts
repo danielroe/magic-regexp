@@ -1,5 +1,5 @@
 import type { CandidateKind } from './candidates'
-import type { Growth } from './types'
+import type { Growth, RedosCause } from './types'
 
 export interface ReasonInput {
   /** The part of the source responsible, without backticks. */
@@ -9,6 +9,7 @@ export interface ReasonInput {
   /** The literal that follows the responsible part, if there is one. */
   follow: string | null
   kind: CandidateKind
+  cause: RedosCause
   growth: Growth
 }
 
@@ -20,12 +21,32 @@ function ordinal(degree: number): string {
   return `${degree}th power`
 }
 
+function doubling(degree: number): string {
+  if (degree === 2)
+    return 'four'
+  if (degree === 3)
+    return 'eight'
+  return String(2 ** degree)
+}
+
+function perDoubling(growth: Growth): string {
+  return growth.growth === 'exponential'
+    ? 'roughly doubles the work with each extra character'
+    : `takes about ${doubling(growth.degree)} times as long each time it doubles`
+}
+
 /** One sentence that names the responsible part of the pattern and what a run of the pump costs. */
 export function buildReason(input: ReasonInput): string {
   const trigger = `\`${input.trigger}\``
   const run = input.follow
     ? `a run of \`${input.pump}\` with no \`${input.follow}\` after it`
     : `a run of \`${input.pump}\` with nothing the rest of the pattern accepts after it`
+
+  if (input.kind === 'retries') {
+    return input.cause === 'retries'
+      ? `${trigger} is tried again from every later position, so ${run} ${perDoubling(input.growth)}.`
+      : `${trigger} is tried again from every later position, and one attempt at ${run} already grows faster than the run, so the whole call ${perDoubling(input.growth)}.`
+  }
 
   let why: string
   switch (input.kind) {

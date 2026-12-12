@@ -3,12 +3,12 @@ import type { ParsedRegExp, Program } from '@magic-regexp/engine'
 import type { Attack } from './attack'
 import type { Candidate } from './candidates'
 import type { FactsApi } from './facts'
-import type { RedosOptions, RedosReport, RedosUnsafe } from './types'
+import type { Growth, RedosCause, RedosOptions, RedosReport, RedosUnsafe } from './types'
 
 import { compile } from '@magic-regexp/engine'
 import { attackSuffixes, attackText, prefixFor } from './attack'
-import { findCandidates } from './candidates'
-import { sampleChar } from './charset'
+import { findCandidates, findRetriesCandidates } from './candidates'
+import { intersect, isEmpty, sampleChar } from './charset'
 import { createFacts } from './facts'
 import { attemptSteps, classifyGrowth, positionSteps, searchSteps } from './probe'
 import { buildReason } from './reason'
@@ -33,8 +33,8 @@ interface Limits {
  * Report whether a pattern can be made to backtrack super-linearly, with the attack strings that show it.
  *
  * A static scan proposes the places worth attacking; a report needs the interpreter's own step counts to confirm that the cost
- * of an attack string grows faster than its length. The growth is read from the first match attempt, so that the search over
- * start positions, which costs the same for any pattern that has to fail at every offset, does not count as the pattern's own.
+ * of an attack string grows faster than its length. Growth is read from the whole `test` call, over every start position, and
+ * `cause` says whether one attempt is already super-linear or only the search over start positions is.
  */
 export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): RedosReport {
   const maxSteps = options.maxSteps ?? DEFAULT_MAX_STEPS
@@ -45,11 +45,11 @@ export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): Redos
     throw new RangeError(`maxLength must be a positive integer, got ${maxLength}`)
 
   const facts = createFacts(parsed)
-  const candidates = findCandidates(parsed, facts)
-  if (!candidates.length)
-    return { unsafe: false }
-
   const program = compile(parsed)
+  const candidates = [
+    ...findCandidates(parsed, facts),
+    ...findRetriesCandidates(parsed, facts),
+  ]
   for (const candidate of candidates) {
     const report = investigate(parsed, program, facts, candidate, { maxSteps, maxLength })
     if (report)
@@ -58,13 +58,15 @@ export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): Redos
   return { unsafe: false }
 }
 
-function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp): string | null {
+function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp, facts: FactsApi): string | null {
   const elements: readonly AST.Node[] = quantifier.parent.elements
   let index = 0
   while (index < elements.length && elements[index] !== quantifier)
     index++
   const next = elements[index + 1]
-  return next?.type === 'Character'
+  if (next?.type !== 'Character')
+    return null
+  return isEmpty(intersect(facts.consumed(quantifier.element), facts.consumed(next)))
     ? parsed.source.slice(next.start, next.end)
     : null
 }
@@ -102,7 +104,11 @@ function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, 
       continue
     for (const suffix of attackSuffixes) {
       const attack: Attack = { prefix, pump, pumpNode: node, suffix }
-      const measurement = attemptSteps(program, attackText(attack, SELECTION_REPEATS), cap)
+      // A retries attack is only expensive over the whole search, so those suffixes are ranked by full-call steps.
+      const run = candidate.kind === 'retries'
+        ? searchSteps
+        : attemptSteps
+      const measurement = run(program, attackText(attack, SELECTION_REPEATS), cap)
       const score = measurement.aborted
         ? cap + 1
         : measurement.steps
@@ -112,22 +118,51 @@ function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, 
   return options.sort((a, b) => b.score - a.score).map(option => option.attack)
 }
 
+/**
+ * The growth of a whole `test` call from the growth of one attempt and of the search that repeats it.
+ *
+ * An attempt that already grows exponentially makes the call exponential, since the call is a sum of attempts; otherwise the
+ * search is the sum the caller pays for, so the steeper degree wins.
+ */
+function mergeGrowth(attempt: Growth | null, search: Growth | null): Growth | null {
+  if (attempt?.growth === 'exponential' || search?.growth === 'exponential')
+    return { growth: 'exponential' }
+  const degree = Math.max(degreeOf(attempt), degreeOf(search))
+  if (!degree)
+    return null
+  return { growth: 'polynomial', degree }
+}
+
+function degreeOf(growth: Growth | null): number {
+  if (growth?.growth === 'polynomial')
+    return growth.degree
+  return 0
+}
+
 function investigate(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): RedosUnsafe | null {
   for (const attack of attackOptions(program, facts, candidate, limits).slice(0, MAX_CLASSIFICATIONS)) {
-    const report = reportFor(parsed, program, candidate, attack, limits)
+    const report = reportFor(parsed, program, facts, candidate, attack, limits)
     if (report)
       return report
   }
   return null
 }
 
-function reportFor(parsed: ParsedRegExp, program: Program, candidate: Candidate, attack: Attack, limits: Limits): RedosUnsafe | null {
-  const classification = classifyGrowth(
+function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, attack: Attack, limits: Limits): RedosUnsafe | null {
+  const attempt = classifyGrowth(
     repeats => attemptSteps(program, attackText(attack, repeats), limits.maxSteps),
     limits.maxSteps,
   )
-  if (!classification)
+  const search = classifyGrowth(
+    repeats => searchSteps(program, attackText(attack, repeats), limits.maxSteps),
+    limits.maxSteps,
+  )
+  const classification = mergeGrowth(attempt, search)
+  if (!classification || (candidate.kind !== 'retries' && !attempt))
     return null
+  const cause: RedosCause = attempt
+    ? 'backtracking'
+    : 'retries'
 
   const base = attack.prefix.length + attack.suffix.length
   const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
@@ -149,17 +184,24 @@ function reportFor(parsed: ParsedRegExp, program: Program, candidate: Candidate,
   // In a sequence candidate the element after the first repeat is part of the run the pump feeds, not a terminator.
   const follow = candidate.kind === 'sequence'
     ? null
-    : followingLiteral(candidate.quantifier, parsed)
+    : followingLiteral(candidate.quantifier, parsed, facts)
+  const trigger = parsed.source.slice(candidate.from, candidate.to)
+  const pump = parsed.source.slice(attack.pumpNode.start, attack.pumpNode.end)
+  // The reason puts each part between backticks, and a part that carries one of its own cannot be quoted that way.
+  if ([trigger, pump, follow].some(part => part?.includes('`')))
+    return null
   return {
     unsafe: true,
     reason: buildReason({
-      trigger: parsed.source.slice(candidate.from, candidate.to),
-      pump: parsed.source.slice(attack.pumpNode.start, attack.pumpNode.end),
+      trigger,
+      pump,
       follow,
       kind: candidate.kind,
+      cause,
       growth: classification,
     }),
     node: parsed.ids.get(candidate.quantifier)!,
+    cause,
     ...classification,
     short: {
       text: attackText(attack, shortRepeats),

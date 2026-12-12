@@ -79,8 +79,11 @@ export function classifyGrowth(measure: (repeats: number) => Measurement, maxSte
     steps.push(measurement.steps)
   }
 
-  if (steps.length < 2)
+  if (!steps.length)
     return { growth: 'exponential' }
+  // One completed pump count and a budget stop leave no slope to read.
+  if (steps.length < 2)
+    return null
   const counted = steps.slice(-3)
   const slopes: number[] = []
   for (let index = 1; index < counted.length; index++)

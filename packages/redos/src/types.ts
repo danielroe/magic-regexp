@@ -9,6 +9,14 @@ export interface RedosOptions {
 /** How the cost of a pattern grows with the length of an attack string. */
 export type RedosGrowth = 'exponential' | 'polynomial'
 
+/**
+ * What makes the cost of a whole `test` call grow faster than the input.
+ *
+ * `'backtracking'` when one match attempt already costs more than linear time, `'retries'` when each attempt is linear and
+ * only the search from every later start position is not.
+ */
+export type RedosCause = 'backtracking' | 'retries'
+
 /** The growth a probe confirmed, with a degree for polynomial growth. */
 export type Growth
   = | { growth: 'exponential' }
@@ -36,6 +44,7 @@ export type RedosUnsafe = {
   reason: string
   /** Node id of the quantifier (or alternation) responsible, as an index into `ParsedRegExp.nodes`. */
   node: number
+  cause: RedosCause
   short: RedosShortProbe
   long: RedosLongProbe
 } & Growth
