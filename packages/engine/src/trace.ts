@@ -278,7 +278,8 @@ export interface CaptureSpan {
 
 /**
  * Capture state after the event at `index`: every group on the current path that holds a span, in node order. A group
- * inside a quantifier is unset again when a later iteration of that quantifier starts.
+ * inside a quantifier is unset again when a later iteration of that quantifier starts, and a group inside a negative
+ * lookaround is unset again when the body matches, which fails the assertion.
  *
  * @throws {RangeError} when `index` is not the index of a stored event.
  */
@@ -287,6 +288,8 @@ export function capturesAt(trace: Trace, index: number): CaptureSpan[] {
   const { events } = trace
   const open = new Map<number, CaptureSpan & { at: number }>()
   const iterations = new Map<number, number>()
+  /** The lookarounds whose body is being folded, innermost last, with the path position of their `look` event. */
+  const looks: { node: number, at: number }[] = []
   for (const at of path) {
     const word = events[at * WORDS]!
     const kind = word & 15
@@ -314,6 +317,18 @@ export function capturesAt(trace: Trace, index: number): CaptureSpan[] {
         }
       }
       iterations.set(node, at)
+    }
+    else if (kind === EventKind.look) {
+      looks.push({ node, at })
+    }
+    else if ((kind === EventKind.match || kind === EventKind.fail) && looks[looks.length - 1]?.node === node) {
+      const look = looks.pop()!
+      if (kind === EventKind.fail && (events[at * WORDS + 2]! & 3) === FailReason.negated) {
+        for (const [group, span] of open) {
+          if (span.at > look.at)
+            open.delete(group)
+        }
+      }
     }
   }
   return [

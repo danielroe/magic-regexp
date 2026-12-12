@@ -130,6 +130,24 @@ describe('capturesAt', () => {
     ])
   })
 
+  it('restores the captures from before a negative lookaround whose body matched', () => {
+    const program = compile(parse('(b)(?!(a))'))
+    const [before, inside] = program.parsed.groups.map(group => program.parsed.ids.get(group)!)
+    const recorded = record('(b)(?!(a))', 'ba')
+    expect(capturesAt(recorded, 5)).toEqual([
+      { node: before!, start: 0, end: 1 },
+      { node: inside!, start: 1, end: 2 },
+    ])
+    expect(eventAt(recorded, 6)).toMatchObject({
+      kind: 'fail',
+      reason: 'negated',
+      pos: 1,
+    })
+    expect(capturesAt(recorded, 6)).toEqual([
+      { node: before!, start: 0, end: 1 },
+    ])
+  })
+
   it('equals the captures of the exec result at `accept`', { timeout: 20_000 }, () => {
     fc.assert(fc.property(patternArbitrary(supportedFeatures), inputArbitrary(), fc.nat(11), ({ source, flags }, input, lastIndex) => {
       const program = compile(parse(source, flags))
