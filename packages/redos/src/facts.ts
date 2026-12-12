@@ -2,7 +2,16 @@ import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { CharSet } from './charset'
 
-import { charSetOf, fold, noChar, sampleChar, union } from './charset'
+import { anyChar, charSetOf, fold, noChar, sampleChar, union } from './charset'
+
+const MAX_RANGES = 64
+
+/** The set, or every character once it holds more ranges than a pattern needs to be told apart. */
+function widened(set: CharSet): CharSet {
+  return set.length > MAX_RANGES
+    ? anyChar
+    : set
+}
 
 /** What a node matches, without running it. */
 export interface Facts {
@@ -12,7 +21,7 @@ export interface Facts {
   minLength: number
   /** Longest match, in UTF-16 code units, or `Infinity`. */
   maxLength: number
-  /** Characters a match can start with. */
+  /** Characters a match can start with, over-approximated. */
   first: CharSet
 }
 
@@ -53,7 +62,11 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
     const known = cache.get(node)
     if (known)
       return known
-    const facts = compute(node)
+    const computed = compute(node)
+    const facts = {
+      ...computed,
+      first: widened(computed.first),
+    }
     cache.set(node, facts)
     return facts
   }
@@ -174,7 +187,7 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
     const known = consumedCache.get(node)
     if (known)
       return known
-    const set = computeConsumed(node)
+    const set = widened(computeConsumed(node))
     consumedCache.set(node, set)
     return set
   }

@@ -307,6 +307,21 @@ describe('facts', () => {
     expect(createFacts(parsed).shortest(parsed.nodes[2]!, nothing)).toEqual(Array.from({ length: 40 }).fill(97))
   })
 
+  it('widens a set once it holds more ranges than it is worth keeping', () => {
+    let captures = '(a)'
+    for (let index = 2; index <= 300; index++)
+      captures += `(a\\u{${(0x4E00 + 2 * index).toString(16)}}\\${index - 1})`
+    const chained = parse(`(?:${captures})+b`, 'u')
+    const facts = createFacts(chained)
+    expect(chained.groups.every(group => facts.consumed(group).length <= 64)).toBe(true)
+    expect(facts.consumed(chained.groups[299]!)).toEqual(anyChar)
+    expect(facts.consumed(chained.groups[10]!)).toHaveLength(11)
+
+    const branches = Array.from({ length: 100 }, (_, index) => `\\u{${(0x4E00 + 2 * index).toString(16)}}`).join('|')
+    const alternation = parse(`(?:${branches})`, 'u')
+    expect(createFacts(alternation).of(alternation.pattern).first).toEqual(anyChar)
+  })
+
   it('counts the characters a backreference can match', () => {
     const plain = parse('(a)(\\1)')
     expect(createFacts(plain).consumed(plain.nodes[5]!)).toEqual(range(97))
