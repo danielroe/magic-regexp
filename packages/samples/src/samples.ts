@@ -5,7 +5,7 @@ import type { Rng } from './rng'
 import type { Sample, Samples, SamplesOptions } from './types'
 
 import { compile } from '@magic-regexp/engine'
-import { select } from './coverage'
+import { alternativeNode, confirm, select } from './coverage'
 import { generate } from './generate'
 import { applyEdit, edits } from './miss'
 import { axes, plans } from './plan'
@@ -78,12 +78,21 @@ function findMatches(context: Context, list: readonly Plan[], limit: number, max
     : found.map((_, index) => index)
   return order.map((index) => {
     const { text, choices, nodes } = found[index]!
+    const held = confirm(context.parsed, context.program, text, choices, BUDGET)
     return {
       text,
-      reason: matchReason(context.parsed, choices),
-      nodes,
+      reason: matchReason(context.parsed, held),
+      nodes: exercised(context.parsed, choices, held, nodes),
     }
   })
+}
+
+/** The nodes of a match, less those of an alternative the match does not take. */
+function exercised(parsed: ParsedRegExp, planned: readonly Choice[], held: readonly Choice[], nodes: readonly number[]): number[] {
+  const dropped = new Set(planned
+    .filter(choice => choice.kind === 'alternative' && !held.includes(choice))
+    .map(choice => alternativeNode(parsed, choice)))
+  return nodes.filter(node => !dropped.has(node))
 }
 
 /**
