@@ -181,6 +181,32 @@ describe('charset', () => {
     }
   })
 
+  it('leaves in what an approximate set cannot rule out', () => {
+    const cases: [string, string, CharSet][] = [
+      [
+        '[a--\\p{Nd}]',
+        'v',
+        range(97),
+      ],
+      ['[^\\p{L}]', 'u', anyChar],
+      ['[^\\p{L}--a]', 'v', anyChar],
+      [
+        '[^\\w--\\d]',
+        'v',
+        complement(subtract(word, digit)),
+      ],
+      [
+        '[[a-c]--[b&&\\p{L}]]',
+        'v',
+        range(97, 99),
+      ],
+    ]
+    for (const [source, flags, expected] of cases) {
+      const parsed = parse(source, flags)
+      expect(charSetOf(parsed.nodes[2]!, parsed)).toEqual(expected)
+    }
+  })
+
   it('reads a space set', () => {
     const parsed = parse('\\s')
     expect(sampleChar(charSetOf(parsed.nodes[2]!, parsed))).toBe(0x20)

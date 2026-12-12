@@ -171,20 +171,26 @@ export function charSetOf(node: AST.Node, parsed: ParsedRegExp): CharSet {
       ], node, parsed)
     case 'CharacterClass': {
       const set = node.elements.reduce<CharSet>((acc, element) => union(acc, charSetOf(element, parsed)), noChar)
-      return node.negate
-        ? complement(set)
-        : set
+      if (!node.negate)
+        return set
+      return approximate(node)
+        ? anyChar
+        : complement(set)
     }
     case 'ExpressionCharacterClass': {
       const set = charSetOf(node.expression, parsed)
-      return node.negate
-        ? complement(set)
-        : set
+      if (!node.negate)
+        return set
+      return approximate(node)
+        ? anyChar
+        : complement(set)
     }
     case 'ClassIntersection':
       return intersect(charSetOf(node.left, parsed), charSetOf(node.right, parsed))
     case 'ClassSubtraction':
-      return subtract(charSetOf(node.left, parsed), charSetOf(node.right, parsed))
+      return approximate(node.right)
+        ? charSetOf(node.left, parsed)
+        : subtract(charSetOf(node.left, parsed), charSetOf(node.right, parsed))
     case 'CharacterSet': {
       if (node.kind === 'property')
         return anyChar
@@ -217,6 +223,23 @@ export function charSetOf(node: AST.Node, parsed: ParsedRegExp): CharSet {
       return node.elements.reduce<CharSet>((acc, element) => union(acc, charSetOf(element, parsed)), noChar)
     default:
       return noChar
+  }
+}
+
+/** Whether the set read for the node is wider than what it matches, so it cannot say what to leave out. */
+function approximate(node: AST.Node): boolean {
+  switch (node.type) {
+    case 'CharacterSet':
+      return node.kind === 'property'
+    case 'CharacterClass':
+      return node.elements.some(approximate)
+    case 'ExpressionCharacterClass':
+      return approximate(node.expression)
+    case 'ClassIntersection':
+    case 'ClassSubtraction':
+      return approximate(node.left) || approximate(node.right)
+    default:
+      return false
   }
 }
 
