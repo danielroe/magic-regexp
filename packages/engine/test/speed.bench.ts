@@ -5,6 +5,9 @@ import { compile, createCoverage, exec, parse } from '../src'
 /** The three reference patterns each run to this many steps, so a bench measures one fixed amount of work. */
 const STEPS = 1_000_000
 
+/** CodSpeed instruments every step, so a sweep of this size needs minutes where the default test timeout allows one. */
+const TIMEOUT = 1_800_000
+
 const references = [
   {
     name: 'catastrophic alternation',
@@ -30,13 +33,13 @@ describe('one million steps', () => {
     input,
   }))
 
-  test('without a consumer', async ({ bench }) => {
+  test('without a consumer', { timeout: TIMEOUT }, async ({ bench }) => {
     await bench.compare(...programs.map(({ name, program, input }) => bench(name, () => {
       exec(program, input, { maxSteps: STEPS })
     })), { iterations: 5, warmupIterations: 1 })
   })
 
-  test('with coverage', async ({ bench }) => {
+  test('with coverage', { timeout: TIMEOUT }, async ({ bench }) => {
     const coverages = programs.map(({ name, program }) => ({
       name,
       coverage: createCoverage(program),
