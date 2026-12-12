@@ -53,7 +53,7 @@ export function axes(parsed: ParsedRegExp): Axis[] {
   return list
 }
 
-/** Plans to generate strings from: the plainest one, then every axis set in turn, then every diagonal of the axes. */
+/** Plans to generate strings from: the plainest one, then every diagonal of the axes, then every axis set in turn. */
 export function plans(list: readonly Axis[]): Plan[] {
   const result: Plan[] = [
     blank(),
