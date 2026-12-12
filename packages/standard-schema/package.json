@@ -1,0 +1,36 @@
+{
+  "name": "@magic-regexp/standard-schema",
+  "type": "module",
+  "version": "1.0.0-alpha.0",
+  "description": "A Standard Schema validator built from a magic-regexp input",
+  "license": "MIT",
+  "homepage": "https://regexp.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/danielroe/magic-regexp.git",
+    "directory": "packages/standard-schema"
+  },
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown"
+  },
+  "peerDependencies": {
+    "magic-regexp": ">=1.0.0-alpha.0"
+  },
+  "devDependencies": {
+    "expect-type": "1.4.0",
+    "fast-check": "4.11.0",
+    "magic-regexp": "workspace:*",
+    "tsdown": "0.23.8",
+    "vitest": "5.1.2"
+  }
+}
