@@ -201,13 +201,17 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
     switch (node.type) {
       case 'Pattern':
       case 'CapturingGroup':
-      case 'Group':
+      case 'Group': {
+        let best: number[] | null = null
         for (const alternative of node.alternatives) {
           const text = shortest(alternative, avoid)
-          if (text)
-            return text
+          if (text && (!best || text.length < best.length))
+            best = text
+          if (best?.length === 0)
+            break
         }
-        return null
+        return best
+      }
       case 'Alternative': {
         const text: number[] = []
         for (const element of node.elements) {

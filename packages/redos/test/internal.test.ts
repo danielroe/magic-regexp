@@ -215,8 +215,12 @@ describe('facts', () => {
         [99, 99],
       ],
     })
-    expect(facts.shortest(group, nothing)).toEqual([97, 98])
-    expect(facts.shortest(parsed.pattern, nothing)).toEqual([97, 98])
+    expect(facts.shortest(group, nothing)).toEqual([99])
+    expect(facts.shortest(parsed.pattern, nothing)).toEqual([99])
+    const ties = parse('(?:ab|cd|e?|f)')
+    expect(createFacts(ties).shortest(ties.pattern, nothing)).toEqual([])
+    const firstOfEqual = parse('(?:ab|cd)')
+    expect(createFacts(firstOfEqual).shortest(firstOfEqual.pattern, nothing)).toEqual([97, 98])
     expect(facts.consumed(parsed.pattern)).toEqual(range(97, 99))
   })
 
