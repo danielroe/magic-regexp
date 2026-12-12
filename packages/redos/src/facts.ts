@@ -30,10 +30,14 @@ function groupByName(parsed: ParsedRegExp, name: string): AST.CapturingGroup | u
   return parsed.groups.find(group => group.name === name)
 }
 
+/** A group this reference can read: one that closed before it. A reference into a group it sits in matches the empty string. */
 function referencedGroup(parsed: ParsedRegExp, node: AST.Backreference): AST.CapturingGroup | undefined {
-  return typeof node.ref === 'number'
+  const group = typeof node.ref === 'number'
     ? parsed.groups[node.ref - 1]
     : groupByName(parsed, node.ref)
+  return group && group.end <= node.start
+    ? group
+    : undefined
 }
 
 /** Build the facts and sample strings for one parsed pattern. */
