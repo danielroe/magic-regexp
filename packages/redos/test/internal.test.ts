@@ -382,6 +382,14 @@ describe('candidates', () => {
     expect(findCandidates(parsed, createFacts(parsed))).toHaveLength(8)
   })
 
+  it('stops pairing repeats in one long sequence at its limit', () => {
+    const lefts = Array.from({ length: 800 }, (_, index) => `\\u{${(0x4E00 + index).toString(16)}}*`).join('')
+    const parsed = parse(`${lefts}z${'[\\u4E00-\\u9FFF]*'.repeat(800)}`, 'u')
+    const candidates = findCandidates(parsed, createFacts(parsed))
+    expect(candidates).toHaveLength(8)
+    expect(candidates.every(candidate => candidate.kind === 'sequence')).toBe(true)
+  })
+
   it('proposes the repeats a failing search tries again', () => {
     const parsed = parse('a+b')
     const candidates = findRetriesCandidates(parsed, createFacts(parsed))

@@ -46,6 +46,7 @@ function referencedGroup(parsed: ParsedRegExp, node: AST.Backreference): AST.Cap
 /** Build the facts and sample strings for one parsed pattern, sampling no string longer than `maxSample` code points. */
 export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   const cache = new Map<AST.Node, Facts>()
+  const consumedCache = new Map<AST.Node, CharSet>()
 
   function of(node: AST.Node): Facts {
     const known = cache.get(node)
@@ -165,6 +166,15 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   }
 
   function consumed(node: AST.Node): CharSet {
+    const known = consumedCache.get(node)
+    if (known)
+      return known
+    const set = computeConsumed(node)
+    consumedCache.set(node, set)
+    return set
+  }
+
+  function computeConsumed(node: AST.Node): CharSet {
     switch (node.type) {
       case 'Character':
       case 'CharacterClass':

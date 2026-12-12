@@ -114,51 +114,42 @@ function ambiguityInside(quantifier: AST.Quantifier, facts: FactsApi): { kind: C
   return null
 }
 
-/** The characters a pump can use so that everything between two repeats still matches, or `null` when nothing can. */
-function pumpChars(middle: readonly AST.Node[], shared: CharSet, facts: FactsApi): CharSet | null {
-  let pump = shared
-  for (const element of middle) {
-    if (facts.of(element).nullable)
-      continue
-    pump = intersect(pump, facts.consumed(element))
-    if (isEmpty(pump))
-      return null
-  }
-  return pump
-}
-
-/** Two repeats in one sequence that can split the same run of characters between them. */
-function sequenceCandidates(alternative: AST.Alternative, facts: FactsApi): Candidate[] {
+/** Up to `limit` pairs of repeats in one sequence that can split the same run of characters between them. */
+function sequenceCandidates(alternative: AST.Alternative, facts: FactsApi, limit: number): Candidate[] {
   const found: Candidate[] = []
   const elements = alternative.elements
-  for (let index = 0; index < elements.length; index++) {
+  for (let index = 0; index < elements.length && found.length < limit; index++) {
     const left = elements[index]!
     if (!isUnbounded(left) || facts.of(left.element).maxLength === 0)
       continue
     const leftChars = facts.consumed(left.element)
-    for (let next = index + 1; next < elements.length; next++) {
+    // Characters of `left` that every required element between it and `right` also accepts.
+    let passable = leftChars
+    for (let next = index + 1; next < elements.length && !isEmpty(passable) && found.length < limit; next++) {
       const right = elements[next]!
-      if (!isUnbounded(right) || facts.of(right.element).maxLength === 0)
-        continue
-      const rightChars = facts.consumed(right.element)
-      const shared = intersect(leftChars, rightChars)
-      if (isEmpty(shared))
-        continue
-      const pump = pumpChars(elements.slice(index + 1, next), shared, facts)
-      if (!pump)
-        continue
-      found.push({
-        kind: 'sequence',
-        quantifier: left,
-        from: left.start,
-        to: right.end,
-        pumps: [
-          { set: pump, node: left.element },
-          { set: shared, node: left.element },
-          { set: leftChars, node: left.element },
-          { set: rightChars, node: right.element },
-        ],
-      })
+      if (isUnbounded(right) && facts.of(right.element).maxLength > 0) {
+        const rightChars = facts.consumed(right.element)
+        const pump = intersect(passable, rightChars)
+        if (!isEmpty(pump)) {
+          found.push({
+            kind: 'sequence',
+            quantifier: left,
+            from: left.start,
+            to: right.end,
+            pumps: [
+              { set: pump, node: left.element },
+              {
+                set: intersect(leftChars, rightChars),
+                node: left.element,
+              },
+              { set: leftChars, node: left.element },
+              { set: rightChars, node: right.element },
+            ],
+          })
+        }
+      }
+      if (!facts.of(right).nullable)
+        passable = intersect(passable, facts.consumed(right))
     }
   }
   return found
@@ -176,7 +167,7 @@ export function findCandidates(parsed: { nodes: readonly AST.Node[] }, facts: Fa
     if (found.length >= limit)
       break
     if (node.type === 'Alternative') {
-      found.push(...sequenceCandidates(node, facts))
+      found.push(...sequenceCandidates(node, facts, limit - found.length))
       continue
     }
     if (!isUnbounded(node) || facts.of(node.element).maxLength === 0)
