@@ -1,5 +1,7 @@
 const TAG = /<(\/?)([A-Z][\w:-]*)((?:\s+[\w:-]+="[^"]*")*)\s*(\/?)>/gi
 const ENTITY = /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[\da-fA-F]+);)/
+// eslint-disable-next-line no-control-regex -- XML 1.0 has no representation for these code points
+const INVALID_CHARACTER = /[\u0000-\u0008\v\f\u000E-\u001F\uD800-\uDFFF\uFFFE\uFFFF]/u
 
 function unescapedAmpersand(fragment: string): string | undefined {
   const found = ENTITY.exec(fragment)
@@ -46,6 +48,9 @@ export function problems(svg: string): string[] {
   ].length
   if (opens !== tags)
     found.push('a < was not matched by a well formed tag')
+  const invalid = INVALID_CHARACTER.exec(svg)
+  if (invalid)
+    found.push(`a character XML cannot carry: ${JSON.stringify(invalid[0])}`)
 
   return found
 }

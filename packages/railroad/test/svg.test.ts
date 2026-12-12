@@ -79,8 +79,10 @@ describe('toSvg', () => {
     expect(svg).toContain('&lt;&amp;&quot;&gt;')
   })
 
-  it('replaces a character that XML cannot carry', () => {
+  it('replaces the characters XML cannot carry', () => {
     expect(toSvg(layout(parse('\u0001')))).toContain('\uFFFD')
+    expect(toSvg(layout(parse('a\uD800b')))).toContain('a\uFFFDb')
+    expect(toSvg(layout(parse('a\u{1F600}b')))).toContain('a\u{1F600}b')
   })
 
   it('is the same string on every call', () => {
