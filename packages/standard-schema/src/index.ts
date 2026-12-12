@@ -9,13 +9,15 @@ export type { StandardSchemaV1 } from './standard-schema'
 const ESCAPE_FLAG: Record<string, Flag | undefined> = { p: 'u', P: 'u', q: 'v' }
 
 /**
- * The flags the pattern needs: `v` for set notation and for a property of strings, `u` for a
- * Unicode property, and none otherwise. Escapes are skipped and classes counted, so text that only
- * looks like set notation (`a--b`, `[\[]`) adds nothing.
+ * The flags the pattern needs: `v` for set syntax (`\q{...}`, an operator between classes, or a
+ * balanced class inside a class), `u` for a Unicode property, and none otherwise. Escapes are skipped
+ * and classes counted, so text that only looks like set notation (`a--b`, `[\[]`) adds nothing, and
+ * a class left unclosed, which `v` cannot read, keeps the pattern legacy.
  */
 function neededFlags(source: string): Flag[] {
   let classes = 0
   let sets = false
+  let nested = false
   let property = false
   for (let index = 0; index < source.length; index++) {
     const char = source[index]
@@ -28,7 +30,7 @@ function neededFlags(source: string): Flag[] {
       index++
     }
     else if (char === '[') {
-      sets ||= classes > 0
+      nested ||= classes > 0
       classes++
     }
     else if (char === ']') {
@@ -38,7 +40,7 @@ function neededFlags(source: string): Flag[] {
       sets = true
     }
   }
-  if (sets) {
+  if (sets || (nested && classes === 0)) {
     return ['v']
   }
   if (property) {
@@ -62,13 +64,10 @@ function anchoredRegExp(input: Input): RegExp {
     return anchor(input, flags)
   }
   catch (error) {
-    if (!flags.length) {
+    if (flags[0] !== 'u') {
       throw error
     }
-    // `u` rejects a property of strings, which needs `v`, and `v` rejects a legacy class such as `[[]`.
-    if (flags[0] === 'v') {
-      return anchor(input, [])
-    }
+    // A property of strings is valid only under `v`, and the source does not say which properties those are.
     return anchor(input, ['v'])
   }
 }

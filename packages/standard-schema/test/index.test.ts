@@ -148,6 +148,26 @@ describe('toStandardSchema', () => {
     expect(flagsOf(legacy, 'a')).toBe('')
   })
 
+  it('fails closed when the runtime has no v flag', () => {
+    const nativeRegExp = globalThis.RegExp
+    globalThis.RegExp = new Proxy(nativeRegExp, {
+      construct(target, args) {
+        if (typeof args[1] === 'string' && args[1].includes('v')) {
+          throw new SyntaxError('Invalid flags')
+        }
+        return Reflect.construct(target, args)
+      },
+    }) as RegExpConstructor
+    try {
+      expect(() => toStandardSchema(exactly(charIn('x').orString('yz')))).toThrow()
+      expect(() => toStandardSchema(exactly(charIn('a', 'b').andChar('b', 'c')))).toThrow()
+      expect(validate(toStandardSchema(exactly(charIn('['))), '[')).toEqual({ value: '[' })
+    }
+    finally {
+      globalThis.RegExp = nativeRegExp
+    }
+  })
+
   it('throws when the input is not a valid pattern', () => {
     expect(() => toStandardSchema(raw('('))).toThrow()
     expect(() => toStandardSchema(raw(')|(?:'))).toThrow()
