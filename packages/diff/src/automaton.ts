@@ -298,6 +298,8 @@ function collapse(nodes: readonly SetNode[]): SetNode[] {
   }
   for (const node of nodes) {
     if (node.kind === 'leaf') {
+      if (node.ignoreCase !== ignoreCase)
+        flush()
       ignoreCase = node.ignoreCase
       values.push(...node.set)
     }

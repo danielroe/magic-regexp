@@ -364,6 +364,17 @@ describe('classes', () => {
     expect(diff(parse('[^a--a]', 'v'), parse('[\\s\\S]', 'v'))).toEqual({ kind: 'equivalent' })
   })
 
+  it('keeps the case folding of each part of a class', () => {
+    const pairs: [string, string][] = [
+      ['[a\\p{Nd}]', 'a|\\p{Nd}'],
+      ['[\\p{Nd}a]', 'a|\\p{Nd}'],
+      ['[a\\W]', 'a|\\W'],
+      ['[B\\p{Nd}c]', 'B|c|\\p{Nd}'],
+    ]
+    for (const [element, union] of pairs)
+      expect(diff(parse(element, 'iu'), parse(union, 'iu'))).toEqual({ kind: 'equivalent' })
+  })
+
   it('reads a class string with thousands of alternatives', () => {
     const alternatives = Array.from({ length: 5000 }, (_, index) => `\\q{\\u{${(0x10000 + 2 * index).toString(16)}}}`).join('')
     const start = performance.now()
