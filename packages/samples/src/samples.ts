@@ -61,9 +61,7 @@ function findMatches(context: Context, list: readonly Plan[], limit: number, max
     const generated = generate(context, plan, maxLength)
     if (generated === null)
       continue
-    for (const text of found.length === 0
-      ? rescued(generated.text, maxLength)
-      : [generated.text]) {
+    for (const text of rescued(generated.text, maxLength)) {
       if (seen.has(text))
         continue
       seen.add(text)

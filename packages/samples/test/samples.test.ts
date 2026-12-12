@@ -162,6 +162,10 @@ describe('the matches', () => {
     expect(samples(parse('a\\B')).matches.map(match => match.text)).toContain('aa')
   })
 
+  it('gives every plan the context a word boundary wants', { timeout: 30_000 }, () => {
+    expect(samples(parse('^a?c\\B')).matches.map(match => match.text)).toEqual(['aca', 'ca'])
+  })
+
   it('offers the fewest repetitions, one more and the most', { timeout: 30_000 }, () => {
     const result = samples(parse('a{2,4}'))
     expect(result.matches.map(match => match.text).sort()).toEqual(['aa', 'aaa', 'aaaa'])
