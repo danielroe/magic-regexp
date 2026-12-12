@@ -142,6 +142,12 @@ describe('toStandardSchema', () => {
     expect(source).toHaveBeenCalledTimes(readings)
   })
 
+  it('reads a legacy class the way createRegExp reads it', () => {
+    const legacy = toStandardSchema(raw('[[]'))
+    expect(validate(legacy, '[')).toEqual({ value: '[' })
+    expect(flagsOf(legacy, 'a')).toBe('')
+  })
+
   it('throws when the input is not a valid pattern', () => {
     expect(() => toStandardSchema(raw('('))).toThrow()
     expect(() => toStandardSchema(raw('\\p{NotAProperty}'))).toThrow()

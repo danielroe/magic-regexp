@@ -47,17 +47,24 @@ function neededFlags(source: string): Flag[] {
   return []
 }
 
+function anchor(input: Input, flags: Flag[]): RegExp {
+  return createRegExp(raw('^(?:'), input, raw(')$'), flags)
+}
+
 function anchoredRegExp(input: Input): RegExp {
   const flags = neededFlags(exactly(input).toString())
   try {
-    return createRegExp(raw('^(?:'), input, raw(')$'), flags)
+    return anchor(input, flags)
   }
   catch (error) {
     if (!flags.length) {
       throw error
     }
-    // A property of strings is valid only under `v`, and the source does not say which properties those are.
-    return createRegExp(raw('^(?:'), input, raw(')$'), ['v'])
+    // `u` rejects a property of strings, which needs `v`, and `v` rejects a legacy class such as `[[]`.
+    if (flags[0] === 'v') {
+      return anchor(input, [])
+    }
+    return anchor(input, ['v'])
   }
 }
 
