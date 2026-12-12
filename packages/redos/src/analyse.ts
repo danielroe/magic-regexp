@@ -6,7 +6,7 @@ import type { FactsApi } from './facts'
 import type { Growth, RedosCause, RedosOptions, RedosReport, RedosUnsafe } from './types'
 
 import { compile } from '@magic-regexp/engine'
-import { attackSuffixes, attackText, prefixFor } from './attack'
+import { attackSuffixes, attackText, MAX_PREFIX, prefixFor } from './attack'
 import { findCandidates, findRetriesCandidates } from './candidates'
 import { intersect, isEmpty, sampleChar } from './charset'
 import { createFacts } from './facts'
@@ -69,7 +69,7 @@ export function analyse(parsed: ParsedRegExp, options: RedosOptions = {}): Redos
   if (!Number.isInteger(maxLength) || maxLength < 1)
     throw new RangeError(`maxLength must be a positive integer, got ${maxLength}`)
 
-  const facts = createFacts(parsed, maxLength)
+  const facts = createFacts(parsed, Math.min(maxLength, MAX_PREFIX))
   const program = compile(parsed)
   const candidates = [
     ...findCandidates(parsed, facts),

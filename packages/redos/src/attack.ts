@@ -15,7 +15,8 @@ const suffixes = ['', '!', '\u0000', '\n']
 /** The suffixes worth appending to a run of the pump character to force the match to fail. */
 export const attackSuffixes: readonly string[] = suffixes
 
-const MAX_PREFIX = 32
+/** Longest prefix an attack can use, in code points. */
+export const MAX_PREFIX = 32
 
 /**
  * A shortest string the pattern accepts before `target`, built from each alternative the target sits in.

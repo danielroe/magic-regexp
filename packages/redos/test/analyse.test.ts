@@ -356,6 +356,13 @@ describe('options', () => {
     expect(() => analyse(parse('a+'), { maxLength: 2.5 })).toThrow(RangeError)
   })
 
+  it('accepts a length budget far beyond any useful attack', () => {
+    const report = analyse(parse('(?:a{1000000})+b'), { maxLength: 1_000_000 })
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.cause).toBe('retries')
+  })
+
   it('keeps the attack strings within a shorter length budget', () => {
     const report = analyse(parse('(a+)+b'), { maxLength: 32 })
     if (!report.unsafe)
