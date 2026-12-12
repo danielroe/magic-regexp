@@ -85,6 +85,11 @@ describe('toSvg', () => {
     expect(toSvg(layout(parse('a\u{1F600}b')))).toContain('a\u{1F600}b')
   })
 
+  it('keeps the spaces a label carries', () => {
+    const svg = toSvg(layout(parse(' a  b ')))
+    expect(svg).toContain('xml:space="preserve"> a  b </text>')
+  })
+
   it('is the same string on every call', () => {
     const diagram = layout(parse(SEMVER))
     expect(toSvg(diagram)).toBe(toSvg(diagram))

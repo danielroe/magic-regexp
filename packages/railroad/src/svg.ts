@@ -59,5 +59,5 @@ function boxRect(box: Box): string {
 }
 
 function boxLabel(box: Box): string {
-  return `<text class="railroad-label railroad-label-${box.kind}" data-node="${box.node}" x="${formatNumber(box.x + box.width / 2)}" y="${formatNumber(box.y + box.height / 2 + BOX_BASELINE)}" text-anchor="middle">${escapeText(box.label)}</text>`
+  return `<text class="railroad-label railroad-label-${box.kind}" data-node="${box.node}" x="${formatNumber(box.x + box.width / 2)}" y="${formatNumber(box.y + box.height / 2 + BOX_BASELINE)}" text-anchor="middle" xml:space="preserve">${escapeText(box.label)}</text>`
 }

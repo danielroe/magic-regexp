@@ -82,35 +82,35 @@
 </g>
 <g class="railroad-boxes">
 <rect class="railroad-box railroad-box-set" data-node="5" x="86.6" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-set" data-node="5" x="103" y="142.8" text-anchor="middle">\d</text>
+<text class="railroad-label railroad-label-set" data-node="5" x="103" y="142.8" text-anchor="middle" xml:space="preserve">\d</text>
 <rect class="railroad-box railroad-box-literal" data-node="6" x="198" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="6" x="214.4" y="142.8" text-anchor="middle">\.</text>
+<text class="railroad-label railroad-label-literal" data-node="6" x="214.4" y="142.8" text-anchor="middle" xml:space="preserve">\.</text>
 <rect class="railroad-box railroad-box-set" data-node="10" x="309.4" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-set" data-node="10" x="325.8" y="142.8" text-anchor="middle">\d</text>
+<text class="railroad-label railroad-label-set" data-node="10" x="325.8" y="142.8" text-anchor="middle" xml:space="preserve">\d</text>
 <rect class="railroad-box railroad-box-literal" data-node="11" x="420.8" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="11" x="437.2" y="142.8" text-anchor="middle">\.</text>
+<text class="railroad-label railroad-label-literal" data-node="11" x="437.2" y="142.8" text-anchor="middle" xml:space="preserve">\.</text>
 <rect class="railroad-box railroad-box-set" data-node="15" x="532.2" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-set" data-node="15" x="548.6" y="142.8" text-anchor="middle">\d</text>
+<text class="railroad-label railroad-label-set" data-node="15" x="548.6" y="142.8" text-anchor="middle" xml:space="preserve">\d</text>
 <rect class="railroad-box railroad-box-literal" data-node="17" x="675" y="127" width="24.4" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="17" x="687.2" y="142.8" text-anchor="middle">-</text>
+<text class="railroad-label railroad-label-literal" data-node="17" x="687.2" y="142.8" text-anchor="middle" xml:space="preserve">-</text>
 <rect class="railroad-box railroad-box-set" data-node="24" x="830" y="82" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-set" data-node="24" x="846.4" y="97.8" text-anchor="middle">\d</text>
+<text class="railroad-label railroad-label-set" data-node="24" x="846.4" y="97.8" text-anchor="middle" xml:space="preserve">\d</text>
 <rect class="railroad-box railroad-box-class" data-node="28" x="804.8" y="112" width="83.2" height="22" rx="11"/>
-<text class="railroad-label railroad-label-class" data-node="28" x="846.4" y="127.8" text-anchor="middle">[a-zA-Z]</text>
+<text class="railroad-label railroad-label-class" data-node="28" x="846.4" y="127.8" text-anchor="middle" xml:space="preserve">[a-zA-Z]</text>
 <rect class="railroad-box railroad-box-literal" data-node="36" x="834.2" y="142" width="24.4" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="36" x="846.4" y="157.8" text-anchor="middle">-</text>
+<text class="railroad-label railroad-label-literal" data-node="36" x="846.4" y="157.8" text-anchor="middle" xml:space="preserve">-</text>
 <rect class="railroad-box railroad-box-literal" data-node="38" x="830" y="172" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="38" x="846.4" y="187.8" text-anchor="middle">\.</text>
+<text class="railroad-label railroad-label-literal" data-node="38" x="846.4" y="187.8" text-anchor="middle" xml:space="preserve">\.</text>
 <rect class="railroad-box railroad-box-literal" data-node="40" x="989.2" y="127" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="40" x="1005.6" y="142.8" text-anchor="middle">\+</text>
+<text class="railroad-label railroad-label-literal" data-node="40" x="1005.6" y="142.8" text-anchor="middle" xml:space="preserve">\+</text>
 <rect class="railroad-box railroad-box-set" data-node="47" x="1148.4" y="82" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-set" data-node="47" x="1164.8" y="97.8" text-anchor="middle">\d</text>
+<text class="railroad-label railroad-label-set" data-node="47" x="1164.8" y="97.8" text-anchor="middle" xml:space="preserve">\d</text>
 <rect class="railroad-box railroad-box-class" data-node="51" x="1123.2" y="112" width="83.2" height="22" rx="11"/>
-<text class="railroad-label railroad-label-class" data-node="51" x="1164.8" y="127.8" text-anchor="middle">[a-zA-Z]</text>
+<text class="railroad-label railroad-label-class" data-node="51" x="1164.8" y="127.8" text-anchor="middle" xml:space="preserve">[a-zA-Z]</text>
 <rect class="railroad-box railroad-box-literal" data-node="59" x="1152.6" y="142" width="24.4" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="59" x="1164.8" y="157.8" text-anchor="middle">-</text>
+<text class="railroad-label railroad-label-literal" data-node="59" x="1164.8" y="157.8" text-anchor="middle" xml:space="preserve">-</text>
 <rect class="railroad-box railroad-box-literal" data-node="61" x="1148.4" y="172" width="32.8" height="22" rx="11"/>
-<text class="railroad-label railroad-label-literal" data-node="61" x="1164.8" y="187.8" text-anchor="middle">\.</text>
+<text class="railroad-label railroad-label-literal" data-node="61" x="1164.8" y="187.8" text-anchor="middle" xml:space="preserve">\.</text>
 </g>
 <g class="railroad-loops">
 <text class="railroad-label railroad-label-quantifier" data-node="4" x="103" y="123" text-anchor="middle">1 or more times</text>
