@@ -299,6 +299,14 @@ describe('facts', () => {
     expect(analyse(parsed).unsafe).toBe(true)
   })
 
+  it('samples each capture once however many references repeat it', () => {
+    let source = '(a)'
+    for (let level = 2; level <= 40; level++)
+      source += `(a|\\${level - 1}\\${level - 1})`
+    const parsed = parse(`(?:${source})+b`)
+    expect(createFacts(parsed).shortest(parsed.nodes[2]!, nothing)).toEqual(Array.from({ length: 40 }).fill(97))
+  })
+
   it('counts the characters a backreference can match', () => {
     const plain = parse('(a)(\\1)')
     expect(createFacts(plain).consumed(plain.nodes[5]!)).toEqual(range(97))

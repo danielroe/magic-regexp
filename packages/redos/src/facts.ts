@@ -26,7 +26,7 @@ export interface FactsApi {
    * The shortest string the node matches, as code points, preferring characters `avoid` does not name.
    * `null` when no character can be sampled, or when the string would be longer than the sample limit.
    */
-  shortest: (node: AST.Node, avoid: ReadonlySet<number>) => number[] | null
+  shortest: (node: AST.Node, avoid: ReadonlySet<number>) => readonly number[] | null
 }
 
 function groupByName(parsed: ParsedRegExp, name: string): AST.CapturingGroup | undefined {
@@ -47,6 +47,7 @@ function referencedGroup(parsed: ParsedRegExp, node: AST.Backreference): AST.Cap
 export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
   const cache = new Map<AST.Node, Facts>()
   const consumedCache = new Map<AST.Node, CharSet>()
+  const shortestCache = new WeakMap<ReadonlySet<number>, Map<AST.Node, readonly number[] | null>>()
 
   function of(node: AST.Node): Facts {
     const known = cache.get(node)
@@ -213,12 +214,25 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
     }
   }
 
-  function shortest(node: AST.Node, avoid: ReadonlySet<number>): number[] | null {
+  function shortest(node: AST.Node, avoid: ReadonlySet<number>): readonly number[] | null {
+    let known = shortestCache.get(avoid)
+    if (!known) {
+      known = new Map()
+      shortestCache.set(avoid, known)
+    }
+    if (known.has(node))
+      return known.get(node)!
+    const text = computeShortest(node, avoid)
+    known.set(node, text)
+    return text
+  }
+
+  function computeShortest(node: AST.Node, avoid: ReadonlySet<number>): readonly number[] | null {
     switch (node.type) {
       case 'Pattern':
       case 'CapturingGroup':
       case 'Group': {
-        let best: number[] | null = null
+        let best: readonly number[] | null = null
         for (const alternative of node.alternatives) {
           const text = shortest(alternative, avoid)
           if (text && (!best || text.length < best.length))
