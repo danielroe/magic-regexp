@@ -1,9 +1,9 @@
 import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
-import type { IntervalSet } from './intervals'
+import type { Interval, IntervalSet } from './intervals'
 import type { SetNode } from './sets'
 
-import { complement, span, union } from './intervals'
+import { at, complement, merge, span } from './intervals'
 import { propertyIntervals } from './properties'
 import { all, and, digits, leaf, leaves, lineTerminators, minus, not, or, space, word } from './sets'
 
@@ -249,7 +249,7 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
         ? not(inner)
         : inner
     }
-    const combined = orAll(node.elements.map(element => elementSet(element))) ?? leaf([], false)
+    const combined = orAll(collapse(node.elements.map(element => elementSet(element)))) ?? leaf([], false)
     return node.negate
       ? not(combined)
       : combined
@@ -271,15 +271,43 @@ export function toAutomaton(parsed: ParsedRegExp, limit: number): Automaton | nu
     if (node.type === 'CharacterSet')
       return escapeSet(node)
     if (node.type === 'ClassStringDisjunction') {
-      let text: IntervalSet = []
+      const values: Interval[] = []
       for (const alternative of node.alternatives) {
         for (const element of alternative.elements)
-          text = union(text, span(element.value))
+          values.push(at(element.value))
       }
-      return leaf(text, false)
+      return leaf(merge(values), false)
     }
     return classSet(node)
   }
+}
+
+/**
+ * One leaf for each run of leaves in the class: folding a union is folding each of its parts, and one set costs one test where a
+ * tree costs one per leaf.
+ */
+function collapse(nodes: readonly SetNode[]): SetNode[] {
+  const out: SetNode[] = []
+  let values: Interval[] = []
+  let ignoreCase = false
+  function flush(): void {
+    if (values.length > 0) {
+      out.push(leaf(merge(values), ignoreCase))
+      values = []
+    }
+  }
+  for (const node of nodes) {
+    if (node.kind === 'leaf') {
+      ignoreCase = node.ignoreCase
+      values.push(...node.set)
+    }
+    else {
+      flush()
+      out.push(node)
+    }
+  }
+  flush()
+  return out
 }
 
 /** One node for the union of all of them, paired up so that a long class does not make a tree as deep as its source. */
