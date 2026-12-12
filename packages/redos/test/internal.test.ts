@@ -273,6 +273,15 @@ describe('facts', () => {
     expect(analyse(parsed).unsafe).toBe(true)
   })
 
+  it('counts the characters a backreference can match', () => {
+    const plain = parse('(a)(\\1)')
+    expect(createFacts(plain).consumed(plain.nodes[5]!)).toEqual(range(97))
+    const folded = parse('(a)(?i:\\1)')
+    expect(createFacts(folded).consumed(first(folded, 'Backreference'))).toEqual(fold(range(97)))
+    const unset = parse('(a\\1)')
+    expect(createFacts(unset).consumed(first(unset, 'Backreference'))).toEqual(noChar)
+  })
+
   it('has no sample for a reference no group answers', () => {
     const facts = createFacts(parse('(a)'))
     const orphan = { type: 'Backreference', ref: 9 } as unknown as AST.Backreference
@@ -319,6 +328,7 @@ describe('facts', () => {
       first: noChar,
     })
     expect(facts.shortest(modifiers, nothing)).toEqual([])
+    expect(facts.consumed(modifiers)).toEqual(noChar)
   })
 
   it('has no sample for a class it cannot pick a character from', () => {

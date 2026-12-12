@@ -2,7 +2,7 @@ import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { CharSet } from './charset'
 
-import { charSetOf, noChar, sampleChar, union } from './charset'
+import { charSetOf, fold, noChar, sampleChar, union } from './charset'
 
 /** What a node matches, without running it. */
 export interface Facts {
@@ -196,6 +196,14 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
         return node.alternatives.reduce<CharSet>((acc, alternative) => union(acc, consumed(alternative)), noChar)
       case 'Quantifier':
         return consumed(node.element)
+      case 'Backreference': {
+        const group = referencedGroup(parsed, node)
+        if (!group)
+          return noChar
+        return parsed.flagsAt(node).ignoreCase
+          ? fold(consumed(group))
+          : consumed(group)
+      }
       case 'Assertion':
         return (node.kind === 'lookahead' || node.kind === 'lookbehind')
           ? node.alternatives.reduce<CharSet>((acc, alternative) => union(acc, consumed(alternative)), noChar)
