@@ -148,6 +148,13 @@ describe('toStandardSchema', () => {
     expect(flagsOf(legacy, 'a')).toBe('')
   })
 
+  it('keeps a Unicode property next to a legacy class', () => {
+    const mixed = toStandardSchema(exactly(unicodeProperty('Letter'), raw('[[]')))
+    expect(validate(mixed, 'a[')).toEqual({ value: 'a[' })
+    expect(validate(mixed, 'p{Letter}[')).toHaveProperty('issues')
+    expect(flagsOf(mixed, 'p{Letter}[')).toBe('u')
+  })
+
   it('fails closed when the runtime has no v flag', () => {
     const nativeRegExp = globalThis.RegExp
     globalThis.RegExp = new Proxy(nativeRegExp, {
