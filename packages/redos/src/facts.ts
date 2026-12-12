@@ -93,6 +93,14 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
       case 'Alternative':
         return sequenceFacts(node.elements)
       case 'Quantifier': {
+        if (node.max === 0) {
+          return {
+            nullable: true,
+            minLength: 0,
+            maxLength: 0,
+            first: noChar,
+          }
+        }
         const element = of(node.element)
         return {
           nullable: node.min === 0 || element.nullable,

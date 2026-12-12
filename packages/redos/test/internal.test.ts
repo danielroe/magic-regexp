@@ -225,6 +225,16 @@ describe('facts', () => {
     expect(facts.consumed(parsed.pattern)).toEqual(range(97, 99))
   })
 
+  it('gives a repeat that cannot run no width and no first character', () => {
+    const parsed = parse('(?:a*){0}')
+    expect(createFacts(parsed).of(parsed.nodes[2]!)).toEqual({
+      nullable: true,
+      minLength: 0,
+      maxLength: 0,
+      first: noChar,
+    })
+  })
+
   it('gives a repeat of a zero-width body no width', () => {
     const parsed = parse('(?:)*(?:a){2,}')
     const facts = createFacts(parsed)
