@@ -685,6 +685,14 @@ describe('analyse internals', () => {
     expect(analyse(parse(`${'a'.repeat(20)}(a+)+b`))).toEqual({ unsafe: false })
   })
 
+  it('ranks only attacks that fit the length budget', () => {
+    const report = analyse(parse('(?:a{20})+b'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.cause).toBe('retries')
+    expect(report.short.text).toBe('aaaa!')
+  })
+
   it('analyses a repeat of a huge bounded repeat', () => {
     const report = analyse(parse('(?:a{1000000})+b'))
     if (!report.unsafe)

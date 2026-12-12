@@ -29,6 +29,31 @@ interface Limits {
   maxLength: number
 }
 
+interface Planned {
+  attack: Attack
+  /** Pump count of the short probe. */
+  short: number
+  /** Pump count of the long probe, always more than `short`. */
+  long: number
+}
+
+function plan(attack: Attack, limits: Limits): Planned | null {
+  const base = attack.prefix.length + attack.suffix.length
+  const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
+  const short = Math.min(
+    SHORT_MAX_REPEATS,
+    maxRepeats - 1,
+    Math.floor((SHORT_MAX_LENGTH - base) / attack.pump.length),
+  )
+  if (short < 1)
+    return null
+  return {
+    attack,
+    short,
+    long: Math.min(maxRepeats, LONG_MAX_REPEATS),
+  }
+}
+
 /**
  * Report whether a pattern can be made to backtrack super-linearly, with the attack strings that show it.
  *
@@ -71,8 +96,8 @@ function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp, fact
     : null
 }
 
-/** Attacks built for the candidate, busiest first. */
-function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): Attack[] {
+/** Attacks built for the candidate that fit the length budget, busiest first. */
+function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): Planned[] {
   const pumps: { pump: string, node: AST.Node }[] = []
   for (const source of candidate.pumps) {
     const codePoint = sampleChar(source.set)
@@ -93,7 +118,7 @@ function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, 
 
   const cap = Math.min(limits.maxSteps, SELECTION_MAX_STEPS)
   const seen = new Set<string>()
-  const options: { attack: Attack, score: number }[] = []
+  const options: { planned: Planned, score: number }[] = []
   for (const { pump, node } of pumps) {
     if (seen.has(pump))
       continue
@@ -104,6 +129,9 @@ function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, 
       continue
     for (const suffix of attackSuffixes) {
       const attack: Attack = { prefix, pump, pumpNode: node, suffix }
+      const planned = plan(attack, limits)
+      if (!planned)
+        continue
       // A retries attack is only expensive over the whole search, so those suffixes are ranked by full-call steps.
       const run = candidate.kind === 'retries'
         ? searchSteps
@@ -112,10 +140,10 @@ function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, 
       const score = measurement.aborted
         ? cap + 1
         : measurement.steps
-      options.push({ attack, score })
+      options.push({ planned, score })
     }
   }
-  return options.sort((a, b) => b.score - a.score).map(option => option.attack)
+  return options.sort((a, b) => b.score - a.score).map(option => option.planned)
 }
 
 /**
@@ -140,27 +168,16 @@ function degreeOf(growth: Growth | null): number {
 }
 
 function investigate(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): RedosUnsafe | null {
-  for (const attack of attackOptions(program, facts, candidate, limits).slice(0, MAX_CLASSIFICATIONS)) {
-    const report = reportFor(parsed, program, facts, candidate, attack, limits)
+  for (const planned of attackOptions(program, facts, candidate, limits).slice(0, MAX_CLASSIFICATIONS)) {
+    const report = reportFor(parsed, program, facts, candidate, planned, limits)
     if (report)
       return report
   }
   return null
 }
 
-function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, attack: Attack, limits: Limits): RedosUnsafe | null {
-  const base = attack.prefix.length + attack.suffix.length
-  const maxRepeats = Math.floor((limits.maxLength - base) / attack.pump.length)
-  if (maxRepeats < 2)
-    return null
-  const shortRepeats = Math.min(
-    SHORT_MAX_REPEATS,
-    maxRepeats,
-    Math.floor((SHORT_MAX_LENGTH - base) / attack.pump.length),
-  )
-  if (shortRepeats < 1)
-    return null
-  const longRepeats = Math.min(maxRepeats, LONG_MAX_REPEATS)
+function reportFor(parsed: ParsedRegExp, program: Program, facts: FactsApi, candidate: Candidate, planned: Planned, limits: Limits): RedosUnsafe | null {
+  const { attack, short: shortRepeats, long: longRepeats } = planned
   const shortSearch = searchSteps(program, attackText(attack, shortRepeats), limits.maxSteps)
   const long = searchSteps(program, attackText(attack, longRepeats), limits.maxSteps)
   if (!long.aborted && long.steps < shortSearch.steps * LONG_RATIO)
