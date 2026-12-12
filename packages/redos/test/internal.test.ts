@@ -322,6 +322,15 @@ describe('facts', () => {
     expect(createFacts(alternation).of(alternation.pattern).first).toEqual(anyChar)
   })
 
+  it('finds a character one of the node\'s own atoms matches', () => {
+    const parsed = parse('(?:(?=x)[\\uD800]|b)(c)\\1(\\2)')
+    const facts = createFacts(parsed)
+    expect(facts.member(parsed.nodes[2]!)).toBe(0x78)
+    expect(facts.member(first(parsed, 'Backreference'))).toBe(0x63)
+    const unset = parse('(\\1)')
+    expect(createFacts(unset).member(unset.pattern)).toBeNull()
+  })
+
   it('counts the characters a backreference can match', () => {
     const plain = parse('(a)(\\1)')
     expect(createFacts(plain).consumed(plain.nodes[5]!)).toEqual(range(97))
@@ -819,6 +828,14 @@ describe('analyse internals', () => {
   it('gives up when the prefix is too long to attack', () => {
     expect(analyse(parse(`${'a'.repeat(40)}(a+)+b`))).toEqual({ unsafe: false })
     expect(analyse(parse(`${'a'.repeat(20)}(a+)+b`))).toEqual({ unsafe: false })
+  })
+
+  it('pumps a character the class holds when its set is widened', () => {
+    const members = Array.from({ length: 65 }, (_, index) => `\\u{${(0x4E00 + 2 * index).toString(16)}}`).join('')
+    const report = analyse(parse(`^(?:[${members}]*)+b`, 'u'))
+    if (!report.unsafe)
+      throw new Error('expected an unsafe report')
+    expect(report.short.text).toBe('\u4E00'.repeat(4))
   })
 
   it('ranks only attacks that fit the length budget', () => {

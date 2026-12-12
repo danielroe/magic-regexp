@@ -2,6 +2,7 @@ import type { AST } from '@eslint-community/regexpp'
 import type { ParsedRegExp } from '@magic-regexp/engine'
 import type { CharSet } from './charset'
 
+import { childNodes } from '@magic-regexp/engine'
 import { anyChar, charSetOf, fold, noChar, sampleChar, union } from './charset'
 
 const MAX_RANGES = 64
@@ -36,6 +37,8 @@ export interface FactsApi {
    * `null` when no character can be sampled, or when the string would be longer than the sample limit.
    */
   shortest: (node: AST.Node, avoid: ReadonlySet<number>) => readonly number[] | null
+  /** A character one of the node's own atoms matches, for when `consumed` has been widened past what it names. */
+  member: (node: AST.Node) => number | null
 }
 
 function groupByName(parsed: ParsedRegExp, name: string): AST.CapturingGroup | undefined {
@@ -320,5 +323,31 @@ export function createFacts(parsed: ParsedRegExp, maxSample = 64): FactsApi {
     }
   }
 
-  return { of, consumed, shortest }
+  function member(node: AST.Node): number | null {
+    switch (node.type) {
+      case 'Character':
+      case 'CharacterClass':
+      case 'CharacterClassRange':
+      case 'CharacterSet':
+      case 'ExpressionCharacterClass':
+      case 'ClassIntersection':
+      case 'ClassSubtraction':
+        return sampleChar(charSetOf(node, parsed))
+      case 'Backreference': {
+        const group = referencedGroup(parsed, node)
+        return group
+          ? member(group)
+          : null
+      }
+      default:
+        for (const child of childNodes(node)) {
+          const codePoint = member(child)
+          if (codePoint !== null)
+            return codePoint
+        }
+        return null
+    }
+  }
+
+  return { of, consumed, shortest, member }
 }

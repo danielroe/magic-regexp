@@ -8,7 +8,7 @@ import type { Growth, RedosCause, RedosOptions, RedosReport, RedosUnsafe } from 
 import { compile } from '@magic-regexp/engine'
 import { attackSuffixes, attackText, MAX_PREFIX, prefixFor } from './attack'
 import { findCandidates, findRetriesCandidates } from './candidates'
-import { intersect, isEmpty, sampleChar } from './charset'
+import { anyChar, intersect, isEmpty, sampleChar } from './charset'
 import { createFacts } from './facts'
 import { attemptSteps, classifyGrowth, positionSteps, searchSteps } from './probe'
 import { buildReason } from './reason'
@@ -100,7 +100,9 @@ function followingLiteral(quantifier: AST.Quantifier, parsed: ParsedRegExp, fact
 function attackOptions(program: Program, facts: FactsApi, candidate: Candidate, limits: Limits): Planned[] {
   const pumps: { pump: string, node: AST.Node }[] = []
   for (const source of candidate.pumps) {
-    const codePoint = sampleChar(source.set)
+    const codePoint = source.set === anyChar
+      ? facts.member(source.node)
+      : sampleChar(source.set)
     if (codePoint !== null) {
       pumps.push({
         pump: String.fromCodePoint(codePoint),
