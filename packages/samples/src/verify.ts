@@ -13,9 +13,10 @@ export interface Verdict {
 
 /**
  * Runs one `RegExp.prototype.test` shaped call under a step budget, so that a pattern that backtracks too far is reported
- * rather than waited for. `edited` is the text the call removed at `at`: a failure of the character it held is preferred
- * over any other, then a failure of a node in `exercised`, since the rest had failed before the text was edited too. A
- * failure that only ends an optional iteration is no failure at all, so only a named character can come from one.
+ * rather than waited for. `edited` is the text the call removed at `at`: a failure of a node in `exercised` that stood for
+ * it is preferred over any other, then a failure of a node in `exercised`, since the rest had failed before the text was
+ * edited too. A failure that only ends an optional iteration is no failure at all, so only a named character can come from
+ * one.
  */
 export function verify(program: Program, text: string, budget: number, at = 0, exercised?: ReadonlySet<number>, edited = ''): Verdict {
   let named = 0
@@ -30,7 +31,8 @@ export function verify(program: Program, text: string, budget: number, at = 0, e
       if (kind !== EventKind.fail)
         return
       const gap = Math.abs(pos - at)
-      if (gap < namedGap && character(program.parsed, node) === edited) {
+      const onPath = exercised === undefined || exercised.has(node)
+      if (gap < namedGap && onPath && character(program.parsed, node) === edited) {
         namedGap = gap
         named = node
       }
@@ -40,7 +42,7 @@ export function verify(program: Program, text: string, budget: number, at = 0, e
         fallback = gap
         nearest = node
       }
-      if (exercised !== undefined && !exercised.has(node))
+      if (!onPath)
         return
       if (gap < closest) {
         closest = gap

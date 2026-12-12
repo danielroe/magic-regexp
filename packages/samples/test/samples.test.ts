@@ -282,6 +282,10 @@ describe('the reasons and the nodes', () => {
     expect(samples(parse('^(?:ab)?c$')).nearMisses.find(miss => miss.text === 'bc')?.nodes).toEqual([6])
   })
 
+  it('names the exercised atom when another alternative holds the same character', { timeout: 30_000 }, () => {
+    expect(samples(parse('^(?:a(?!)|ab)$')).nearMisses.find(miss => miss.text === 'b')?.nodes).toEqual([9])
+  })
+
   it('does not claim an alternative the match does not take', { timeout: 30_000 }, () => {
     const farther = samples(parse('(?:a|ab)')).matches.find(match => match.text === 'ab')
     expect(farther?.reason).toBe('matches the whole pattern')
