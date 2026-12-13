@@ -1,4 +1,11 @@
 minimumReleaseAgeExcludePrune: true
+minimumReleaseAgeExclude:
+  - '@nuxt/kit-nightly@5.0.0-2611301344-d5833b1'
+  - '@nuxt/nitro-server-nightly@5.0.0-2611301344-d5833b1'
+  - '@nuxt/schema-nightly@5.0.0-2611301344-d5833b1'
+  - '@nuxt/vite-builder-nightly@5.0.0-2611301344-d5833b1'
+  - '@nuxt/vite-server-nightly@5.0.0-2611301344-d5833b1'
+  - nuxt-nightly@5.0.0-2611301344-d5833b1
 
 trustPolicy: no-downgrade
 trustPolicyExclude:
@@ -13,9 +20,12 @@ packages:
   - playground
   - docs
   - packages/*
+  - site
 
 overrides:
-  nuxt: 4.7.1
+  '@nuxt/scripts>@unhead/vue': 3.5.4
+  nuxt-og-image>@unhead/vue: 3.5.4
+  nuxt@<5: 4.7.1
   vite: 8.4.1
   vue: 3.5.47
 

@@ -1,4 +1,10 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["github>danielroe/renovate"]
+  "extends": ["github>danielroe/renovate"],
+  "packageRules": [
+    {
+      "matchPackageNames": ["nuxt-nightly"],
+      "enabled": false
+    }
+  ]
 }

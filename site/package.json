@@ -1,0 +1,35 @@
+{
+  "name": "site",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "check:browser": "nuxt generate && node test/browser.ts",
+    "check:tokens": "node tokens/check.ts",
+    "dev": "nuxt dev",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "shots": "node test/shots.ts"
+  },
+  "dependencies": {
+    "nuxt": "npm:nuxt-nightly@5.0.0-2611301344-d5833b1",
+    "vue": "^3.5.46",
+    "vue-router": "^5.5.1"
+  },
+  "devDependencies": {
+    "@comark/plugin-shiki": "0.10.0",
+    "@comark/vue": "0.10.0",
+    "@fontsource-variable/overpass": "5.3.0",
+    "@fontsource-variable/overpass-mono": "5.3.0",
+    "@magic-regexp/engine": "workspace:*",
+    "@nuxt/fonts": "1.2.2",
+    "@shikijs/twoslash": "4.6.1",
+    "axe-core": "4.14.1",
+    "comark": "0.10.0",
+    "magic-regexp": "workspace:*",
+    "playwright": "1.65.2",
+    "shiki": "4.6.1",
+    "typescript": "5.9.3"
+  }
+}
