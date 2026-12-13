@@ -53,13 +53,17 @@ function routeFor(file: string, root: string): string {
 }
 
 async function load(root: string) {
+  const files = walk(root)
   const { parse, errors } = createParser({
     plugins: [
-      docsPlugin({ base }),
+      docsPlugin({
+        base,
+        pages: files.map(file => routeFor(file, root)),
+      }),
     ],
   })
   const pages: Array<DocPage & { file: string }> = []
-  for (const file of walk(root)) {
+  for (const file of files) {
     const { frontmatter, meta, nodes } = await parse(readFileSync(file, 'utf8'))
     const hero = meta.hero
     pages.push({

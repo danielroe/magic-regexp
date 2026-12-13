@@ -14,6 +14,12 @@ export interface DocHero {
   actions: DocAction[]
 }
 
+export interface DocsPluginOptions {
+  base: string
+  /** Every page path, so a link to a page can be told apart from a link to an app route. */
+  pages: string[]
+}
+
 const isElement = (node: Node): node is ElementNode => Array.isArray(node) && typeof node[0] === 'string'
 
 const childrenOf = (node: ElementNode) => node.slice(2) as Node[]
@@ -22,21 +28,26 @@ function slot(node: ElementNode, name: string): ElementNode | undefined {
   return childrenOf(node).find((child): child is ElementNode => isElement(child) && child[0] === 'template' && child[1].name === name)
 }
 
-function withBase(href: string, base: string): string {
-  return href.startsWith('/') && !href.startsWith(base)
+function withBase(href: string, base: string, pages: Set<string>): string {
+  if (!href.startsWith('/') || href.startsWith(base))
+    return href
+  const path = href.split(/[#?]/)[0] ?? href
+  return pages.has(base + path.replace(/\/$/, ''))
     ? base + href
     : href
 }
 
 /**
- * Fits the docs content to the site: root-relative links move under `base`, heading levels start at `h2` and never
- * skip, code blocks gain a caption with their file name, tables scroll in their own labelled region, slot titles
- * lose their paragraph, and the `hero` component moves into `meta.hero` for the page header.
+ * Fits the docs content to the site: a root-relative link that points at a page moves under `base`, heading
+ * levels start at `h2` and never skip, code blocks gain a caption with their file name, tables scroll in
+ * their own labelled region, slot titles lose their paragraph, and the `hero` component moves into
+ * `meta.hero` for the page header.
  */
-export default defineComarkPlugin<{ base: string }, { hero?: DocHero }>(options => ({
+export default defineComarkPlugin<DocsPluginOptions, { hero?: DocHero }>(options => ({
   name: 'site-docs',
   post(state) {
     const base = options?.base ?? ''
+    const pages = new Set(options?.pages ?? [])
     let previousLevel = 1
     let lastHeading = 'Table'
     const visit = (nodes: Node[]): Node[] => nodes.flatMap((node): Node[] => {
@@ -50,7 +61,7 @@ export default defineComarkPlugin<{ base: string }, { hero?: DocHero }>(options 
           description: textContent(slot(node, 'description') ?? ['template', {}]).trim() || undefined,
           actions: actions.map(({ name, to }) => ({
             name,
-            to: withBase(to, base),
+            to: withBase(to, base, pages),
           })),
         }
         return []
@@ -92,7 +103,7 @@ export default defineComarkPlugin<{ base: string }, { hero?: DocHero }>(options 
       if (tag === 'a' && typeof attributes.href === 'string') {
         element[1] = {
           ...attributes,
-          href: withBase(attributes.href, base),
+          href: withBase(attributes.href, base, pages),
         }
       }
       if (tag === 'pre' && typeof attributes.filename === 'string') {
