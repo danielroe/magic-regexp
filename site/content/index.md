@@ -14,7 +14,7 @@ actions:
   - name: Try it out
     leftIcon: 'lucide:play'
     variant: outline
-    to: https://www.typescriptlang.org/play/?#code/JYWwDg9gTgLgBAbzgYwBYEMoBoVQKbox4BKeA5gKIAeYOAJsGcDDnlesjADYCeOI6HgCM8OCADs8AeSgBZaKLgB3aHQDCGKHAC+cAGZQIIOAHIBTZAFp8ZNmBMAoBwHoAVK4dxXKDONtwYCE9vUEhYRAA6KN0DI1NzYCsbO2c9AFdYVDwoSwTkRy8AiACoHgCeMDw4LjwANzwuOFJKGjgBGDQ4fABnNK4YbrgACjts0DxxGHQuAEpg5ydnZzgAFQq8OhR0MBgMqrJDNLBuh2QJbvgASQARAH1iCjgAXlwCImbqMBH2Tl4hk2AdEsJhmEXQ4joQwYTBgERg426QwArKCDhAjhsAIKIgF0EEzOZncQXOBoo6DF4mbpGKqAywAJgAzAAWACcAAY4Fl8Mp9hATBF2mghjd7hQZgB+CJk44uZZwBVwAB6EsWywAimlEgBrSzgoEMWBlbp4ED1KCnc7wADKFFkADUKMQxc9XoQSORPkNPHAJNI5AooYxmKjDpU6Nj-gIAFbQEFYH0CkwJhV+mTyfBBmGh9HhyNmYDiOMzFNtQQif4RZO+yTpwNoTA5jERnFgQhofEJuYOW0Op1iuXK1WW4nwHp9eAvZD4d0fGjfDjcHj-PQQCDOIgXCLR7ogsF6IhQf5CTDOfFwvAXY+n1frzewncgtVNPB6bITZCXopwMD4WrAdFul4LYdj2TYZUGNJukLMgAiyUkwzgcR0BAPARxJFYKAAOQoFYXSnGd3k9ecfTYRc-hUKB1E0aUwyxHE9GAKALg0TB42UVRWKgWjc3o-4TSJai2JLGt-QzPAhgbKACR9BUwQhCJ8DffBxE-FYIH4vBBK4p9FTgeS6EU1931UvB1JXJiWM0eMHG7IkSXHfp6VdTCcLwh4LyvExXIAHieJ4pH8gA+NyQSAA
+    to: https://www.typescriptlang.org/play/?#code/JYWwDg9gTgLgBAbzgYwBYEMoBoVQKbox4BKeA5gKIAeYOAJsGcDDnlesjADYCeOI6HgCM8OCADs8AeSgBZaKLgB3aHQDCGKHAC+cAGZQIIOAHIBTZAFp8ZNmBMAoBwHpncACo8weOinRgYAFd8ODJDQLAAZwdkCUj4AEkAEQB9Ygo4AF5cAiJSShoACjYObh5Ck2A6SxMASgA6dHE6QoYmGHqYUDxIwoBWBrCICJ8AQV7Kujra2pi4+CGIyKzTSKM8OCrLACYAZgAWAE4ABjhUPBClDbIIE3qBGDRC5LSKWoB+esWolzc4f7gAD13k5XHAAIqBYDIADWlia1QYsB4cEieBAADcLnNxPE4ABlCiyABqFGIrxWyHwhBI5GoYEKDn+EmkcgUrUYzEG4W8dHGFQEACtoHUsEzTPUTGLmZIZPJ8Bz2tzhrz+WZgOIRbVpXABMI8BVJWJZWyFWhMMqRnyJmBCGhpmLZmDgU5Yrj4PhIoEuPBslTcrSCgySpxeBU9BAIM4iPF6oLInVGnoiFAKkJMM5pp0ejA0xmI1GYx143VQW5SHoLnhxMgenAYBA4GB8BjgMNIrw-AFgj5QjzloFIhqyPXzn2VXBxOgQHgcXj3BQAHIUdwUv3UvJ0orikNlQoqKDqTRfHljCZ6YBQeIaTCi5SqG9QE8qs8VNFuo+37VwFly9nmqAZnFf5Gmaep8ErfAazwdwIDfPAP0fUsATgUC6HAvBIOrWtYPDS9r00UUHFmOcPR6b0YG2FYF2XVd0mzeIKhogAeTJMikNiAD5aNLIA
 ---
 
 #title
@@ -35,7 +35,7 @@ A compiled-away, type-safe, readable RegExp alternative.
   Lightweight runtime
 
   #description
-  Zero-dependency, minimal runtime if no transform is used.
+  A small runtime when the transform is not used.
   ::
 
   ::card
@@ -48,7 +48,7 @@ A compiled-away, type-safe, readable RegExp alternative.
   ... or pure RegExp
 
   #description
-  Ships with transform to compile to pure regular expression.
+  Ships with a transform that compiles every pattern to a plain regular expression.
   ::
 
   ::card
@@ -61,7 +61,7 @@ A compiled-away, type-safe, readable RegExp alternative.
   Type-safe
 
   #description
-  Automatically typed capture groups, with generated RegExp displaying on hover.
+  Capture groups are typed from the pattern, and the pattern shows on hover as you build it.
   ::
 
   ::card
