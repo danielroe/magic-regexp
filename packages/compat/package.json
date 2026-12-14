@@ -15,7 +15,7 @@
   },
   "devDependencies": {
     "@magic-regexp/regexp-arbitrary": "workspace:*",
-    "@mdn/browser-compat-data": "8.1.11",
+    "@mdn/browser-compat-data": "8.1.13",
     "fast-check": "4.11.0",
     "vitest": "5.1.2"
   }

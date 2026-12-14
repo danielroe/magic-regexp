@@ -18,17 +18,17 @@
     "vue-router": "^5.5.1"
   },
   "devDependencies": {
-    "@comark/plugin-shiki": "0.10.0",
-    "@comark/vue": "0.10.0",
-    "@fontsource-variable/overpass": "5.3.0",
-    "@fontsource-variable/overpass-mono": "5.3.0",
+    "@comark/plugin-shiki": "0.10.1",
+    "@comark/vue": "0.10.1",
+    "@fontsource-variable/overpass": "5.3.1",
+    "@fontsource-variable/overpass-mono": "5.3.1",
     "@magic-regexp/engine": "workspace:*",
     "@nuxt/fonts": "1.2.2",
     "@shikijs/twoslash": "4.6.1",
     "axe-core": "4.14.1",
-    "comark": "0.10.0",
+    "comark": "0.10.1",
     "magic-regexp": "workspace:*",
-    "playwright": "1.65.2",
+    "playwright": "1.66.0",
     "shiki": "4.6.1",
     "typescript": "5.9.3"
   }
