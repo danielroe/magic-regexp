@@ -23,8 +23,8 @@ packages:
   - site
 
 overrides:
-  '@nuxt/scripts>@unhead/vue': 3.5.4
-  nuxt-og-image>@unhead/vue: 3.5.4
+  '@nuxt/scripts>@unhead/vue': 3.5.5
+  nuxt-og-image>@unhead/vue: 3.5.5
   nuxt@<5: 4.7.1
   vite: 8.4.1
   vue: 3.5.47
