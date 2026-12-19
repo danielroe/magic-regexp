@@ -27,7 +27,7 @@ overrides:
   nuxt-og-image>@unhead/vue: 3.5.5
   nuxt@<5: 4.7.1
   vite: 8.4.2
-  vue: 3.5.47
+  vue: 3.5.48
 
 allowBuilds:
   '@parcel/watcher': false
