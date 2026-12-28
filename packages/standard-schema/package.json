@@ -28,7 +28,7 @@
   },
   "devDependencies": {
     "expect-type": "1.4.0",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "magic-regexp": "workspace:*",
     "tsdown": "0.23.10",
     "vitest": "5.1.2"

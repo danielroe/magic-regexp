@@ -88,7 +88,7 @@
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
     "expect-type": "1.4.0",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "nano-staged": "1.0.2",
     "publint": "0.3.25",
     "simple-git-hooks": "2.14.0",
